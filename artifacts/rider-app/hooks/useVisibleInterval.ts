@@ -1,5 +1,5 @@
-import { useFocusEffect, useNavigation } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsFocused } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
 // Repeating refreshes only run while someone can see them: the screen is the one
@@ -18,13 +18,8 @@ export function useAppActive(): boolean {
 
 /** True while this screen is focused. Must be used inside a screen (navigation context). */
 export function useScreenFocused(): boolean {
-  const navigation = useNavigation();
-  const [focused, setFocused] = useState(() => navigation.isFocused?.() ?? true);
-  useFocusEffect(useCallback(() => {
-    setFocused(true);
-    return () => setFocused(false);
-  }, []));
-  return focused;
+  // Re-renders on focus changes (SDK 58 warns about reading navigation.isFocused() during render).
+  return useIsFocused();
 }
 
 /** Focused and in the foreground. */
