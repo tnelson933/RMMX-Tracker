@@ -1,3 +1,4 @@
+import { tagEquals } from "../lib/tagMatch";
 import { checkOneOf } from "../lib/validateInput";
 import { Router } from "express";
 import { db } from "@workspace/db";
@@ -214,7 +215,7 @@ export async function resolvePracticeTagRider(
     .leftJoin(ridersTable, eq(rfidAssignmentsTable.riderId, ridersTable.id))
     .leftJoin(eventsTable, eq(rfidAssignmentsTable.eventId, eventsTable.id))
     .where(and(
-      ilike(rfidAssignmentsTable.rfidNumber, tagNumber),
+      tagEquals(rfidAssignmentsTable.rfidNumber, tagNumber),
       eq(eventsTable.clubId, session.clubId),
       // A rental counts only until its event is over.
       or(isNull(rfidAssignmentsTable.expiresAt), gt(rfidAssignmentsTable.expiresAt, new Date())),
@@ -245,7 +246,7 @@ export async function resolvePracticeTagRider(
       .innerJoin(eventsTable, eq(registrationsTable.eventId, eventsTable.id))
       .where(and(
         eq(eventsTable.clubId, session.clubId),
-        ilike(registrationsTable.myLapsTransponderNumber, tagNumber),
+        tagEquals(registrationsTable.myLapsTransponderNumber, tagNumber),
         // A rental unit's number on an old registration isn't that rider's.
         eq(registrationsTable.transponderRental, false),
       ))

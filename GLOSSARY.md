@@ -22,11 +22,17 @@ classes has three entries. Not the same as a rider or an email address.
 **Race-day engine**: the race-day rules written once (`lib/race-day-engine`) and
 called by both the cloud API and the desktop's offline server. The engine does
 only the working-out; each server reads the race from its own database, hands it
-over, and saves what comes back. Points live there now (`points.ts`, with the
-overall order and the points-formula evaluator); timing, lineups and event status
-follow.
+over, and saves what comes back. Points (`points.ts`, with the overall order and
+the points-formula evaluator) and live timing (`crossings.ts`, `crossingTime.ts`,
+`lapScoring.ts`, `leaderboard.ts`, `sectors.ts`) live there; lineups and event
+status follow. Each server keeps its own per-race serialization (the website's
+moto lock, the desktop's SQLite transaction) so reads stay in order.
 
 **Enduro award**: an enduro rider's points for the whole event, from their class's
 event overall place. Stored once, on their latest finished test result; their
 other test results hold 0. Any finished enduro test counts, whatever the event's
 race style.
+
+**Burst duplicate**: a second read of the same rider (or unknown tag) less than 10
+seconds from one already stored, either way; it is the same pass and is ignored.
+Not the class's minimum lap time, which only flags fast laps on results.

@@ -1,3 +1,4 @@
+import { tagEquals } from "./tagMatch";
 import { db, teamMembersTable, registrationsTable, rfidAssignmentsTable, ridersTable, lapCrossingsTable } from "@workspace/db";
 import { and, asc, eq, ilike, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { addRiderTransponderIfFree } from "./riderTransponders";
@@ -158,7 +159,7 @@ export async function teamTagConflict(eventId: number, ownRegistrationId: number
         eq(teamMembersTable.eventId, eventId),
         ne(teamMembersTable.registrationId, ownRegistrationId ?? -1),
         ne(registrationsTable.status, "void"),
-        or(ilike(teamMembersTable.rfidNumber, tag), ilike(teamMembersTable.trackrNumber, tag)),
+        or(tagEquals(teamMembersTable.rfidNumber, tag), tagEquals(teamMembersTable.trackrNumber, tag)),
       )).limit(1);
     if (otherTeam) return `Number ${tag} is already used by team ${otherTeam.teamName ?? "another team"} at this event.`;
     const [otherEntry] = await db.select({ id: registrationsTable.id }).from(registrationsTable)
@@ -166,13 +167,13 @@ export async function teamTagConflict(eventId: number, ownRegistrationId: number
         eq(registrationsTable.eventId, eventId),
         ne(registrationsTable.riderId, captainRiderId ?? -1),
         ne(registrationsTable.status, "void"),
-        ilike(registrationsTable.myLapsTransponderNumber, tag),
+        tagEquals(registrationsTable.myLapsTransponderNumber, tag),
       )).limit(1);
     const [otherAssignment] = await db.select({ id: rfidAssignmentsTable.id }).from(rfidAssignmentsTable)
       .where(and(
         eq(rfidAssignmentsTable.eventId, eventId),
         ne(rfidAssignmentsTable.riderId, captainRiderId ?? -1),
-        ilike(rfidAssignmentsTable.rfidNumber, tag),
+        tagEquals(rfidAssignmentsTable.rfidNumber, tag),
       )).limit(1);
     if (otherEntry || otherAssignment) return `Number ${tag} is already assigned to another rider at this event.`;
   }
@@ -222,8 +223,8 @@ export async function teamTagRider(tag: string, eventId: number): Promise<number
       eq(teamMembersTable.eventId, eventId),
       ne(registrationsTable.status, "void"),
       or(
-        ilike(teamMembersTable.rfidNumber, t),
-        ilike(teamMembersTable.trackrNumber, t),
+        tagEquals(teamMembersTable.rfidNumber, t),
+        tagEquals(teamMembersTable.trackrNumber, t),
         // Any other transponder on a linked member's own profile (one per bike).
         sql`${teamMembersTable.riderId} IN (SELECT rider_id FROM rider_transponders WHERE transponder_number = ${t.toLowerCase()})`,
       ),

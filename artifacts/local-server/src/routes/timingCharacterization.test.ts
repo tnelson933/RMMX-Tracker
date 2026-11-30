@@ -46,7 +46,9 @@ for (const fx of TIMING_FIXTURES) {
       const riderId = RIDER + i * 100 + r.rider;
       db.prepare("INSERT INTO riders (id, first_name, last_name) VALUES (?, 'R', ?)").run(riderId, String(r.rider));
       db.prepare("INSERT INTO registrations (event_id, rider_id, race_class) VALUES (?, ?, ?)").run(eventId, riderId, r.raceClass ?? "Pro");
-      db.prepare("INSERT INTO rfid_assignments (rider_id, event_id, rfid_number) VALUES (?, ?, ?)").run(riderId, eventId, `${r.tag}-${i}`);
+      // A tag assigned elsewhere is on another event of the club (id + 50).
+      if (r.assignedElsewhere) db.prepare("INSERT OR IGNORE INTO events (id, club_id, name, date) VALUES (?, ?, 'Other', '2026-11-01')").run(eventId + 50, eventId);
+      db.prepare("INSERT INTO rfid_assignments (rider_id, event_id, rfid_number) VALUES (?, ?, ?)").run(riderId, r.assignedElsewhere ? eventId + 50 : eventId, `${r.tag}-${i}`);
       if (r.bib) db.prepare("INSERT INTO checkins (event_id, rider_id, race_class, bib_number, checked_in) VALUES (?, ?, ?, ?, 1)").run(eventId, riderId, r.raceClass ?? "Pro", r.bib);
       if (r.inLineup !== false) lineup.push({ position: lineup.length + 1, riderId, riderName: `R ${r.rider}`, bibNumber: String(r.rider), rfidNumber: `${r.tag}-${i}` });
     }
@@ -79,7 +81,7 @@ for (const fx of TIMING_FIXTURES) {
     const leaderboard = (board?.leaderboard ?? []).map((r: any) => ({
       rider: riderOf(r.riderId), laps: r.lapsCompleted ?? r.laps ?? r.lapCount, ...(r.finished ? { finished: true } : {}),
     }));
-    const unassigned = (db.prepare("SELECT rfid_number FROM lap_crossings WHERE moto_id = ? AND rider_id IS NULL ORDER BY id").all(motoId) as any[]).map((r) => r.rfid_number);
+    const unassigned = (db.prepare("SELECT rfid_number FROM lap_crossings WHERE moto_id = ? AND rider_id IS NULL ORDER BY id").all(motoId) as any[]).map((r) => String(r.rfid_number).replace(new RegExp(`-${i}$`), ""));
     const got: TimingOutcome = { status, results, leaderboard, ...(unassigned.length ? { unassigned } : {}) };
     if (process.env.TIMING_REPORT) console.log(`DESKTOP ${fx.name}\n${JSON.stringify(got)}\nKEYS ${JSON.stringify(Object.keys(board ?? {}))} ROW ${JSON.stringify((board?.leaderboard ?? [])[0] ?? null)}`);
     const want = fx.desktop ?? fx.expected;

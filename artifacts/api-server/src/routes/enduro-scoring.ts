@@ -166,8 +166,10 @@ export async function fetchEnduoPenaltyMap(
 export async function rerankEnduroTest(
   motoId: number,
   penaltyMap?: Map<number, { penaltySeconds: number; disqualified: boolean }>,
+  /** The open transaction the caller saves in (default: the database). */
+  q: Pick<typeof db, "select" | "update"> = db,
 ): Promise<void> {
-  const results = await db.select().from(raceResultsTable).where(eq(raceResultsTable.motoId, motoId));
+  const results = await q.select().from(raceResultsTable).where(eq(raceResultsTable.motoId, motoId));
   if (results.length === 0) return;
   const penalties = penaltyMap ?? await fetchEnduoPenaltyMap(results[0].eventId);
   const positions = rankEnduroTest(results.map((r) => ({
@@ -181,7 +183,7 @@ export async function rerankEnduroTest(
   for (const r of results) {
     const position = positions.get(r.id);
     if (position != null && position !== r.position) {
-      await db.update(raceResultsTable).set({ position }).where(eq(raceResultsTable.id, r.id));
+      await q.update(raceResultsTable).set({ position }).where(eq(raceResultsTable.id, r.id));
     }
   }
 }

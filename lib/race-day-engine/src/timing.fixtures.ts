@@ -21,6 +21,8 @@ export interface TimingFixtureRider {
   inLineup?: boolean;
   /** Checked in with this bib number. */
   bib?: string;
+  /** The tag is assigned at another event of the club, not this one. */
+  assignedElsewhere?: boolean;
 }
 
 export interface TimingFixtureRead {
@@ -58,7 +60,7 @@ export interface TimingOutcome {
   status: string;
   /** Stored results in finishing order. */
   results: Array<{ rider: number; position: number; laps: number[]; dnf?: boolean }>;
-  /** Reads stored without a rider (unknown tags), as sent. */
+  /** Reads stored without a rider (unknown tags), as sent (without the per-race suffix). */
   unassigned?: string[];
   /** Live leaderboard rows in order (rider, laps completed, finished). */
   leaderboard?: Array<{ rider: number; laps: number; finished?: boolean }>;
@@ -116,8 +118,8 @@ export const TIMING_FIXTURES: TimingFixture[] = [
     moto: { type: "heat", lapCount: 5 },
     riders: [{ rider: 1, tag: "T1", bib: "42" }],
     reads: [{ tag: "42", raw: true, atMs: 60_000 }],
-    cloud: {status: "in_progress", results: [], leaderboard: [], unassigned: ["42"]},
-    desktop: {status: "in_progress", results: [{rider: 1, position: 1, laps: [60000]}], leaderboard: [{rider: 1, laps: 1}]},
+    // Owner 2026-11-30: both credit the checked-in rider (the website used to store an unknown tag).
+    expected: {status: "in_progress", results: [{rider: 1, position: 1, laps: [60000]}], leaderboard: [{rider: 1, laps: 1}]},
   },
   {
     name: "a tag sent with a trailing space",
@@ -151,6 +153,22 @@ export const TIMING_FIXTURES: TimingFixture[] = [
     expected: {status: "completed", results: [{rider: 1, position: 1, laps: [60000, 60000, 60000, 60000]}, {rider: 2, position: 2, laps: [65000, 65000, 65000, 65000]}], leaderboard: [{rider: 1, laps: 4}, {rider: 2, laps: 4}]},
   },
 
+  {
+    name: "practice race: a rider whose tag is assigned at another event",
+    moto: { type: "practice" },
+    riders: [{ rider: 1, tag: "T1", assignedElsewhere: true, inLineup: false }],
+    reads: [{ tag: "T1", atMs: 60_000 }, { tag: "T1", atMs: 120_000 }],
+    // Owner 2026-11-30: practice recognises tags from any event on both.
+    expected: {status: "in_progress", results: [{rider: 1, position: 1, laps: [60000, 60000]}], leaderboard: [{rider: 1, laps: 2}]},
+  },
+  {
+    name: "a transponder number with an underscore matches only itself",
+    moto: { type: "heat", lapCount: 5 },
+    riders: [{ rider: 1, tag: "A_1" }],
+    reads: [{ tag: "AB1", atMs: 60_000 }, { tag: "A_1", atMs: 61_000 }],
+    // Owner 2026-11-30: exact matches (the website treated "_" as "any character").
+    expected: {status: "in_progress", results: [{rider: 1, position: 1, laps: [61000]}], leaderboard: [{rider: 1, laps: 1}], unassigned: ["AB1"]},
+  },
 ];
 
 export { lapsOf };

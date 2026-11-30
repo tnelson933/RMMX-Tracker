@@ -13,6 +13,7 @@
     "./lap-scoring": "./src/lapScoring.ts",
     "./crossing-time": "./src/crossingTime.ts",
     "./sectors": "./src/sectors.ts",
-    "./leaderboard": "./src/leaderboard.ts"
+    "./leaderboard": "./src/leaderboard.ts",
+    "./crossings": "./src/crossings.ts"
   }
 }

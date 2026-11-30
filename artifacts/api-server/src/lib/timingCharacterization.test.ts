@@ -56,7 +56,9 @@ for (const fx of TIMING_FIXTURES) {
       const riderId = riderBase + r.rider;
       await pool.query("INSERT INTO riders (id, first_name, last_name) VALUES ($1, 'R', $2)", [riderId, String(r.rider)]);
       await pool.query("INSERT INTO registrations (event_id, rider_id, race_class) VALUES ($1, $2, $3)", [eventId, riderId, r.raceClass ?? "Pro"]);
-      await pool.query("INSERT INTO rfid_assignments (rider_id, event_id, rfid_number) VALUES ($1, $2, $3)", [riderId, eventId, `${r.tag}-${i}`]);
+      // A tag assigned elsewhere is on another event of the club (id + 500, still in this test's block).
+      if (r.assignedElsewhere) await pool.query("INSERT INTO events (id, club_id, name, date, state) VALUES ($1, $2, 'Other', '2026-11-01', 'UT') ON CONFLICT (id) DO NOTHING", [eventId + 500, eventId]);
+      await pool.query("INSERT INTO rfid_assignments (rider_id, event_id, rfid_number) VALUES ($1, $2, $3)", [riderId, r.assignedElsewhere ? eventId + 500 : eventId, `${r.tag}-${i}`]);
       if (r.bib) await pool.query("INSERT INTO checkins (event_id, rider_id, race_class, bib_number, checked_in) VALUES ($1, $2, $3, $4, true)", [eventId, riderId, r.raceClass ?? "Pro", r.bib]);
       if (r.inLineup !== false) lineup.push({ position: lineup.length + 1, riderId, riderName: `R ${r.rider}`, bibNumber: String(r.rider), rfidNumber: `${r.tag}-${i}` });
     }
@@ -90,7 +92,7 @@ for (const fx of TIMING_FIXTURES) {
       rider: riderOf(r.riderId), laps: r.lapsCompleted ?? r.laps ?? r.lapCount, ...(r.finished ? { finished: true } : {}),
     }));
     const { rows: un } = await pool.query("SELECT rfid_number FROM lap_crossings WHERE moto_id = $1 AND rider_id IS NULL ORDER BY id", [motoId]);
-    const unassigned = un.map((r) => r.rfid_number);
+    const unassigned = un.map((r) => String(r.rfid_number).replace(new RegExp(`-${i}$`), ""));
     const got: TimingOutcome = { status: m.status, results, leaderboard, ...(unassigned.length ? { unassigned } : {}) };
     if (process.env.TIMING_REPORT) console.log(`WEBSITE ${fx.name}\n${JSON.stringify(got)}\nKEYS ${JSON.stringify(Object.keys(board ?? {}))} ROW ${JSON.stringify((board?.leaderboard ?? [])[0] ?? null)}`);
     const want = fx.cloud ?? fx.expected;

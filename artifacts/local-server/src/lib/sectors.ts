@@ -36,7 +36,8 @@ export {
 } from "@workspace/race-day-engine/sectors";
 import { bestSectors, computeRiderSectors, courseFromAssignments, fieldBestSectors, riderTimingPoints, sectorNames, type Course, type CoursePoint, type LapSectors, type MotoSectors } from "@workspace/race-day-engine/sectors";
 export { practiceSectors, practiceSplitFor, type PracticeCourse, type PracticeRiderSectors } from "@workspace/race-day-engine/sectors";
-import { practiceSplitFor, type PracticeCourse } from "@workspace/race-day-engine/sectors";
+import { planSplitRefile, practiceSplitFor, type PracticeCourse } from "@workspace/race-day-engine/sectors";
+import { storedTime } from "@workspace/race-day-engine/crossing-time";
 
 /** The event-wide course (finish + ordered splits). Enduro test gates are not part of it. */
 export function getCourse(eventId: number): Course {
@@ -140,24 +141,18 @@ export function refileSplitsAfterLapDelete(motoId: number, riderId: number | nul
   const remaining = (riderId
     ? db.prepare("SELECT crossing_time FROM lap_crossings WHERE moto_id = ? AND rider_id = ?").all(motoId, riderId)
     : db.prepare("SELECT crossing_time FROM lap_crossings WHERE moto_id = ? AND rfid_number = ?").all(motoId, rfidNumber)) as Array<{ crossing_time: string }>;
-  const passTimes = remaining.map(c => new Date(c.crossing_time).getTime());
   const splits = (db
     .prepare("SELECT id, split_sequence, crossing_time FROM split_crossings WHERE moto_id = ? AND rfid_number = ?")
     .all(motoId, rfidNumber) as Array<{ id: number; split_sequence: number; crossing_time: string }>)
-    .sort((a, b) => new Date(a.crossing_time).getTime() - new Date(b.crossing_time).getTime() || a.id - b.id);
-  const kept = new Map<string, { id: number; lapNumber: number }>();
+    .map(s => ({ id: s.id, splitSequence: s.split_sequence, crossingTime: storedTime(s.crossing_time)! }))
+    .sort((a, b) => a.crossingTime.getTime() - b.crossingTime.getTime() || a.id - b.id);
+  const plan = planSplitRefile(remaining.map(c => storedTime(c.crossing_time)!), splits);
   const remove = db.prepare("DELETE FROM split_crossings WHERE id = ?");
-  for (const split of splits) {
-    const at = new Date(split.crossing_time).getTime();
-    const lapNumber = passTimes.filter(t => t < at).length + 1;
-    const key = `${split.split_sequence}:${lapNumber}`;
-    if (kept.has(key)) remove.run(split.id);
-    else kept.set(key, { id: split.id, lapNumber });
-  }
+  for (const id of plan.remove) remove.run(id);
   // Two steps so a renumbered row never collides with one not yet moved.
   const setLap = db.prepare("UPDATE split_crossings SET lap_number = ? WHERE id = ?");
-  for (const { id } of kept.values()) setLap.run(-id, id);
-  for (const { id, lapNumber } of kept.values()) setLap.run(lapNumber, id);
+  for (const { id } of plan.keep) setLap.run(-id, id);
+  for (const { id, lapNumber } of plan.keep) setLap.run(lapNumber, id);
 }
 
 // ── Practice ──────────────────────────────────────────────────────────────────

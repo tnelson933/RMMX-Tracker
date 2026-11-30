@@ -1,3 +1,4 @@
+import { tagEquals } from "./tagMatch";
 import { db, ridersTable, riderTranspondersTable } from "@workspace/db";
 import { and, asc, eq, ilike, inArray, or } from "drizzle-orm";
 import { effectiveVisibility } from "./riderResume";
@@ -33,7 +34,7 @@ export async function riderIdForTransponder(tag: string): Promise<number | null>
   if (listed) return listed.riderId;
   const [legacy] = await db.select({ id: ridersTable.id })
     .from(ridersTable)
-    .where(or(ilike(ridersTable.rfidNumber, number), ilike(ridersTable.mylapsTransponderId, number)))
+    .where(or(tagEquals(ridersTable.rfidNumber, number), tagEquals(ridersTable.mylapsTransponderId, number)))
     .orderBy(asc(ridersTable.id))
     .limit(1);
   return legacy?.id ?? null;
@@ -52,7 +53,7 @@ export async function riderIdsForTransponders(tags: string[]): Promise<Map<strin
   if (missing.length) {
     const legacy = await db.select({ id: ridersTable.id, rfid: ridersTable.rfidNumber, trackr: ridersTable.mylapsTransponderId })
       .from(ridersTable)
-      .where(or(...missing.flatMap((n) => [ilike(ridersTable.rfidNumber, n), ilike(ridersTable.mylapsTransponderId, n)])))
+      .where(or(...missing.flatMap((n) => [tagEquals(ridersTable.rfidNumber, n), tagEquals(ridersTable.mylapsTransponderId, n)])))
       .orderBy(asc(ridersTable.id));
     for (const r of legacy) {
       for (const v of [r.rfid, r.trackr]) {

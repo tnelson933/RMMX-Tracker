@@ -1,7 +1,7 @@
 /**
- * Sprint-enduro scoring for the offline server. Mirrors the cloud's
- * lib/enduroOverall.ts (run pairing, per-test ranking) and
- * routes/enduro-scoring.ts (rider classes, time-check penalties, re-ranking).
+ * Sprint-enduro scoring for the offline server. Run pairing and per-test
+ * ranking are shared (@workspace/api-zod enduroOverall.ts); this mirrors the
+ * cloud's routes/enduro-scoring.ts (rider classes, time-check penalties, re-ranking).
  *
  * Each rider runs a test (a moto with type "enduro_test") `lap_count` times; a
  * run is a START read followed by a FINISH read. A rider's test time is the
@@ -27,98 +27,10 @@ export type EnduroPenaltyConfig = {
   timezone: string | null;
 };
 
-export interface EnduroRun<T> {
-  start: T;
-  finish: T;
-  elapsedMs: number;
-}
-
-/**
- * Pair a rider's crossings on one test into runs: START, FINISH, START, ...
- * Pairing follows insertion order (id), not timestamps, because clock skew
- * between an RFID start and a manual finish can make a finish sort before its
- * own start. Elapsed time is clamped at 0.
- */
-export function pairEnduroRuns<T extends { id: number; crossingTime: Date | string }>(crossings: T[]): {
-  runs: EnduroRun<T>[];
-  open: T | null;
-  numbered: Array<{ crossing: T; runNumber: number; isFinish: boolean; elapsedMs: number }>;
-} {
-  const ordered = [...crossings].sort((a, b) => a.id - b.id);
-  const runs: EnduroRun<T>[] = [];
-  const numbered: Array<{ crossing: T; runNumber: number; isFinish: boolean; elapsedMs: number }> = [];
-  for (let i = 0; i < ordered.length; i++) {
-    const isFinish = i % 2 === 1;
-    const runNumber = Math.floor(i / 2) + 1;
-    let elapsedMs = 0;
-    if (isFinish) {
-      const start = ordered[i - 1];
-      elapsedMs = Math.max(0, new Date(ordered[i].crossingTime).getTime() - new Date(start.crossingTime).getTime());
-      runs.push({ start, finish: ordered[i], elapsedMs });
-    }
-    numbered.push({ crossing: ordered[i], runNumber, isFinish, elapsedMs });
-  }
-  const open = ordered.length % 2 === 1 ? ordered[ordered.length - 1] : null;
-  return { runs, open, numbered };
-}
-
-const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
-const validRuns = (xs: unknown): number[] =>
-  (Array.isArray(xs) ? xs : []).map(Number).filter((x) => Number.isFinite(x) && x >= 0);
-
-export interface EnduroTestEntry {
-  id: number;
-  raceClass: string;
-  /** Completed run times (ms). */
-  runTimesMs: number[];
-  dnf?: boolean;
-  dns?: boolean;
-  /** Time-check disqualification (event-wide). */
-  disqualified?: boolean;
-}
-
-function testGroup(e: EnduroTestEntry): number {
-  if (e.disqualified) return 4;
-  if (e.dns) return 3;
-  if (e.dnf) return 2;
-  return validRuns(e.runTimesMs).length === 0 ? 1 : 0;
-}
-
-/**
- * Positions on one test, computed within each class. Ranked by completed runs
- * (more first), then total time of those runs. Riders with no completed run,
- * then DNF, DNS and time-check DQ follow. Only truly equal riders (same runs
- * and same total) share a position. Returns id → position.
- */
-export function rankEnduroTest(entries: EnduroTestEntry[]): Map<number, number> {
-  const out = new Map<number, number>();
-  const byClass = new Map<string, EnduroTestEntry[]>();
-  for (const e of entries) {
-    const cls = (e.raceClass ?? "").trim();
-    if (!byClass.has(cls)) byClass.set(cls, []);
-    byClass.get(cls)!.push(e);
-  }
-  for (const list of byClass.values()) {
-    const keyed = list.map((e) => {
-      const runs = validRuns(e.runTimesMs);
-      return { e, group: testGroup(e), runs: runs.length, total: sum(runs) };
-    });
-    keyed.sort((a, b) =>
-      a.group - b.group
-      || (a.group === 0 ? b.runs - a.runs || a.total - b.total : 0)
-      || a.e.id - b.e.id);
-    let prev: (typeof keyed)[number] | null = null;
-    let prevPos = 0;
-    keyed.forEach((k, i) => {
-      const tied = prev != null && k.group === 0 && prev.group === 0 && k.runs === prev.runs && k.total === prev.total;
-      const pos = tied ? prevPos : i + 1;
-      out.set(k.e.id, pos);
-      prev = k;
-      prevPos = pos;
-    });
-  }
-  return out;
-}
+// Run pairing and per-test ranking are the shared rules in @workspace/api-zod
+// (enduroOverall.ts), the same code the website runs.
+export { pairEnduroRuns, rankEnduroTest, type EnduroRun, type EnduroTestEntry } from "@workspace/api-zod";
+import { rankEnduroTest } from "@workspace/api-zod";
 
 // ── Time-check penalties ─────────────────────────────────────────────────────
 

@@ -203,3 +203,28 @@ export function practiceSectors(
   }
   return { names: sectorNames(course.splits), byTag };
 }
+
+// ── After a lap is deleted ──────────────────────────────────────────────────
+
+/**
+ * Split reads are filed under the lap in progress (finish passes before the
+ * split + 1). After a lap is deleted, refile them for the new numbering: the
+ * earlier of two reads of one split on one lap is kept, the other removed.
+ * `splits` in time order (then id). Callers renumber in two steps (through
+ * -id) so a moved row never collides with one not yet moved.
+ */
+export function planSplitRefile(
+  passTimes: Date[],
+  splits: Array<{ id: number; splitSequence: number; crossingTime: Date }>,
+): { remove: number[]; keep: Array<{ id: number; lapNumber: number }> } {
+  const kept = new Map<string, { id: number; lapNumber: number }>();
+  const remove: number[] = [];
+  for (const split of splits) {
+    const at = split.crossingTime.getTime();
+    const lapNumber = passTimes.filter(t => t.getTime() < at).length + 1;
+    const key = `${split.splitSequence}:${lapNumber}`;
+    if (kept.has(key)) remove.push(split.id);
+    else kept.set(key, { id: split.id, lapNumber });
+  }
+  return { remove, keep: [...kept.values()] };
+}
