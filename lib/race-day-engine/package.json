@@ -11,6 +11,7 @@
     "./points-fixtures": "./src/points.fixtures.ts",
     "./timing-fixtures": "./src/timing.fixtures.ts",
     "./lineups-fixtures": "./src/lineups.fixtures.ts",
+    "./lineups": "./src/lineups.ts",
     "./lap-scoring": "./src/lapScoring.ts",
     "./crossing-time": "./src/crossingTime.ts",
     "./sectors": "./src/sectors.ts",

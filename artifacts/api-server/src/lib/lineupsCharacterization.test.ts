@@ -26,6 +26,8 @@ async function cleanup() {
   await pool.query("DELETE FROM registrations WHERE event_id BETWEEN $1 AND $2", r);
   await pool.query("DELETE FROM motos WHERE event_id BETWEEN $1 AND $2", r);
   await pool.query("DELETE FROM events WHERE id BETWEEN $1 AND $2", r);
+  await pool.query("DELETE FROM series_points WHERE series_id BETWEEN $1 AND $2", r);
+  await pool.query("DELETE FROM series WHERE id BETWEEN $1 AND $2", r);
   await pool.query("DELETE FROM points_tables WHERE id BETWEEN $1 AND $2", r);
   await pool.query("DELETE FROM riders WHERE id BETWEEN $1 AND $2", r);
   await pool.query("DELETE FROM clubs WHERE id BETWEEN $1 AND $2", r);
@@ -61,9 +63,17 @@ for (const fx of LINEUP_FIXTURES) {
       await pool.query("INSERT INTO points_tables (id, club_id, name, main_event_only) VALUES ($1, $1, 'SX', true)", [eventId]);
     }
     await pool.query(
-      "INSERT INTO events (id, club_id, name, date, state, race_style, status, scoring_table_id) VALUES ($1, $1, 'Lineups', $2, 'UT', 'motocross', 'in_progress', $3)",
-      [eventId, RACE_DAY, fx.supercross ? eventId : null],
+      "INSERT INTO events (id, club_id, name, date, state, race_style, status, scoring_table_id) VALUES ($1, $1, 'Lineups', $2, 'UT', $4, 'in_progress', $3)",
+      [eventId, RACE_DAY, fx.supercross ? eventId : null, fx.raceStyle ?? "motocross"],
     );
+    const earlierId = eventId + 500;
+    if (fx.earlierEvent) {
+      await pool.query("INSERT INTO events (id, club_id, name, date, state, race_style, status) VALUES ($1, $2, 'Earlier', '2026-10-01', 'UT', 'motocross', 'completed')", [earlierId, eventId]);
+      await pool.query("INSERT INTO motos (id, event_id, name, type, race_class, status, moto_number) VALUES ($1, $1, '250 Moto', 'moto', '250', 'completed', 1)", [earlierId]);
+    }
+    if (fx.series) {
+      await pool.query("INSERT INTO series (id, club_id, name, season, event_ids) VALUES ($1, $1, 'Series', 2026, '{}')", [eventId]);
+    }
     let k = 0;
     for (const r of fx.riders) {
       const id = riderId(r.rider);
@@ -74,6 +84,13 @@ for (const fx of LINEUP_FIXTURES) {
         "INSERT INTO checkins (event_id, rider_id, race_class, bib_number, checked_in) VALUES ($1, $2, $3, $4, $5)",
         [eventId, id, r.raceClass, String(r.rider), r.checkedIn !== false],
       );
+    }
+    for (const e of fx.earlierEvent ?? []) {
+      await pool.query("INSERT INTO riders (id, first_name, last_name) VALUES ($1, 'R', $2) ON CONFLICT (id) DO NOTHING", [riderId(e.rider), String(e.rider)]);
+      await pool.query("INSERT INTO race_results (moto_id, event_id, rider_id, position, points, race_class, lap_times) VALUES ($1, $1, $2, $3, $4, $5, '[]')", [earlierId, riderId(e.rider), e.position, e.points, e.raceClass]);
+    }
+    for (const sp of fx.series ?? []) {
+      await pool.query("INSERT INTO series_points (series_id, rider_id, race_class, total_points) VALUES ($1, $2, $3, $4)", [eventId, riderId(sp.rider), sp.raceClass, sp.points]);
     }
     const motoIds = new Map<string, number>();
     let m = 0;
@@ -99,7 +116,11 @@ for (const fx of LINEUP_FIXTURES) {
       : a.kind === "generate-lineup" ? `/events/${eventId}/motos/${motoIds.get(a.moto)}/generate-lineup`
       : `/events/${eventId}/advance-to-main`;
     const resp = await fetch(`http://127.0.0.1:${port}${url}`, {
-      method: "POST", headers: { "content-type": "application/json", "x-club": String(eventId) }, body: JSON.stringify(a.body),
+      method: "POST", headers: { "content-type": "application/json", "x-club": String(eventId) }, body: JSON.stringify({
+        ...a.body,
+        ...(a.body.seedEventId === "earlier" ? { seedEventId: earlierId } : {}),
+        ...(a.body.seriesId === "series" ? { seriesId: eventId } : {}),
+      }),
     });
     const body = await resp.text();
 

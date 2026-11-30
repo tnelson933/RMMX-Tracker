@@ -8,6 +8,7 @@
 import type { LineupGenerateInputGatePickMethod } from './lineupGenerateInputGatePickMethod';
 import type { LineupGenerateInputGateSeedingMethod } from './lineupGenerateInputGateSeedingMethod';
 import type { LineupGenerateInputRaceFormat } from './lineupGenerateInputRaceFormat';
+import type { LineupGenerateInputRaceType } from './lineupGenerateInputRaceType';
 
 export interface LineupGenerateInput {
   raceFormat: LineupGenerateInputRaceFormat;
@@ -21,7 +22,7 @@ export interface LineupGenerateInput {
   /** If provided, only generate motos for these round numbers (1-indexed). Omit or leave empty to regenerate all rounds. Motos from unspecified rounds are left untouched.
    */
   rounds?: number[];
-  /** Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by prior round finish position, best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick. Supersedes gateSeedingMethod when both are present.
+  /** Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by the latest finished round's finish (or seedEventId's overall finish), best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick; series_points = series leaders first (seriesId, else the event's series), riders without points after them in random order. Supersedes gateSeedingMethod when both are present.
    */
   gatePickMethod?: LineupGenerateInputGatePickMethod;
   /** Race time limit in milliseconds. When set, the race runs until this duration expires, then plusLaps additional laps are counted before the moto ends. Mutually exclusive with lapCount (time-based vs laps-based).
@@ -43,4 +44,10 @@ export interface LineupGenerateInput {
   /** When true, generate lineup slots for all registered riders (not only those who have checked in). Riders who have not yet checked in appear in the lineup with checkedIn: false. When a rider later checks in, their slot is automatically updated to checkedIn: true.
    */
   useRegistrations?: boolean;
+  /** With prior_round_finish, an earlier event of the club whose overall class finish orders the gate picks (default this event's latest finished round). */
+  seedEventId?: number;
+  /** With series_points, the club series whose points order the gate picks (default the series this event belongs to). */
+  seriesId?: number;
+  /** Enduro events only, the organizer's pick of motos or special tests. Supercross events always get heats and a Main; other events get motos. */
+  raceType?: LineupGenerateInputRaceType;
 }

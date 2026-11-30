@@ -5,7 +5,12 @@ import { combineProblem, planCombinedStarts, type CombineCandidate } from "@work
 import { Router, type Response } from "express";
 import { db } from "@workspace/db";
 import { motosTable, checkinsTable, ridersTable, eventsTable, raceResultsTable, pointsTablesTable, clubsTable, usersTable, practiceSessionsTable, practiceCrossingsTable, eventPublicationTable, lapCrossingsTable, splitCrossingsTable, registrationsTable, seriesTable, seriesPointsTable, riderAccountsTable, riderPushTokensTable } from "@workspace/db";
-import { eq, and, inArray, min, ne, gt, gte, asc, sql } from "drizzle-orm";
+import { eq, and, inArray, ne, gte, asc, sql } from "drizzle-orm";
+import {
+  allHeatsFinished, autoTopPerHeat, gatePickFrom, lineupEntries, mainEventLineup, minRacesBetweenFrom, planEventLineups,
+  raceTypeFor, seedRiders, type HeatForMain, type HeatResult, type LineupEntry,
+} from "@workspace/race-day-engine/lineups";
+import { existingRaces, loadLineupRiders, loadSeedData, optionalId } from "../lib/lineupData";
 import { sseBroadcast, buildLeaderboard, publishTimingSnapshot, resetSharedAnnouncer, withMotoLock } from "./timing";
 import { shouldPublishAnnouncerSnapshotForMotoPatch } from "../lib/announcerLifecycle";
 import { sendPushNotifications } from "../lib/push";
@@ -165,83 +170,28 @@ async function getEventFormat(eventId: number): Promise<{ isSupercross: boolean;
   };
 }
 
-// Helper: advance top heat finishers to main event for a specific class
-async function autoAdvanceToMain(eventId: number, raceClass: string, topPerHeat: number) {
-  const heatMotos = await db.select().from(motosTable)
-    .where(and(
-      eq(motosTable.eventId, eventId),
-      eq(motosTable.raceClass, raceClass),
-      eq(motosTable.type, "heat"),
-    ));
+/** A class's heats and its Main, with the Main's lineup from the heats' top finishers. */
+async function buildMainLineup(eventId: number, raceClass: string, topPerHeat: number | "auto"): Promise<{ mainId: number; lineup: LineupEntry[] } | "no_heats" | "no_main" | "heats_running"> {
+  const classMotos = await db.select().from(motosTable)
+    .where(and(eq(motosTable.eventId, eventId), eq(motosTable.raceClass, raceClass)))
+    .orderBy(asc(motosTable.motoNumber), asc(motosTable.id));
+  const heats: HeatForMain[] = classMotos.filter(m => m.type === "heat")
+    .map(m => ({ id: m.id, motoNumber: m.motoNumber, status: m.status, lineup: (Array.isArray(m.lineup) ? m.lineup : []) as LineupEntry[] }));
+  if (heats.length === 0) return "no_heats";
+  const main = classMotos.find(m => m.type === "main");
+  if (!main) return "no_main";
+  if (topPerHeat === "auto" && !allHeatsFinished(heats)) return "heats_running";
+  const results = await db.select().from(raceResultsTable).where(inArray(raceResultsTable.motoId, heats.map(h => h.id)));
+  const byHeat = new Map<number, HeatResult[]>();
+  for (const r of results) byHeat.set(r.motoId, [...(byHeat.get(r.motoId) ?? []), r]);
+  return { mainId: main.id, lineup: mainEventLineup(heats, byHeat, topPerHeat === "auto" ? autoTopPerHeat(heats) : topPerHeat) };
+}
 
-  const [mainMoto] = await db.select().from(motosTable)
-    .where(and(
-      eq(motosTable.eventId, eventId),
-      eq(motosTable.raceClass, raceClass),
-      eq(motosTable.type, "main"),
-    ));
-  if (!mainMoto) return;
-
-  // Only auto-advance if ALL heats for this class are completed
-  const allHeatsComplete = heatMotos.every(m => m.status === "completed");
-  if (!allHeatsComplete) return;
-
-  const heatMotoIds = heatMotos.map(m => m.id);
-  const allResults = heatMotoIds.length > 0
-    ? await db.select().from(raceResultsTable).where(inArray(raceResultsTable.motoId, heatMotoIds))
-    : [];
-
-  const resultsByMoto = new Map<number, typeof allResults>();
-  for (const r of allResults) {
-    if (!resultsByMoto.has(r.motoId)) resultsByMoto.set(r.motoId, []);
-    resultsByMoto.get(r.motoId)!.push(r);
-  }
-
-  type LineupEntry = { position: number; riderId: number; riderName: string; bibNumber: string | null; rfidNumber: string | null };
-  const advancedRiderIds = new Set<number>();
-  const advancedLineup: LineupEntry[] = [];
-
-  for (const heat of heatMotos) {
-    const results = resultsByMoto.get(heat.id) ?? [];
-    const heatLineup = (Array.isArray(heat.lineup) ? heat.lineup : []) as LineupEntry[];
-
-    if (results.length > 0) {
-      const sorted = [...results].filter(r => !r.dnf && !r.dns).sort((a, b) => a.position - b.position);
-      for (const r of sorted.slice(0, topPerHeat)) {
-        if (!advancedRiderIds.has(r.riderId)) {
-          advancedRiderIds.add(r.riderId);
-          const fromLineup = heatLineup.find(l => l.riderId === r.riderId);
-          advancedLineup.push({
-            position: advancedLineup.length + 1,
-            riderId: r.riderId,
-            riderName: fromLineup?.riderName ?? `Rider #${r.riderId}`,
-            bibNumber: r.bibNumber ?? fromLineup?.bibNumber ?? null,
-            rfidNumber: fromLineup?.rfidNumber ?? null,
-          });
-        }
-      }
-    } else {
-      const sorted = [...heatLineup].sort((a, b) => a.position - b.position);
-      for (const l of sorted.slice(0, topPerHeat)) {
-        if (!advancedRiderIds.has(l.riderId)) {
-          advancedRiderIds.add(l.riderId);
-          advancedLineup.push({
-            position: advancedLineup.length + 1,
-            riderId: l.riderId,
-            riderName: l.riderName,
-            bibNumber: l.bibNumber ?? null,
-            rfidNumber: l.rfidNumber ?? null,
-          });
-        }
-      }
-    }
-  }
-
-  advancedLineup.forEach((r, i) => { r.position = i + 1; });
-
-  await db.update(motosTable)
-    .set({ lineup: advancedLineup })
-    .where(eq(motosTable.id, mainMoto.id));
+// Supercross: once every heat of the class is finished, its Main fills by itself.
+async function autoAdvanceToMain(eventId: number, raceClass: string) {
+  const built = await buildMainLineup(eventId, raceClass, "auto");
+  if (typeof built === "string") return;
+  await db.update(motosTable).set({ lineup: built.lineup }).where(eq(motosTable.id, built.mainId));
 }
 
 router.get("/events/:eventId/motos", async (req, res) => {
@@ -476,20 +426,9 @@ export async function afterMotoCompleted(moto: typeof motosTable.$inferSelect): 
   void alertFollowersUpNext(moto.eventId, moto.completedAt);
   // Race Gas: riders in this race earn their website credit now.
   if (moto.type !== "practice") void queueRaceGasCredits(moto.eventId);
-  if (moto.type === "heat") {
+  if (moto.type === "heat" && moto.raceClass) {
     getEventFormat(moto.eventId).then(async ({ isSupercross }) => {
-      if (!isSupercross) return;
-      // Calculate topPerHeat dynamically: 30% of the average heat lineup size for this class
-      const classHeats = await db.select().from(motosTable)
-        .where(and(
-          eq(motosTable.eventId, moto.eventId),
-          eq(motosTable.raceClass, moto.raceClass),
-          eq(motosTable.type, "heat"),
-        ));
-      const totalRiders = classHeats.reduce((sum, h) => sum + (Array.isArray(h.lineup) ? h.lineup.length : 0), 0);
-      const avgSize = classHeats.length > 0 ? totalRiders / classHeats.length : 0;
-      const topPerHeat = Math.max(1, Math.round(avgSize * 0.3));
-      await autoAdvanceToMain(moto.eventId, moto.raceClass, topPerHeat);
+      if (isSupercross) await autoAdvanceToMain(moto.eventId, moto.raceClass!);
     }).catch(() => {});
   }
 }
@@ -861,621 +800,62 @@ router.post("/events/:eventId/generate-lineups", async (req, res) => {
   const eventId = Number(req.params.eventId);
   if (await rejectOtherClubEvent(res, eventId)) return;
 
+  const [event] = await db.select({
+    clubId: eventsTable.clubId, date: eventsTable.date, endDate: eventsTable.endDate, raceStyle: eventsTable.raceStyle,
+    state: eventsTable.state, trackLat: eventsTable.trackLat, trackLng: eventsTable.trackLng,
+  }).from(eventsTable).where(eq(eventsTable.id, eventId));
+  if (!event) return res.status(404).json({ error: "This event couldn't be found. It may have been deleted. Go back to Events and open it again." });
   // Guard: do not allow generating motos after the race date has passed.
-  const [eventDateRow] = await db
-    .select({
-      date: eventsTable.date,
-      endDate: eventsTable.endDate,
-      raceStyle: eventsTable.raceStyle,
-      state: eventsTable.state,
-      trackLat: eventsTable.trackLat,
-      trackLng: eventsTable.trackLng,
-    })
-    .from(eventsTable)
-    .where(eq(eventsTable.id, eventId));
-  const eligibleLapNumberFloor = eventDateRow?.raceStyle === "motocross" ? 2 : 1;
-  if (eventDateRow) {
-    const effectiveDate = (eventDateRow.endDate ?? eventDateRow.date).substring(0, 10);
-    const todayStr = eventToday(eventDateRow);
-    if (effectiveDate < todayStr) {
-      return res.status(422).json({
-        error: "The race date has already passed. Update the event's race date to a future date before generating motos.",
-      });
-    }
+  if ((event.endDate ?? event.date).substring(0, 10) < eventToday(event)) {
+    return res.status(422).json({
+      error: "The race date has already passed. Update the event's race date to a future date before generating motos.",
+    });
   }
 
-  const {
-    raceFormat, classes, ridersPerHeat, usePracticeSeeding, gateSeedingMethod: rawMethod,
-    gatePickMethod,        // "random" | "practice" | "prior_round_finish" | "first_registered"
-    rounds: roundsFilter,  // new: number[] — if provided, only generate these round numbers
-    lapCount,              // optional: target laps for laps-based races
-    timeLimitMs,           // optional: countdown timer duration in ms for each moto
-    plusLaps,              // optional: extra laps after the time limit expires
-    minRacesBetween,       // optional: minimum motos between a rider's consecutive races
-    useRegistrations,      // boolean: when true, slot all registered riders (not just checked-in)
-  } = req.body;
-  const minGap: number = minRacesBetween && Number(minRacesBetween) >= 1 ? Math.min(3, Number(minRacesBetween)) : 0;
-  const timing = normalizeMotoTiming(lapCount, timeLimitMs, plusLaps);
+  const body = req.body ?? {};
+  const timing = normalizeMotoTiming(body.lapCount, body.timeLimitMs, body.plusLaps);
   if ("error" in timing) return res.status(400).json({ error: timing.error });
-  const { lapCount: motoLapCount, timeLimitMs: motoTimeLimitMs, plusLaps: motoPlusLaps } = timing;
+  const pick = gatePickFrom(body);
+  const { isSupercross } = await getEventFormat(eventId);
+  const seeds = await loadSeedData(eventId, event.clubId, pick, { seedEventId: optionalId(body.seedEventId), seriesId: optionalId(body.seriesId) });
+  if ("error" in seeds) return res.status(400).json({ error: seeds.error });
 
-  // Map gatePickMethod to internal seeding method + gate assignment flag.
-  // gatePickMethod supersedes gateSeedingMethod when both are present.
-  let seedingMethod: "random" | "practice_fastest_lap" | "previous_round" | "registration_order" | "series_points";
-  if (gatePickMethod) {
-    seedingMethod = gatePickMethod === "practice" ? "practice_fastest_lap"
-      : gatePickMethod === "prior_round_finish" ? "previous_round"
-      : gatePickMethod === "first_registered" ? "registration_order"
-      : gatePickMethod === "series_points" ? "series_points"
-      : "random";
-  } else {
-    // Backward compat: legacy gateSeedingMethod / usePracticeSeeding fields
-    seedingMethod = rawMethod ?? (usePracticeSeeding ? "practice_fastest_lap" : "random");
-  }
-
-  // Helper: infer round number from moto name/type.
-  // Used for both round-filtered deletion and previous_round seeding.
-  function getRoundFromMoto(m: { name: string | null; type: string | null }): number {
-    const nameMatch = (m.name ?? "").match(/\bMoto\s+(\d+)\b/i);
-    if (nameMatch) return parseInt(nameMatch[1]);
-    if (m.type === "main") return 2;
-    return 1; // heat / lcq / unknown → qualifying round
-  }
-
-  // Fetch all existing motos for this event so we can protect completed results,
-  // clean up stale scheduled motos, and skip rounds that already ran.
-  const existingMotos = await db.select({
-    id: motosTable.id,
-    raceClass: motosTable.raceClass,
-    status: motosTable.status,
-    motoNumber: motosTable.motoNumber,
-    name: motosTable.name,
-    type: motosTable.type,
-  }).from(motosTable).where(eq(motosTable.eventId, eventId));
-
-  // Track the highest completed round number per class so we can skip those rounds
-  // during generation and only add the next round (e.g. Moto 2 after a completed Moto 1).
-  // previous_round seeding seeds from completed motos so no skipping is needed there.
-  const completedRoundsPerClass = new Map<string, number>();
-  if (seedingMethod !== "previous_round") {
-    for (const m of existingMotos) {
-      if (m.status === "completed" && m.raceClass != null && m.type !== "practice") {
-        const round = getRoundFromMoto(m);
-        completedRoundsPerClass.set(m.raceClass, Math.max(completedRoundsPerClass.get(m.raceClass) ?? 0, round));
-      }
-    }
-  }
-
-  // Generate for all requested classes — completed motos are never overwritten,
-  // only the missing rounds beyond the already-completed count are added.
-  const classesToGenerate: string[] = ((classes as string[]) || []).filter((c): c is string => c != null);
-
-  // Compute divCount early so the deletion step can use it for locked-class cleanup.
-  const divCount = raceFormat === "three_moto" ? 3 : raceFormat === "two_moto" ? 2 : 1;
-
-  // Delete existing non-completed motos:
-  //  - For unlocked classes being regenerated: delete all scheduled motos (or only the
-  //    specified rounds if a roundsFilter was provided).
-  //  - For locked classes (have ≥1 completed moto): delete scheduled motos in rounds
-  //    BEYOND divCount so stale future rounds are cleaned up when the user switches formats
-  //    (e.g. switching from 3-moto to 1-moto removes the scheduled rounds 2 and 3).
-  // Completed motos are always preserved.
-  const deletedMotoIds = new Set<number>();
-  const roundsSet = roundsFilter && (roundsFilter as number[]).length > 0 ? new Set<number>(roundsFilter as number[]) : null;
-  const idsToDelete = existingMotos
-    .filter(m => {
-      if (m.raceClass == null) return false;
-      if (m.status === "completed") return false; // completed motos and their results are always preserved
-      if (m.type === "practice") return false; // never delete practice sessions on lineup generation
-      if (!classesToGenerate.includes(m.raceClass)) return false;
-      if (roundsSet !== null && !roundsSet.has(getRoundFromMoto(m))) return false;
-      return true;
-    })
-    .map(m => m.id);
-  // Never throw away a moto that's racing right now (its laps would go with it).
-  const running = existingMotos.filter(m => idsToDelete.includes(m.id) && m.status === "in_progress");
-  if (running.length > 0) {
+  const plan = planEventLineups(await existingRaces(eventId), {
+    raceFormat: body.raceFormat,
+    classes: Array.isArray(body.classes) ? body.classes : [],
+    ridersPerHeat: Number(body.ridersPerHeat) || null,
+    pick,
+    rounds: Array.isArray(body.rounds) ? body.rounds.map(Number) : null,
+    minRacesBetween: minRacesBetweenFrom(body.minRacesBetween),
+    supercross: isSupercross,
+    raceType: raceTypeFor({ raceStyle: event.raceStyle, supercross: isSupercross, enduroRaceType: body.raceType }),
+  }, await loadLineupRiders(eventId, body.useRegistrations === true), seeds.data);
+  if (!plan.ok) {
+    const one = plan.running.length === 1;
     return res.status(409).json({
-      error: `${running.map(m => m.name).join(", ")} ${running.length === 1 ? "is" : "are"} running right now. Finish ${running.length === 1 ? "it" : "them"} first, or untick ${running.length === 1 ? "its round" : "those rounds"} under Generate Moto(s).`,
-    });
-  }
-  if (idsToDelete.length > 0) {
-    idsToDelete.forEach(id => deletedMotoIds.add(id));
-    await db.delete(motosTable).where(inArray(motosTable.id, idsToDelete));
-  }
-
-  // Determine if this is a Supercross-style event (main event only, heats feed into main)
-  const { isSupercross: isSupercrossFormat } = await getEventFormat(eventId);
-
-  // --- Registration order (registration_order method) ---
-  // riderId → position (1 = first registered, higher = later)
-  let registrationOrderByRider: Map<number, number> = new Map();
-
-  if (seedingMethod === "registration_order") {
-    const regs = await db.select({
-      riderId: registrationsTable.riderId,
-      createdAt: registrationsTable.createdAt,
-    }).from(registrationsTable)
-      .where(eq(registrationsTable.eventId, eventId))
-      .orderBy(registrationsTable.createdAt);
-    regs.forEach((r, idx) => {
-      if (r.riderId != null) registrationOrderByRider.set(r.riderId, idx + 1);
+      error: `${plan.running.join(", ")} ${one ? "is" : "are"} running right now. Finish ${one ? "it" : "them"} first, or untick ${one ? "its round" : "those rounds"} under Generate Moto(s).`,
     });
   }
 
-  // --- Practice lap times (practice_fastest_lap method) ---
-  let bestLapByRider: Map<number, number> = new Map(); // riderId → best lap ms
-
-  if (seedingMethod === "practice_fastest_lap") {
-    const [eventRow] = await db.select({ clubId: eventsTable.clubId }).from(eventsTable).where(eq(eventsTable.id, eventId));
-    if (eventRow?.clubId) {
-      const sessions = await db.select({ id: practiceSessionsTable.id })
-        .from(practiceSessionsTable)
-        .where(eq(practiceSessionsTable.clubId, eventRow.clubId));
-      if (sessions.length > 0) {
-        const sessionIds = sessions.map(s => s.id);
-        const bestLaps = await db.select({
-          riderId: practiceCrossingsTable.riderId,
-          bestLap: min(practiceCrossingsTable.lapTimeMs),
-        })
-          .from(practiceCrossingsTable)
-          .where(and(
-            inArray(practiceCrossingsTable.sessionId, sessionIds),
-            gt(practiceCrossingsTable.lapNumber, eligibleLapNumberFloor - 1),
-            gt(practiceCrossingsTable.lapTimeMs, 0),
-          ))
-          .groupBy(practiceCrossingsTable.riderId);
-        for (const row of bestLaps) {
-          if (row.riderId != null && row.bestLap != null && row.bestLap > 0) {
-            bestLapByRider.set(row.riderId, Number(row.bestLap));
-          }
-        }
-      }
+  const motos = await db.transaction(async (tx) => {
+    if (plan.remove.length > 0) {
+      // A replaced race's stray reads and results go with it.
+      await tx.delete(splitCrossingsTable).where(inArray(splitCrossingsTable.motoId, plan.remove));
+      await tx.delete(lapCrossingsTable).where(inArray(lapCrossingsTable.motoId, plan.remove));
+      await tx.delete(raceResultsTable).where(inArray(raceResultsTable.motoId, plan.remove));
+      await tx.delete(motosTable).where(inArray(motosTable.id, plan.remove));
     }
-  }
-
-  // --- Previous round data (previous_round method) ---
-  // Key: class → Map<riderId, { position: number; bestLapMs: number | null }>
-  const prevRoundByClass = new Map<string, Map<number, { position: number; bestLapMs: number | null }>>();
-
-  if (seedingMethod === "previous_round") {
-    // Only race motos (heat/main/lcq) carry race_results — exclude practice motos
-    const completedMotos = existingMotos.filter(m =>
-      m.status === "completed" && m.raceClass != null && m.type !== "practice"
-    );
-
-    // Group completed motos by class for round detection
-    const completedByClass = new Map<string, { id: number; motoNumber: number; name: string | null; type: string | null }[]>();
-    for (const m of completedMotos) {
-      const cls = m.raceClass as string;
-      if (!completedByClass.has(cls)) completedByClass.set(cls, []);
-      completedByClass.get(cls)!.push(m);
-    }
-
-    // Assign round numbers using the shared getRoundFromMoto helper defined at handler scope.
-    // Strategy:
-    //  1. "Moto N" in name -> use N (covers standard multi-round and multi-div classes,
-    //     e.g. "Div 1 Moto 1" and "Div 2 Moto 1" both yield round 1).
-    //  2. No "Moto N" (Supercross-style): heat/lcq -> round 1, main -> round 2.
-    const motoRoundNumber = new Map<number, number>(); // motoId → round number
-    for (const [, motos] of completedByClass) {
-      for (const m of motos) {
-        motoRoundNumber.set(m.id, getRoundFromMoto(m));
-      }
-    }
-
-    // For each class, find the maximum (most recent) round number
-    const maxRoundByClass = new Map<string, number>();
-    for (const m of completedMotos) {
-      const cls = m.raceClass as string;
-      const rn = motoRoundNumber.get(m.id) ?? 1;
-      maxRoundByClass.set(cls, Math.max(maxRoundByClass.get(cls) ?? 0, rn));
-    }
-
-    // Collect moto IDs that belong to the most recent round for each class
-    const prevRoundMotoIds: number[] = [];
-    for (const m of completedMotos) {
-      const cls = m.raceClass as string;
-      if ((motoRoundNumber.get(m.id) ?? 1) === maxRoundByClass.get(cls)) {
-        prevRoundMotoIds.push(m.id);
-      }
-    }
-
-    if (prevRoundMotoIds.length > 0) {
-      // Load race results for those motos
-      const results = await db.select({
-        motoId: raceResultsTable.motoId,
-        riderId: raceResultsTable.riderId,
-        raceClass: raceResultsTable.raceClass,
-        position: raceResultsTable.position,
-        dnf: raceResultsTable.dnf,
-        dns: raceResultsTable.dns,
-      }).from(raceResultsTable).where(inArray(raceResultsTable.motoId, prevRoundMotoIds));
-
-      // Load best lap time per rider from those motos (for tiebreaking)
-      const bestLapsForRound = await db.select({
-        motoId: lapCrossingsTable.motoId,
-        riderId: lapCrossingsTable.riderId,
-        bestLap: min(lapCrossingsTable.lapTimeMs),
-      })
-        .from(lapCrossingsTable)
-        .where(and(
-          inArray(lapCrossingsTable.motoId, prevRoundMotoIds),
-          gt(lapCrossingsTable.lapNumber, eligibleLapNumberFloor - 1),
-          gt(lapCrossingsTable.lapTimeMs, 0),
-        ))
-        .groupBy(lapCrossingsTable.motoId, lapCrossingsTable.riderId);
-
-      // Build riderId → best lap ms across all prev-round motos
-      const bestLapInRound = new Map<number, number>(); // riderId → best lap ms
-      for (const row of bestLapsForRound) {
-        if (row.riderId != null && row.bestLap != null && row.bestLap > 0) {
-          const existing = bestLapInRound.get(row.riderId);
-          const lap = Number(row.bestLap);
-          bestLapInRound.set(row.riderId, existing != null ? Math.min(existing, lap) : lap);
-        }
-      }
-
-      // Build per-class seed map: riderId → { position, bestLapMs }
-      // DNF/DNS riders get a high synthetic position so they seed last
-      const HIGH_POS = 9999;
-      for (const r of results) {
-        const cls = r.raceClass;
-        if (!prevRoundByClass.has(cls)) prevRoundByClass.set(cls, new Map());
-        const classMap = prevRoundByClass.get(cls)!;
-        const pos = (r.dnf || r.dns) ? HIGH_POS : r.position;
-        const existing = classMap.get(r.riderId);
-        // Keep best (lowest) position if a rider appeared in multiple motos this round
-        if (!existing || pos < existing.position) {
-          classMap.set(r.riderId, {
-            position: pos,
-            bestLapMs: bestLapInRound.get(r.riderId) ?? null,
-          });
-        }
-      }
-    }
-  }
-
-  // --- Series points (series_points method) ---
-  // Key: raceClass → Map<riderId, totalPoints>
-  const seriesPointsByClass = new Map<string, Map<number, number>>();
-
-  if (seedingMethod === "series_points") {
-    const allSeries = await db.select().from(seriesTable);
-    const eventSeries = allSeries.find(s => (s.eventIds as number[]).includes(eventId));
-    if (eventSeries) {
-      const pts = await db.select({
-        riderId: seriesPointsTable.riderId,
-        raceClass: seriesPointsTable.raceClass,
-        totalPoints: seriesPointsTable.totalPoints,
-      }).from(seriesPointsTable).where(eq(seriesPointsTable.seriesId, eventSeries.id));
-
-      for (const row of pts) {
-        if (!seriesPointsByClass.has(row.raceClass)) seriesPointsByClass.set(row.raceClass, new Map());
-        seriesPointsByClass.get(row.raceClass)!.set(row.riderId, row.totalPoints);
-      }
-    }
-  }
-
-  // Effective max per heat: explicit input OR unlimited
-  const effectiveMax: number = ridersPerHeat && ridersPerHeat > 0 ? ridersPerHeat : Infinity;
-
-  // Explicit row type shared by both fetch paths so helpers below are typed correctly.
-  type CheckinRow = {
-    riderId: number | null;
-    raceClass: string | null;
-    bibNumber: string | null;
-    rfidNumber: string | null;
-    firstName: string | null;
-    lastName: string | null;
-    checkedIn: boolean;
-  };
-
-  let checkins: CheckinRow[];
-
-  if (useRegistrations) {
-    // Pre-generate from registrations: slot all registered riders regardless of check-in
-    // status. Each entry carries a checkedIn flag so the UI can show pending riders.
-    const regs = await db.select({
-      riderId: registrationsTable.riderId,
-      raceClass: registrationsTable.raceClass,
-      bibNumber: registrationsTable.bibNumber,
-      firstName: ridersTable.firstName,
-      lastName: ridersTable.lastName,
-    }).from(registrationsTable)
-      .leftJoin(ridersTable, eq(registrationsTable.riderId, ridersTable.id))
-      .where(and(eq(registrationsTable.eventId, eventId), ne(registrationsTable.status, "void")));
-
-    // Load existing checkin rows to know who's already checked in and get their bib/rfid.
-    const checkinData = await db.select({
-      riderId: checkinsTable.riderId,
-      bibNumber: checkinsTable.bibNumber,
-      rfidNumber: checkinsTable.rfidNumber,
-      checkedIn: checkinsTable.checkedIn,
-    }).from(checkinsTable).where(eq(checkinsTable.eventId, eventId));
-
-    const checkinMap = new Map<number, { bibNumber: string | null; rfidNumber: string | null; checkedIn: boolean }>();
-    for (const c of checkinData) {
-      if (c.riderId != null) {
-        checkinMap.set(c.riderId, { bibNumber: c.bibNumber, rfidNumber: c.rfidNumber, checkedIn: c.checkedIn ?? false });
-      }
-    }
-
-    checkins = regs.map(r => {
-      const ci = r.riderId != null ? checkinMap.get(r.riderId) : undefined;
-      return {
-        riderId: r.riderId,
-        raceClass: r.raceClass,
-        bibNumber: ci?.bibNumber ?? r.bibNumber ?? null,
-        rfidNumber: ci?.rfidNumber ?? null,
-        firstName: r.firstName,
-        lastName: r.lastName,
-        checkedIn: ci?.checkedIn ?? false,
-      };
-    });
-  } else {
-    // Default: only riders who have physically checked in
-    const rows = await db.select({
-      riderId: checkinsTable.riderId,
-      raceClass: checkinsTable.raceClass,
-      bibNumber: checkinsTable.bibNumber,
-      rfidNumber: checkinsTable.rfidNumber,
-      firstName: ridersTable.firstName,
-      lastName: ridersTable.lastName,
-    }).from(checkinsTable)
-      .leftJoin(ridersTable, eq(checkinsTable.riderId, ridersTable.id))
-      .where(and(eq(checkinsTable.eventId, eventId), eq(checkinsTable.checkedIn, true)));
-
-    checkins = rows.map(r => ({ ...r, checkedIn: true }));
-  }
-
-  const motos: typeof motosTable.$inferSelect[] = [];
-  // Start numbering after the highest surviving moto number (excluding deleted ones).
-  // If all motos were deleted (full re-generation), this resets to 1.
-  // If some completed motos survive, numbering continues from their max.
-  const maxExistingMotoNumber = existingMotos
-    .filter(m => !deletedMotoIds.has(m.id))
-    .reduce((max, m) => Math.max(max, m.motoNumber ?? 0), 0);
-  let motoNumber = maxExistingMotoNumber + 1;
-
-  // Helper: assign gate positions to a pre-ordered group of riders
-  function buildLineup(groupRiders: CheckinRow[], seedingOrder: number[]): Array<Record<string, unknown>> {
-    if (seedingOrder.length === 0) {
-      return groupRiders.map((r, i) => ({
-        position: i + 1,
-        riderId: r.riderId,
-        riderName: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
-        bibNumber: r.bibNumber,
-        rfidNumber: r.rfidNumber,
-        checkedIn: r.checkedIn,
-      }));
-    }
-    return groupRiders.map((r, i) => ({
-      position: i + 1,
-      gate: seedingOrder[i] ?? null,
-      riderId: r.riderId,
-      riderName: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
-      bibNumber: r.bibNumber,
-      rfidNumber: r.rfidNumber,
-      checkedIn: r.checkedIn,
-    }));
-  }
-
-  // Helper: sort riders for a class according to the chosen seeding method
-  function sortRidersForClass(riders: CheckinRow[], cls: string): CheckinRow[] {
-    if (seedingMethod === "registration_order") {
-      return [...riders].sort((a, b) => {
-        const ra = a.riderId != null ? (registrationOrderByRider.get(a.riderId) ?? Infinity) : Infinity;
-        const rb = b.riderId != null ? (registrationOrderByRider.get(b.riderId) ?? Infinity) : Infinity;
-        return ra - rb;
-      });
-    }
-    if (seedingMethod === "practice_fastest_lap") {
-      return [...riders].sort((a, b) => {
-        const la = a.riderId != null ? (bestLapByRider.get(a.riderId) ?? Infinity) : Infinity;
-        const lb = b.riderId != null ? (bestLapByRider.get(b.riderId) ?? Infinity) : Infinity;
-        return la - lb;
-      });
-    }
-    if (seedingMethod === "previous_round") {
-      const classMap = prevRoundByClass.get(cls);
-      return [...riders].sort((a, b) => {
-        const da = a.riderId != null ? classMap?.get(a.riderId) : undefined;
-        const db_ = b.riderId != null ? classMap?.get(b.riderId) : undefined;
-        // Riders with no prior result go last
-        const posA = da?.position ?? Infinity;
-        const posB = db_?.position ?? Infinity;
-        if (posA !== posB) return posA - posB;
-        // Tiebreak: fastest lap (ascending, nulls last)
-        const lapA = da?.bestLapMs ?? Infinity;
-        const lapB = db_?.bestLapMs ?? Infinity;
-        return lapA - lapB;
-      });
-    }
-    if (seedingMethod === "series_points") {
-      const classPoints = seriesPointsByClass.get(cls);
-      // Split: riders with points vs zero/no points
-      const withPts = [...riders].filter(r => r.riderId != null && (classPoints?.get(r.riderId) ?? 0) > 0);
-      const noPts = [...riders].filter(r => r.riderId == null || (classPoints?.get(r.riderId) ?? 0) === 0);
-      // Sort points-holders descending
-      withPts.sort((a, b) => {
-        const pa = a.riderId != null ? (classPoints?.get(a.riderId) ?? 0) : 0;
-        const pb = b.riderId != null ? (classPoints?.get(b.riderId) ?? 0) : 0;
-        return pb - pa;
-      });
-      // Shuffle zero-point riders randomly
-      for (let i = noPts.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [noPts[i], noPts[j]] = [noPts[j], noPts[i]];
-      }
-      return [...withPts, ...noPts];
-    }
-    // random: shuffle
-    const arr = [...riders];
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  }
-
-  // Pre-compute groups for every class before inserting any motos so we can
-  // interleave them in round-robin order (all classes run Moto 1 before any run Moto 2).
-  type ClassEntry = { cls: string; groups: CheckinRow[][] };
-  const allClassGroups: ClassEntry[] = [];
-
-  for (const cls of classesToGenerate) {
-    let classRiders = checkins.filter(c => c.raceClass === cls);
-    if (classRiders.length === 0) continue;
-
-    // Sort riders according to chosen method before group distribution
-    classRiders = sortRidersForClass(classRiders, cls);
-
-    const numGroups = effectiveMax === Infinity ? 1 : Math.ceil(classRiders.length / effectiveMax);
-    const groups: CheckinRow[][] = Array.from({ length: numGroups }, () => []);
-
-    const useSerp = (seedingMethod === "registration_order" || seedingMethod === "practice_fastest_lap" || seedingMethod === "previous_round" || seedingMethod === "series_points") && numGroups > 1;
-    if (useSerp) {
-      // Serpentine (snake) distribution: ensures balanced competition across groups
-      classRiders.forEach((rider, idx) => {
-        const round = Math.floor(idx / numGroups);
-        const posInRound = idx % numGroups;
-        const groupIdx = round % 2 === 0 ? posInRound : numGroups - 1 - posInRound;
-        groups[groupIdx].push(rider);
-      });
-    } else {
-      // Default: sequential fill (also used for random — each group is already shuffled)
-      const baseSize = Math.floor(classRiders.length / numGroups);
-      const extras = classRiders.length % numGroups;
-      let offset = 0;
-      for (let g = 0; g < numGroups; g++) {
-        const size = baseSize + (g < extras ? 1 : 0);
-        groups[g] = classRiders.slice(offset, offset + size);
-        offset += size;
-      }
-    }
-
-    allClassGroups.push({ cls, groups });
-  }
-
-  if (isSupercrossFormat) {
-    // Supercross: all heats across all classes run before any main events
-    for (const { cls, groups } of allClassGroups) {
-      const multiGroup = groups.length > 1;
-      for (let h = 0; h < groups.length; h++) {
-        const heatName = multiGroup ? `${cls} Heat ${h + 1}` : `${cls} Heat`;
-        const lineup = buildLineup(groups[h], []);
-        const [moto] = await db.insert(motosTable).values({
-          eventId, name: heatName, type: "heat", raceClass: cls,
-          motoNumber: motoNumber++, status: "scheduled", lineup,
-          lapCount: motoLapCount, timeLimitMs: motoTimeLimitMs, plusLaps: motoPlusLaps,
-        }).returning();
-        motos.push(moto);
-      }
-    }
-    for (const { cls } of allClassGroups) {
-      const [mainMoto] = await db.insert(motosTable).values({
-        eventId, name: `${cls} Main Event`, type: "main", raceClass: cls,
-        motoNumber: motoNumber++, status: "scheduled", lineup: [],
-        lapCount: motoLapCount, timeLimitMs: motoTimeLimitMs, plusLaps: motoPlusLaps,
+    const out: typeof motosTable.$inferSelect[] = [];
+    for (const race of plan.create) {
+      const [moto] = await tx.insert(motosTable).values({
+        eventId, name: race.name, type: race.type, raceClass: race.raceClass, motoNumber: race.motoNumber,
+        status: "scheduled", lineup: lineupEntries(race.riders),
+        lapCount: timing.lapCount, timeLimitMs: timing.timeLimitMs, plusLaps: timing.plusLaps,
       }).returning();
-      motos.push(mainMoto);
+      out.push(moto);
     }
-  } else {
-    // Round-robin: all classes complete Moto 1 before any class runs Moto 2, etc.
-    // If roundsFilter is provided, only generate the specified rounds.
-    const roundsSet = roundsFilter && (roundsFilter as number[]).length > 0 ? new Set<number>(roundsFilter as number[]) : null;
-
-    // Build the flat list of tasks to insert (before scheduling)
-    type ScheduleTask = { cls: string; groupIdx: number; round: number; name: string; riders: CheckinRow[] };
-    const tasks: ScheduleTask[] = [];
-    for (let d = 1; d <= divCount; d++) {
-      if (roundsSet !== null && !roundsSet.has(d)) continue;
-      for (const { cls, groups } of allClassGroups) {
-        // Skip rounds already covered by a completed moto for this class
-        if (d <= (completedRoundsPerClass.get(cls) ?? 0)) continue;
-        const multiGroup = groups.length > 1;
-        for (let h = 0; h < groups.length; h++) {
-          const groupLabel = multiGroup ? ` Div ${h + 1}` : "";
-          const motoLabel = divCount > 1 ? ` Moto ${d}` : " Moto";
-          tasks.push({ cls, groupIdx: h, round: d, name: `${cls}${groupLabel}${motoLabel}`, riders: groups[h] });
-        }
-      }
-    }
-
-    // Greedy multi-class spacing scheduler (only when minGap > 0 and multiple classes exist)
-    let orderedTasks = tasks;
-    if (minGap > 0 && tasks.length > 1) {
-      // Build: riderId → set of task indices
-      const riderTaskIndices = new Map<number, number[]>();
-      for (let i = 0; i < tasks.length; i++) {
-        for (const r of tasks[i].riders) {
-          if (r.riderId == null) continue;
-          if (!riderTaskIndices.has(r.riderId)) riderTaskIndices.set(r.riderId, []);
-          riderTaskIndices.get(r.riderId)!.push(i);
-        }
-      }
-      // Only consider riders who appear in multiple tasks (multi-class riders)
-      const multiClassRiders = new Map<number, number[]>();
-      for (const [rid, idxs] of riderTaskIndices) {
-        if (idxs.length > 1) multiClassRiders.set(rid, idxs);
-      }
-
-      if (multiClassRiders.size > 0) {
-        // Greedy: at each position, pick the remaining task that causes fewest gap violations
-        const remaining = new Set<number>(tasks.map((_, i) => i));
-        const scheduled: number[] = []; // task indices in scheduled order
-        const riderLastPos = new Map<number, number>(); // riderId → last scheduled position (0-indexed)
-
-        while (remaining.size > 0) {
-          let bestIdx = -1;
-          let bestViolations = Infinity;
-          let bestMinGapForBest = -Infinity;
-
-          const pos = scheduled.length;
-          for (const taskIdx of remaining) {
-            const task = tasks[taskIdx];
-            let violations = 0;
-            let worstGap = Infinity; // worst (smallest) gap this task would create
-            for (const r of task.riders) {
-              if (r.riderId == null) continue;
-              const lastPos = riderLastPos.get(r.riderId);
-              if (lastPos == null) continue;
-              const gap = pos - lastPos - 1;
-              if (gap < minGap) violations++;
-              if (gap < worstGap) worstGap = gap;
-            }
-            // Primary: fewest violations; Secondary: largest worstGap (most breathing room)
-            const minGapForTask = worstGap === Infinity ? Infinity : worstGap;
-            if (violations < bestViolations || (violations === bestViolations && minGapForTask > bestMinGapForBest)) {
-              bestViolations = violations;
-              bestMinGapForBest = minGapForTask;
-              bestIdx = taskIdx;
-            }
-          }
-
-          scheduled.push(bestIdx);
-          remaining.delete(bestIdx);
-          for (const r of tasks[bestIdx].riders) {
-            if (r.riderId != null) riderLastPos.set(r.riderId, scheduled.length - 1);
-          }
-        }
-
-        orderedTasks = scheduled.map(i => tasks[i]);
-      }
-    }
-
-    // Insert motos in the final scheduled order
-    for (const task of orderedTasks) {
-      const lineup = buildLineup(task.riders, []);
-      const [moto] = await db.insert(motosTable).values({
-        eventId, name: task.name, type: "heat", raceClass: task.cls,
-        motoNumber: motoNumber++, status: "scheduled", lineup,
-        lapCount: motoLapCount, timeLimitMs: motoTimeLimitMs, plusLaps: motoPlusLaps,
-      }).returning();
-      motos.push(moto);
-    }
-  }
+    return out;
+  });
 
   return res.json(motos.map(m => ({
     ...m,
@@ -1671,7 +1051,7 @@ router.post("/events/:eventId/motos/:motoId/generate-lineup", async (req, res) =
   const eventId = Number(req.params.eventId);
   if (await rejectOtherClubEvent(res, eventId)) return;
   const motoId = Number(req.params.motoId);
-  const { gatePickMethod = "random" } = req.body;
+  const body = req.body ?? {};
 
   const [moto] = await db.select().from(motosTable).where(
     and(eq(motosTable.id, motoId), eq(motosTable.eventId, eventId))
@@ -1679,172 +1059,17 @@ router.post("/events/:eventId/motos/:motoId/generate-lineup", async (req, res) =
   if (!moto) return res.status(404).json({ error: "This moto couldn't be found. Motos may have been regenerated. Refresh the Motos page." });
   if (moto.status === "completed") return res.status(409).json({ error: "This moto is finished, so its lineup can't change." });
   if (!moto.raceClass) return res.status(400).json({ error: "This moto has no class set. Edit the moto and choose a class." });
-  const [event] = await db
-    .select({ raceStyle: eventsTable.raceStyle })
-    .from(eventsTable)
-    .where(eq(eventsTable.id, eventId));
-  const eligibleLapNumberFloor = event?.raceStyle === "motocross" ? 2 : 1;
-
+  const [event] = await db.select({ clubId: eventsTable.clubId }).from(eventsTable).where(eq(eventsTable.id, eventId));
   const raceClass = moto.raceClass;
-  const seedingMethod: "random" | "practice_fastest_lap" | "previous_round" | "registration_order" =
-    gatePickMethod === "practice" ? "practice_fastest_lap"
-    : gatePickMethod === "prior_round_finish" ? "previous_round"
-    : gatePickMethod === "first_registered" ? "registration_order"
-    : "random";
 
-  // Load checked-in riders for this class
-  const checkins = await db.select({
-    riderId: checkinsTable.riderId,
-    raceClass: checkinsTable.raceClass,
-    bibNumber: checkinsTable.bibNumber,
-    rfidNumber: checkinsTable.rfidNumber,
-    firstName: ridersTable.firstName,
-    lastName: ridersTable.lastName,
-  }).from(checkinsTable)
-    .leftJoin(ridersTable, eq(checkinsTable.riderId, ridersTable.id))
-    .where(and(
-      eq(checkinsTable.eventId, eventId),
-      eq(checkinsTable.checkedIn, true),
-      eq(checkinsTable.raceClass, raceClass),
-    ));
-
-  if (checkins.length === 0) {
+  const riders = await loadLineupRiders(eventId, body.useRegistrations === true, raceClass);
+  if (riders.length === 0) {
     return res.status(400).json({ error: `No riders are checked in for ${raceClass} yet. Check riders in first, then generate motos.` });
   }
-
-  // Load registration order if needed
-  const registrationOrderByRiderPerMoto = new Map<number, number>();
-  if (seedingMethod === "registration_order") {
-    const regs = await db.select({
-      riderId: registrationsTable.riderId,
-      createdAt: registrationsTable.createdAt,
-    }).from(registrationsTable)
-      .where(eq(registrationsTable.eventId, eventId))
-      .orderBy(registrationsTable.createdAt);
-    regs.forEach((r, idx) => {
-      if (r.riderId != null) registrationOrderByRiderPerMoto.set(r.riderId, idx + 1);
-    });
-  }
-
-  // Load practice laps if needed
-  const bestLapByRider = new Map<number, number>();
-  if (seedingMethod === "practice_fastest_lap") {
-    const [eventRow] = await db.select({ clubId: eventsTable.clubId }).from(eventsTable).where(eq(eventsTable.id, eventId));
-    if (eventRow?.clubId) {
-      const sessions = await db.select({ id: practiceSessionsTable.id })
-        .from(practiceSessionsTable).where(eq(practiceSessionsTable.clubId, eventRow.clubId));
-      if (sessions.length > 0) {
-        const sessionIds = sessions.map(s => s.id);
-        const bestLaps = await db.select({
-          riderId: practiceCrossingsTable.riderId,
-          bestLap: min(practiceCrossingsTable.lapTimeMs),
-        }).from(practiceCrossingsTable)
-          .where(and(
-            inArray(practiceCrossingsTable.sessionId, sessionIds),
-            gt(practiceCrossingsTable.lapNumber, eligibleLapNumberFloor - 1),
-            gt(practiceCrossingsTable.lapTimeMs, 0),
-          ))
-          .groupBy(practiceCrossingsTable.riderId);
-        for (const row of bestLaps) {
-          if (row.riderId != null && row.bestLap != null && row.bestLap > 0) {
-            bestLapByRider.set(row.riderId, Number(row.bestLap));
-          }
-        }
-      }
-    }
-  }
-
-  // Load previous round data if needed
-  const prevRoundSeedMap = new Map<number, { position: number; bestLapMs: number | null }>();
-  if (seedingMethod === "previous_round") {
-    function getPerMotoRound(m: { name: string | null; type: string | null }): number {
-      const nameMatch = (m.name ?? "").match(/\bMoto\s+(\d+)\b/i);
-      if (nameMatch) return parseInt(nameMatch[1]);
-      if (m.type === "main") return 2;
-      return 1;
-    }
-    const completedMotos = await db.select({
-      id: motosTable.id, name: motosTable.name, type: motosTable.type,
-    }).from(motosTable).where(and(
-      eq(motosTable.eventId, eventId),
-      eq(motosTable.raceClass, raceClass),
-      eq(motosTable.status, "completed"),
-    ));
-    const maxRound = completedMotos.reduce((mx, m) => Math.max(mx, getPerMotoRound(m)), 0);
-    const prevRoundMotoIds = completedMotos.filter(m => getPerMotoRound(m) === maxRound).map(m => m.id);
-    if (prevRoundMotoIds.length > 0) {
-      const results = await db.select({
-        riderId: raceResultsTable.riderId,
-        position: raceResultsTable.position,
-        dnf: raceResultsTable.dnf,
-        dns: raceResultsTable.dns,
-      }).from(raceResultsTable).where(inArray(raceResultsTable.motoId, prevRoundMotoIds));
-      const bestLapsRound = await db.select({
-        riderId: lapCrossingsTable.riderId,
-        bestLap: min(lapCrossingsTable.lapTimeMs),
-      }).from(lapCrossingsTable)
-        .where(and(
-          inArray(lapCrossingsTable.motoId, prevRoundMotoIds),
-          gt(lapCrossingsTable.lapNumber, eligibleLapNumberFloor - 1),
-          gt(lapCrossingsTable.lapTimeMs, 0),
-        ))
-        .groupBy(lapCrossingsTable.riderId);
-      const bestLapInRound = new Map<number, number>();
-      for (const row of bestLapsRound) {
-        if (row.riderId != null && row.bestLap != null && row.bestLap > 0) {
-          bestLapInRound.set(row.riderId, Number(row.bestLap));
-        }
-      }
-      const HIGH_POS = 9999;
-      for (const r of results) {
-        if (r.riderId == null) continue;
-        const pos = (r.dnf || r.dns) ? HIGH_POS : r.position;
-        const existing = prevRoundSeedMap.get(r.riderId);
-        if (!existing || pos < existing.position) {
-          prevRoundSeedMap.set(r.riderId, { position: pos, bestLapMs: bestLapInRound.get(r.riderId) ?? null });
-        }
-      }
-    }
-  }
-
-  // Sort riders according to seeding method
-  let sortedRiders = [...checkins];
-  if (seedingMethod === "registration_order") {
-    sortedRiders.sort((a, b) => {
-      const ra = a.riderId != null ? (registrationOrderByRiderPerMoto.get(a.riderId) ?? Infinity) : Infinity;
-      const rb = b.riderId != null ? (registrationOrderByRiderPerMoto.get(b.riderId) ?? Infinity) : Infinity;
-      return ra - rb;
-    });
-  } else if (seedingMethod === "practice_fastest_lap") {
-    sortedRiders.sort((a, b) => {
-      const la = a.riderId != null ? (bestLapByRider.get(a.riderId) ?? Infinity) : Infinity;
-      const lb = b.riderId != null ? (bestLapByRider.get(b.riderId) ?? Infinity) : Infinity;
-      return la - lb;
-    });
-  } else if (seedingMethod === "previous_round") {
-    sortedRiders.sort((a, b) => {
-      const da = a.riderId != null ? prevRoundSeedMap.get(a.riderId) : undefined;
-      const db_ = b.riderId != null ? prevRoundSeedMap.get(b.riderId) : undefined;
-      const posA = da?.position ?? Infinity;
-      const posB = db_?.position ?? Infinity;
-      if (posA !== posB) return posA - posB;
-      return (da?.bestLapMs ?? Infinity) - (db_?.bestLapMs ?? Infinity);
-    });
-  } else {
-    for (let i = sortedRiders.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [sortedRiders[i], sortedRiders[j]] = [sortedRiders[j], sortedRiders[i]];
-    }
-  }
-
-  // Build lineup
-  const lineup = sortedRiders.map((r, i) => ({
-    position: i + 1,
-    riderId: r.riderId,
-    riderName: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
-    bibNumber: r.bibNumber,
-    rfidNumber: r.rfidNumber,
-  }));
+  const pick = gatePickFrom({ gatePickMethod: body.gatePickMethod ?? "random" });
+  const seeds = await loadSeedData(eventId, event!.clubId, pick, { seedEventId: optionalId(body.seedEventId), seriesId: optionalId(body.seriesId) }, raceClass);
+  if ("error" in seeds) return res.status(400).json({ error: seeds.error });
+  const lineup = lineupEntries(seedRiders(riders, pick, raceClass, seeds.data));
 
   const [updated] = await db.update(motosTable)
     .set({ lineup })
@@ -1866,83 +1091,17 @@ router.post("/events/:eventId/motos/:motoId/generate-lineup", async (req, res) =
 router.post("/events/:eventId/advance-to-main", async (req, res) => {
   const eventId = Number(req.params.eventId);
   if (await rejectOtherClubEvent(res, eventId)) return;
-  const { raceClass, topPerHeat = 5 } = req.body;
+  const { raceClass, topPerHeat = 5 } = req.body ?? {};
   if (!raceClass) return res.status(400).json({ error: "Choose a class." });
 
-  const heatMotos = await db.select().from(motosTable)
-    .where(and(
-      eq(motosTable.eventId, eventId),
-      eq(motosTable.raceClass, raceClass),
-      eq(motosTable.type, "heat"),
-    ));
-
-  if (heatMotos.length === 0) return res.status(404).json({ error: "This class has no heat motos yet. Generate motos on the Motos page first." });
-
-  const [mainMoto] = await db.select().from(motosTable)
-    .where(and(
-      eq(motosTable.eventId, eventId),
-      eq(motosTable.raceClass, raceClass),
-      eq(motosTable.type, "main"),
-    ));
-  if (!mainMoto) return res.status(404).json({ error: "No main event moto found. Generate lineups first." });
-
-  const heatMotoIds = heatMotos.map(m => m.id);
-  const allResults = heatMotoIds.length > 0
-    ? await db.select().from(raceResultsTable)
-        .where(inArray(raceResultsTable.motoId, heatMotoIds))
-    : [];
-
-  const resultsByMoto = new Map<number, typeof allResults>();
-  for (const r of allResults) {
-    if (!resultsByMoto.has(r.motoId)) resultsByMoto.set(r.motoId, []);
-    resultsByMoto.get(r.motoId)!.push(r);
-  }
-
-  type LineupEntry = { position: number; riderId: number; riderName: string; bibNumber: string | null; rfidNumber: string | null };
-  const advancedRiderIds = new Set<number>();
-  const advancedLineup: LineupEntry[] = [];
-
-  for (const heat of heatMotos) {
-    const results = resultsByMoto.get(heat.id) ?? [];
-    const heatLineup = (Array.isArray(heat.lineup) ? heat.lineup : []) as LineupEntry[];
-
-    if (results.length > 0) {
-      const sorted = [...results].filter(r => !r.dnf && !r.dns).sort((a, b) => a.position - b.position);
-      for (const r of sorted.slice(0, topPerHeat)) {
-        if (!advancedRiderIds.has(r.riderId)) {
-          advancedRiderIds.add(r.riderId);
-          const fromLineup = heatLineup.find(l => l.riderId === r.riderId);
-          advancedLineup.push({
-            position: advancedLineup.length + 1,
-            riderId: r.riderId,
-            riderName: fromLineup?.riderName ?? `Rider #${r.riderId}`,
-            bibNumber: r.bibNumber ?? fromLineup?.bibNumber ?? null,
-            rfidNumber: fromLineup?.rfidNumber ?? null,
-          });
-        }
-      }
-    } else {
-      const sorted = [...heatLineup].sort((a, b) => a.position - b.position);
-      for (const l of sorted.slice(0, topPerHeat)) {
-        if (!advancedRiderIds.has(l.riderId)) {
-          advancedRiderIds.add(l.riderId);
-          advancedLineup.push({
-            position: advancedLineup.length + 1,
-            riderId: l.riderId,
-            riderName: l.riderName,
-            bibNumber: l.bibNumber ?? null,
-            rfidNumber: l.rfidNumber ?? null,
-          });
-        }
-      }
-    }
-  }
-
-  advancedLineup.forEach((r, i) => { r.position = i + 1; });
+  const built = await buildMainLineup(eventId, raceClass, Number(topPerHeat) || 5);
+  if (built === "no_heats") return res.status(404).json({ error: "This class has no heat motos yet. Generate motos on the Motos page first." });
+  if (built === "no_main") return res.status(404).json({ error: "No main event moto found. Generate lineups first." });
+  if (typeof built === "string") return res.status(409).json({ error: "Finish every heat of this class first." });
 
   const [updated] = await db.update(motosTable)
-    .set({ lineup: advancedLineup })
-    .where(eq(motosTable.id, mainMoto.id))
+    .set({ lineup: built.lineup })
+    .where(eq(motosTable.id, built.mainId))
     .returning();
 
   return res.json({

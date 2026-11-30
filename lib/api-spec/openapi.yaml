@@ -1763,7 +1763,7 @@ paths:
     post:
       operationId: generateLineups
       tags: [motos]
-      summary: Auto-generate heat lineups from checked-in riders
+      summary: Auto-generate race lineups from checked-in (or all registered) riders
       parameters:
         - name: eventId
           in: path
@@ -4927,13 +4927,14 @@ components:
             Motos from unspecified rounds are left untouched.
         gatePickMethod:
           type: string
-          enum: [random, practice, prior_round_finish, first_registered]
+          enum: [random, practice, prior_round_finish, first_registered, series_points]
           description: >
             Controls gate number assignment.
             random = riders shuffled randomly, gates assigned in configured priority order;
             practice = sort by best practice lap time (fastest gets first gate pick);
-            prior_round_finish = sort by prior round finish position, best finisher picks first;
-            first_registered = sort by registration timestamp, earliest registered gets first gate pick.
+            prior_round_finish = sort by the latest finished round's finish (or seedEventId's overall finish), best finisher picks first;
+            first_registered = sort by registration timestamp, earliest registered gets first gate pick;
+            series_points = series leaders first (seriesId, else the event's series), riders without points after them in random order.
             Supersedes gateSeedingMethod when both are present.
         timeLimitMs:
           type: integer
@@ -4971,19 +4972,39 @@ components:
             those who have checked in). Riders who have not yet checked in appear
             in the lineup with checkedIn: false. When a rider later checks in,
             their slot is automatically updated to checkedIn: true.
+        seedEventId:
+          type: integer
+          description: With prior_round_finish, an earlier event of the club whose overall class finish orders the gate picks (default this event's latest finished round).
+        seriesId:
+          type: integer
+          description: With series_points, the club series whose points order the gate picks (default the series this event belongs to).
+        raceType:
+          type: string
+          enum: [moto, enduro_test]
+          description: Enduro events only, the organizer's pick of motos or special tests. Supercross events always get heats and a Main; other events get motos.
 
     GenerateMotoLineupInput:
       type: object
       properties:
         gatePickMethod:
           type: string
-          enum: [random, practice, prior_round_finish, first_registered]
+          enum: [random, practice, prior_round_finish, first_registered, series_points]
           description: >
             Gate pick method for this specific moto.
             random = random gate draw;
             practice = by practice lap time;
-            prior_round_finish = by prior round finish position;
-            first_registered = earliest registered rider gets first gate pick.
+            prior_round_finish = by prior round finish position (or seedEventId's overall finish);
+            first_registered = earliest registered rider gets first gate pick;
+            series_points = series leaders first.
+        useRegistrations:
+          type: boolean
+          description: When true, every registered rider in the class goes in, not only those checked in.
+        seedEventId:
+          type: integer
+          description: With prior_round_finish, an earlier event of the club whose overall class finish orders the gate picks (default this event's latest finished round).
+        seriesId:
+          type: integer
+          description: With series_points, the club series whose points order the gate picks (default the series this event belongs to).
 
     RaceResult:
       type: object

@@ -1,5 +1,7 @@
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
 import { useState, useEffect, useRef, useMemo } from "react";
+import { isQualifyingRace } from "@workspace/race-day-engine/lineups";
+import { DEFAULT_LINEUP_SOURCE, LineupOptions, lineupSourceBody, type LineupSourceValue } from "@/components/organizer/LineupOptions";
 import { SectorTimes, type SectorEntry } from "@/components/SectorTimes";
 import { formatEventDatesFull } from "@/lib/eventDates";
 import { useRoute, Link } from "wouter";
@@ -1259,10 +1261,12 @@ export default function Motos() {
   const [generateLapCount, setGenerateLapCount] = useState<string>("");
   const [generateTimeLimitMinutes, setGenerateTimeLimitMinutes] = useState<string>("");
   const [generatePlusLaps, setGeneratePlusLaps] = useState<string>("");
-  const [gatePickMethod, setGatePickMethod] = useState<"random" | "practice" | "prior_round_finish" | "first_registered">("random");
+  const [gatePickMethod, setGatePickMethod] = useState<"random" | "practice" | "prior_round_finish" | "first_registered" | "series_points">("random");
+  const [lineupSource, setLineupSource] = useState<LineupSourceValue>(DEFAULT_LINEUP_SOURCE);
   const [selectedRounds, setSelectedRounds] = useState<number[]>([]);
   const [perMotoDialog, setPerMotoDialog] = useState<{ open: boolean; motoId: number | null; motoName: string; motoClass: string }>({ open: false, motoId: null, motoName: "", motoClass: "" });
-  const [perMotoGateMethod, setPerMotoGateMethod] = useState<"random" | "practice" | "prior_round_finish" | "first_registered">("random");
+  const [perMotoGateMethod, setPerMotoGateMethod] = useState<"random" | "practice" | "prior_round_finish" | "first_registered" | "series_points">("random");
+  const [perMotoSource, setPerMotoSource] = useState<LineupSourceValue>(DEFAULT_LINEUP_SOURCE);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [finishConfirmMotoId, setFinishConfirmMotoId] = useState<number | null>(null);
@@ -1320,7 +1324,7 @@ export default function Motos() {
 
   // Manual create moto state
   const [newMotoName, setNewMotoName] = useState("");
-  const [newMotoType, setNewMotoType] = useState<"heat" | "lcq" | "main" | "practice" | "enduro_test">("heat");
+  const [newMotoType, setNewMotoType] = useState<"heat" | "moto" | "lcq" | "main" | "practice" | "enduro_test">("moto");
   const [newMotoClass, setNewMotoClass] = useState("");
   const [newMotoLapCount, setNewMotoLapCount] = useState("");
   const [newMotoScheduledTime, setNewMotoScheduledTime] = useState("");
@@ -1375,6 +1379,10 @@ export default function Motos() {
   const { data: pointsTables } = useListPointsTables({ query: {} as any });
   const eventScoringTable = (pointsTables ?? []).find(t => t.id === (event as any)?.scoringTableId);
   const isSupercrossFormat = eventScoringTable?.mainEventOnly === true;
+  // A new race is a heat on Supercross events and a moto otherwise.
+  useEffect(() => {
+    setNewMotoType(t => (t === "heat" || t === "moto") ? (isSupercrossFormat ? "heat" : "moto") : t);
+  }, [isSupercrossFormat]);
   const raceStyle = (event as any)?.raceStyle as "motocross" | "enduro" | "cross_country" | undefined;
   const isElapsedTimeSport = raceStyle === "cross_country" || raceStyle === "enduro";
   const isEnduro = raceStyle === "enduro";
@@ -1432,7 +1440,7 @@ export default function Motos() {
 
   const handleQuickAddHeat = (sourceMoto: Moto) => {
     const nextMotoNumber = (motos?.length ? Math.max(...motos.map(m => m.motoNumber ?? 0)) : 0) + 1;
-    const typeLabel = sourceMoto.type === "heat" ? (isSupercrossFormat ? "Heat" : "Moto")
+    const typeLabel = sourceMoto.type === "heat" || sourceMoto.type === "moto" ? (isSupercrossFormat ? "Heat" : "Moto")
       : sourceMoto.type === "main" ? "Main Event"
       : sourceMoto.type === "lcq" ? "LCQ"
       : "Practice";
@@ -1485,7 +1493,7 @@ export default function Motos() {
     for (const [, group] of groups) {
       const cls = group[0].raceClass ?? "";
       const type = group[0].type;
-      const typeLabel = type === "heat" ? (isSupercrossFormat ? "Heat" : "Moto")
+      const typeLabel = type === "heat" || type === "moto" ? (isSupercrossFormat ? "Heat" : "Moto")
         : type === "main" ? "Main Event"
         : type === "lcq" ? "LCQ"
         : "Practice";
@@ -1717,7 +1725,7 @@ export default function Motos() {
     // Only allow moves within the same race class, between incomplete heat motos
     if (!sourceMoto || !targetMoto) return;
     if (sourceMoto.raceClass !== targetMoto.raceClass) return;
-    if (sourceMoto.type !== "heat" || targetMoto.type !== "heat") return;
+    if (!isQualifyingRace(sourceMoto.type) || !isQualifyingRace(targetMoto.type)) return;
     if (sourceMoto.status === "completed" || targetMoto.status === "completed") return;
     const srcLineup = getLineup(sourceMoto);
     const draggedIdx = srcLineup.findIndex(e => e.riderId === riderId && e.position === dragPosition);
@@ -1750,7 +1758,7 @@ export default function Motos() {
 
   const resetCreateDialog = () => {
     setNewMotoName("");
-    setNewMotoType("heat");
+    setNewMotoType(isSupercrossFormat ? "heat" : "moto");
     setNewMotoClass("");
     setNewMotoLapCount("");
     setNewMotoScheduledTime("");
@@ -1859,7 +1867,7 @@ export default function Motos() {
       ? parseInt(generatePlusLaps, 10)
       : undefined;
     generateMutation.mutate(
-      { eventId, data: { raceFormat: format, classes: allClasses, ridersPerHeat: perHeat, lapCount: lapCountVal, timeLimitMs: timeLimitMsVal, plusLaps: plusLapsVal, gatePickMethod, rounds: roundsToSend, useRegistrations: true } as any },
+      { eventId, data: { raceFormat: format, classes: allClasses, ridersPerHeat: perHeat, lapCount: lapCountVal, timeLimitMs: timeLimitMsVal, plusLaps: plusLapsVal, gatePickMethod, rounds: roundsToSend, ...lineupSourceBody(lineupSource, gatePickMethod, (event as any)?.raceStyle) } as any },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
@@ -1881,7 +1889,7 @@ export default function Motos() {
   const handlePerMotoGenerate = () => {
     if (!perMotoDialog.motoId) return;
     perMotoGenerateMutation.mutate(
-      { eventId, motoId: perMotoDialog.motoId, data: { gatePickMethod: perMotoGateMethod } as any },
+      { eventId, motoId: perMotoDialog.motoId, data: { gatePickMethod: perMotoGateMethod, ...lineupSourceBody(perMotoSource, perMotoGateMethod) } as any },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
@@ -2328,7 +2336,7 @@ export default function Motos() {
                     <Select value={newMotoType} onValueChange={(v: any) => { setNewMotoType(v); if (v === "practice") { setNewMotoClass(""); setSelectedRiderIds(new Set()); } }}>
                       <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="heat">Heat</SelectItem>
+                        {isSupercrossFormat ? <SelectItem value="heat">Heat</SelectItem> : <SelectItem value="moto">Moto</SelectItem>}
                         <SelectItem value="lcq">LCQ</SelectItem>
                         <SelectItem value="main">Main</SelectItem>
                         <SelectItem value="practice">Practice</SelectItem>
@@ -2721,8 +2729,7 @@ export default function Motos() {
               </div>
               {/* Gate Pick Method */}
               {(() => {
-                const hasCompletedRaceMotos = (motos ?? []).some(m => m.status === "completed" && m.type !== "practice");
-                const methods: { value: "random" | "practice" | "prior_round_finish" | "first_registered"; label: string; description: string; disabled?: boolean; disabledReason?: string }[] = [
+                const methods: { value: "random" | "practice" | "prior_round_finish" | "first_registered" | "series_points"; label: string; description: string; disabled?: boolean; disabledReason?: string }[] = [
                   {
                     value: "random",
                     label: "Random Draw",
@@ -2742,9 +2749,12 @@ export default function Motos() {
                   {
                     value: "prior_round_finish",
                     label: "Prior Moto Finish",
-                    description: "Riders are seeded by their finish position in the most recently completed moto. Ties broken by fastest lap.",
-                    disabled: !hasCompletedRaceMotos,
-                    disabledReason: "No completed race motos yet — run Moto 1 first.",
+                    description: "Finish order from this event's last finished round, or from an earlier event you pick. Ties go to the faster lap.",
+                  },
+                  {
+                    value: "series_points",
+                    label: "Series Points",
+                    description: "Series leaders pick first. Choose the series below.",
                   },
                 ];
                 return (
@@ -2799,15 +2809,10 @@ export default function Motos() {
                   </div>
                 );
               })()}
+              <LineupOptions value={lineupSource} onChange={setLineupSource} gatePick={gatePickMethod} event={event as any} />
               <Button
                 onClick={handleGenerate}
-                disabled={generateMutation.isPending || (() => {
-                  if (gatePickMethod === "prior_round_finish") return false;
-                  const allClasses: string[] = (event?.raceClasses as string[] | undefined) ?? [];
-                  return allClasses.length > 0 && allClasses.every(cls =>
-                    (motos ?? []).some(m => m.raceClass === cls && m.status === "completed")
-                  );
-                })()}
+                disabled={generateMutation.isPending}
                 className="w-full font-heading uppercase"
               >
                 {generateMutation.isPending ? "Generating..." : "Generate Lineups"}
@@ -2826,14 +2831,13 @@ export default function Motos() {
           <DialogHeader>
             <DialogTitle className="font-heading uppercase text-xl">Regenerate Lineup</DialogTitle>
             <DialogDescription>
-              Replace the current lineup for <span className="font-semibold text-foreground">{perMotoDialog.motoName}</span> with a fresh one from checked-in riders.
+              Replace the current lineup for <span className="font-semibold text-foreground">{perMotoDialog.motoName}</span> with a fresh one.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-5 py-2">
             {/* Gate pick method */}
             {(() => {
-              const hasCompletedRaceMotos = (motos ?? []).some(m => m.status === "completed" && m.type !== "practice");
-              const methods: { value: "random" | "practice" | "prior_round_finish" | "first_registered"; label: string; description: string; disabled?: boolean; disabledReason?: string }[] = [
+              const methods: { value: "random" | "practice" | "prior_round_finish" | "first_registered" | "series_points"; label: string; description: string; disabled?: boolean; disabledReason?: string }[] = [
                 {
                   value: "random",
                   label: "Random Draw",
@@ -2853,9 +2857,12 @@ export default function Motos() {
                 {
                   value: "prior_round_finish",
                   label: "Prior Moto Finish",
-                  description: "Riders are seeded by their finish position in the most recently completed moto.",
-                  disabled: !hasCompletedRaceMotos,
-                  disabledReason: "No completed race motos yet — run Moto 1 first.",
+                  description: "Finish order from this event's last finished round, or from an earlier event you pick. Ties go to the faster lap.",
+                },
+                {
+                  value: "series_points",
+                  label: "Series Points",
+                  description: "Series leaders pick first. Choose the series below.",
                 },
               ];
               return (
@@ -2903,6 +2910,7 @@ export default function Motos() {
                 </div>
               );
             })()}
+            <LineupOptions value={perMotoSource} onChange={setPerMotoSource} gatePick={perMotoGateMethod} event={event as any} showRaceType={false} />
             <Button
               onClick={handlePerMotoGenerate}
               disabled={perMotoGenerateMutation.isPending}
@@ -3856,7 +3864,7 @@ export default function Motos() {
               {/* Scrollable body */}
               <div className="flex-1 overflow-y-auto min-h-0">
                 {/* Lineup table */}
-                {moto.type === "heat" ? (
+                {isQualifyingRace(moto.type) ? (
                   <>
                   <LineupSortBar sort={getMotoSort(moto.id)} onChange={s => setMotoSort(moto.id, s)} />
                   <DroppableMotoLineup motoId={moto.id} locked={moto.status === "completed" || getMotoSort(moto.id) !== "gate"} className="flex-1" disableDrop={activeDragMotoId === moto.id}>

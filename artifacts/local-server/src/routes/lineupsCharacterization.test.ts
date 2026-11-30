@@ -51,8 +51,14 @@ for (const fx of LINEUP_FIXTURES) {
     const riderId = (r: number) => riderBase + r;
     db.prepare("INSERT INTO clubs (id, name) VALUES (?, 'Lineup club')").run(eventId);
     if (fx.supercross) db.prepare("INSERT INTO points_tables (id, club_id, name, main_event_only) VALUES (?, ?, 'SX', 1)").run(eventId, eventId);
-    db.prepare("INSERT INTO events (id, club_id, name, date, race_style, status, scoring_table_id) VALUES (?, ?, 'Lineups', ?, 'motocross', 'in_progress', ?)")
-      .run(eventId, eventId, RACE_DAY, fx.supercross ? eventId : null);
+    db.prepare("INSERT INTO events (id, club_id, name, date, race_style, status, scoring_table_id) VALUES (?, ?, 'Lineups', ?, ?, 'in_progress', ?)")
+      .run(eventId, eventId, RACE_DAY, fx.raceStyle ?? "motocross", fx.supercross ? eventId : null);
+    const earlierId = eventId + 50;
+    if (fx.earlierEvent) {
+      db.prepare("INSERT INTO events (id, club_id, name, date, race_style, status) VALUES (?, ?, 'Earlier', '2026-10-01', 'motocross', 'completed')").run(earlierId, eventId);
+      db.prepare("INSERT INTO motos (id, event_id, name, type, race_class, status, moto_number) VALUES (?, ?, '250 Moto', 'moto', '250', 'completed', 1)").run(earlierId * 100, earlierId);
+    }
+    if (fx.series) db.prepare("INSERT INTO series (id, club_id, name) VALUES (?, ?, 'Series')").run(eventId, eventId);
     let k = 0;
     for (const r of fx.riders) {
       const id = riderId(r.rider);
@@ -61,6 +67,13 @@ for (const fx of LINEUP_FIXTURES) {
       db.prepare("INSERT INTO registrations (event_id, rider_id, race_class, created_at) VALUES (?, ?, ?, ?)").run(eventId, id, r.raceClass, created);
       db.prepare("INSERT INTO checkins (event_id, rider_id, race_class, bib_number, checked_in) VALUES (?, ?, ?, ?, ?)")
         .run(eventId, id, r.raceClass, String(r.rider), r.checkedIn !== false ? 1 : 0);
+    }
+    for (const e of fx.earlierEvent ?? []) {
+      db.prepare("INSERT OR IGNORE INTO riders (id, first_name, last_name) VALUES (?, 'R', ?)").run(riderId(e.rider), String(e.rider));
+      db.prepare("INSERT INTO race_results (moto_id, event_id, rider_id, position, points, race_class, lap_times) VALUES (?, ?, ?, ?, ?, ?, '[]')").run(earlierId * 100, earlierId, riderId(e.rider), e.position, e.points, e.raceClass);
+    }
+    for (const sp of fx.series ?? []) {
+      db.prepare("INSERT INTO series_points (series_id, rider_id, race_class, total_points) VALUES (?, ?, ?, ?)").run(eventId, riderId(sp.rider), sp.raceClass, sp.points);
     }
     const motoIds = new Map<string, number>();
     let m = 0;
@@ -83,7 +96,11 @@ for (const fx of LINEUP_FIXTURES) {
       : a.kind === "generate-lineup" ? `/events/${eventId}/motos/${motoIds.get(a.moto)}/generate-lineup`
       : `/events/${eventId}/advance-to-main`;
     const resp = await fetch(`http://127.0.0.1:${port}${url}`, {
-      method: "POST", headers: { "content-type": "application/json", "x-club": String(eventId) }, body: JSON.stringify(a.body),
+      method: "POST", headers: { "content-type": "application/json", "x-club": String(eventId) }, body: JSON.stringify({
+        ...a.body,
+        ...(a.body.seedEventId === "earlier" ? { seedEventId: earlierId } : {}),
+        ...(a.body.seriesId === "series" ? { seriesId: eventId } : {}),
+      }),
     });
     const body = await resp.text();
 

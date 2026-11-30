@@ -1,4 +1,5 @@
 import { eventToday } from "@workspace/api-zod";
+import { DEFAULT_LINEUP_SOURCE, LineupOptions, lineupSourceBody, type LineupSourceValue } from "@/components/organizer/LineupOptions";
 import { localDateString } from "@/lib/eventDates";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useParams, Link } from "wouter";
@@ -1266,6 +1267,7 @@ export default function EventSchedule() {
   const [generatePlusLaps, setGeneratePlusLaps] = useState("1");
   const [generateTimingFormat, setGenerateTimingFormat] = useState<"none" | "laps" | "timed">("none");
   const [generateGateMethod, setGenerateGateMethod] = useState<"random" | "practice" | "prior_round_finish" | "first_registered" | "series_points">("random");
+  const [lineupSource, setLineupSource] = useState<LineupSourceValue>(DEFAULT_LINEUP_SOURCE);
   const [generateSelectedRounds, setGenerateSelectedRounds] = useState<number[]>([]);
   const [generateMinRacesBetween, setGenerateMinRacesBetween] = useState<number>(0);
   const [generateClass, setGenerateClass] = useState<string>("all");
@@ -1332,7 +1334,7 @@ export default function EventSchedule() {
   const [addForm, setAddForm] = useState({
     name: "",
     raceClass: "",
-    type: "heat" as typeof MOTO_TYPES[number],
+    type: (isSupercrossFormat ? "heat" : "moto") as typeof MOTO_TYPES[number],
     raceFormat: "lap_count" as "lap_count" | "timed",
     lapCount: "",
     durationMinutes: "",
@@ -2164,7 +2166,7 @@ export default function EventSchedule() {
           gatePickMethod: generateGateMethod,
           rounds: roundsToSend,
           ...(generateMinRacesBetween > 0 ? { minRacesBetween: generateMinRacesBetween } : {}),
-          useRegistrations: true,
+          ...lineupSourceBody(lineupSource, generateGateMethod, (event as any)?.raceStyle),
         } as any,
       },
       {
@@ -2326,7 +2328,7 @@ export default function EventSchedule() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
           setShowAddDialog(false);
-          setAddForm({ name: "", raceClass: "", type: "heat", raceFormat: "lap_count", lapCount: "", durationMinutes: "", plusLaps: "1", enduroHasRfidStart: false });
+          setAddForm({ name: "", raceClass: "", type: isSupercrossFormat ? "heat" : "moto", raceFormat: "lap_count", lapCount: "", durationMinutes: "", plusLaps: "1", enduroHasRfidStart: false });
           setAddSelectedRiders([]);
           toast({ title: isEnduro ? "Test added" : "Moto added" });
         },
@@ -2595,7 +2597,7 @@ export default function EventSchedule() {
                 setAddForm({
                   name: "",
                   raceClass: "",
-                  type: isEnduro ? "enduro_test" : "heat",
+                  type: isEnduro ? "enduro_test" : isSupercrossFormat ? "heat" : "moto",
                   raceFormat: "lap_count",
                   lapCount: "",
                   durationMinutes: "",
@@ -4059,7 +4061,6 @@ export default function EventSchedule() {
 
             {/* Gate Pick Method */}
             {(() => {
-              const hasCompletedRaceMotos = rawMotos.some(m => m.status === "completed" && m.type !== "practice");
               const methods: { value: "random" | "practice" | "prior_round_finish" | "first_registered" | "series_points"; label: string; description: string; disabled?: boolean; disabledReason?: string }[] = [
                 {
                   value: "random",
@@ -4080,18 +4081,12 @@ export default function EventSchedule() {
                 {
                   value: "prior_round_finish",
                   label: "Prior Moto Finish",
-                  description: "Riders are seeded by their finish position in the most recently completed moto.",
-                  disabled: !hasCompletedRaceMotos,
-                  disabledReason: "No completed race motos yet — run Moto 1 first.",
+                  description: "Finish order from this event's last finished round, or from an earlier event you pick. Ties go to the faster lap.",
                 },
                 {
                   value: "series_points",
                   label: "Series Points",
-                  description: eventSeries
-                    ? `Riders with the most ${eventSeries.name} points get first gate pick. Riders with zero points are placed randomly below.`
-                    : "Riders are seeded by current series championship points — most points gets first gate pick.",
-                  disabled: !eventSeries,
-                  disabledReason: "This event is not part of a series.",
+                  description: "Series leaders pick first. Choose the series below.",
                 },
               ];
               return (
@@ -4139,20 +4134,11 @@ export default function EventSchedule() {
                 </div>
               );
             })()}
-
+            <LineupOptions value={lineupSource} onChange={setLineupSource} gatePick={generateGateMethod} event={event as any} />
 
             <Button
               onClick={handleGenerate}
-              disabled={
-                generateMutation.isPending ||
-                (() => {
-                  if (generateGateMethod === "prior_round_finish") return false;
-                  const allClasses: string[] = (event?.raceClasses as string[] | undefined) ?? [];
-                  return allClasses.length > 0 && allClasses.every(cls =>
-                    rawMotos.some(m => m.raceClass === cls && m.status === "completed")
-                  );
-                })()
-              }
+              disabled={generateMutation.isPending}
               className="w-full font-heading uppercase"
             >
               {generateMutation.isPending ? "Generating…" : "Generate Lineups"}
@@ -4341,7 +4327,7 @@ export default function EventSchedule() {
       {/* ── Add Moto dialog ── */}
       <Dialog open={showAddDialog} onOpenChange={open => {
         setShowAddDialog(open);
-        if (!open) { setAddForm({ name: "", raceClass: "", type: "heat", raceFormat: "lap_count", lapCount: "", durationMinutes: "", plusLaps: "1", enduroHasRfidStart: false }); setAddSelectedRiders([]); }
+        if (!open) { setAddForm({ name: "", raceClass: "", type: isSupercrossFormat ? "heat" : "moto", raceFormat: "lap_count", lapCount: "", durationMinutes: "", plusLaps: "1", enduroHasRfidStart: false }); setAddSelectedRiders([]); }
       }}>
         <DialogContent className="sm:max-w-lg flex flex-col max-h-[90vh]">
           <DialogHeader className="shrink-0">
