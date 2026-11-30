@@ -49,6 +49,8 @@ export const PUBLIC_RULES: PublicRule[] = [
 
   // Read-only race data shown on public pages, gate pages, widgets and the rider app.
   { pattern: /^\/config\/(desktop|connector)-release$/, methods: READ, reason: "download links" },
+  { pattern: /^\/config\/rider-app-version$/, methods: READ, reason: "rider app's update prompt: public store version numbers only" },
+  { pattern: /^\/updates\/(desktop|connector)\/(latest\.yml|mac)$/, methods: READ, reason: "installed apps' update check: public release info from GitHub only" },
   { pattern: /^\/connector\/pair$/, methods: ["POST"], reason: "RM Connect pairing (code-authenticated, rate limited)" },
   { pattern: /^\/events$/, methods: READ, reason: "public results list" },
   { pattern: /^\/events\/\d+$/, methods: READ, reason: "public event page" },

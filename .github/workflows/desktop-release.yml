@@ -105,7 +105,9 @@ jobs:
 
       - name: Package macOS installer
         working-directory: artifacts/desktop
-        run: ./node_modules/.bin/electron-builder --mac --x64 --arm64
+        # --publish never: electron-builder.yml names the update feed (served by the
+        # RM Roost API); uploads are done below with gh.
+        run: ./node_modules/.bin/electron-builder --mac --x64 --arm64 --publish never
 
       - name: List release artifacts
         if: always()
@@ -188,7 +190,7 @@ jobs:
       - name: Package Windows installer
         working-directory: artifacts/desktop
         shell: pwsh
-        run: ./node_modules/.bin/electron-builder --win --x64
+        run: ./node_modules/.bin/electron-builder --win --x64 --publish never
 
       - name: List release artifacts
         if: always()
@@ -201,9 +203,18 @@ jobs:
             Write-Host "release directory does not exist - build likely failed"
           }
 
-      - name: Upload Windows installer to release
+      # Installed RM Roost apps update from latest.yml (served by the RM Roost API at
+      # /api/updates/desktop/latest.yml). Upload it last so the feed never names an
+      # installer that isn't there yet. The .blockmap lets the next update
+      # download only the changed parts.
+      - name: Upload Windows installer and update feed to release
         shell: pwsh
         run: |
-          gh release upload "${{ github.ref_name }}" "artifacts/desktop/release/RM-Roost-Setup.exe" --clobber
+          foreach ($f in @("RM-Roost-Setup.exe", "RM-Roost-Setup.exe.blockmap", "latest.yml")) {
+            $path = "artifacts/desktop/release/$f"
+            if (-not (Test-Path $path)) { throw "Missing $path (needs publish: in electron-builder.yml)" }
+            gh release upload "${{ github.ref_name }}" $path --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Upload of $f failed" }
+          }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

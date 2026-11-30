@@ -982,3 +982,39 @@ test("ready without trusting loop status; a pass marks the loop reading and stop
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+// ── Auto-update: when RM Connect may restart itself to install ────────────────
+const updatePolicyOutputFile = path.join(os.tmpdir(), `rm-connect-update-policy-${process.pid}.cjs`);
+await build({
+  entryPoints: [path.resolve("src/update-policy.ts")],
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  outfile: updatePolicyOutputFile,
+});
+const updatePolicy = await import(pathToFileURL(updatePolicyOutputFile).href);
+
+test("RM Connect only restarts for an update when nothing is being timed", () => {
+  const { isIdleForUpdate, IDLE_BEFORE_UPDATE_MS } = updatePolicy;
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  const ago = ms => new Date(now - ms).toISOString();
+  const reader = (over = {}) => ({ activeMoto: null, pendingCrossings: 0, testMode: false, device: { lastReadAt: null }, ...over });
+
+  assert.equal(isIdleForUpdate([], now), true, "no readers set up");
+  assert.equal(isIdleForUpdate([reader()], now), true, "never read anything");
+  assert.equal(isIdleForUpdate([reader({ device: { lastReadAt: ago(IDLE_BEFORE_UPDATE_MS) } })], now), true, "quiet for 30 minutes");
+  assert.equal(isIdleForUpdate([reader({ device: { lastReadAt: ago(5 * 60_000) } })], now), false, "read 5 minutes ago (practice)");
+  assert.equal(isIdleForUpdate([reader({ activeMoto: { motoId: 1, name: "Moto 1" } })], now), false, "moto running");
+  assert.equal(isIdleForUpdate([reader({ pendingCrossings: 3 })], now), false, "crossings still to send");
+  assert.equal(isIdleForUpdate([reader({ testMode: true })], now), false, "reader test running");
+  assert.equal(isIdleForUpdate([reader({ device: { lastReadAt: "not a time" } })], now), false, "unreadable time counts as busy");
+  assert.equal(isIdleForUpdate([reader(), reader({ activeMoto: { motoId: 2, name: "Moto 2" } })], now), false, "any busy reader blocks");
+});
+
+test("RM Connect update feed and version rules match the desktop's", () => {
+  const { updateFeedUrl, isNewerVersion, macDownloadUrl } = updatePolicy;
+  assert.equal(updateFeedUrl("https://www.rmroost.com/", "connector"), "https://www.rmroost.com/api/updates/connector");
+  assert.equal(isNewerVersion("1.0.27", "1.0.26"), true);
+  assert.equal(isNewerVersion("1.0.26", "1.0.26"), false);
+  assert.equal(macDownloadUrl({ version: "1.0.27", macArm: "https://a", macX64: "https://x" }, "arm64"), "https://a");
+});

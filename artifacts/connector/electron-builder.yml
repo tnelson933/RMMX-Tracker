@@ -2,6 +2,14 @@ appId: com.rockymtn.rm-connect
 productName: RM Connect
 copyright: Copyright © 2026 RM Roost
 
+# Update feed (Windows auto-update). Generates app-update.yml inside the app and
+# latest.yml + .blockmap next to the installer; the release workflow uploads them.
+# The RM Roost API serves only connector releases here (the repo holds both apps).
+# At runtime the app points at its own configured cloud URL instead.
+publish:
+  provider: generic
+  url: https://www.rmroost.com/api/updates/connector
+
 directories:
   output: release
   buildResources: assets
@@ -26,7 +34,8 @@ win:
     - target: nsis
       arch:
         - x64
-  publisherName: RM Roost
+  # No publisherName: the installer isn't code-signed, and electron-updater
+  # rejects an unsigned update when a publisher name is set.
 
 linux:
   target:
