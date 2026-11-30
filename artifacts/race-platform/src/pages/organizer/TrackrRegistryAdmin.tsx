@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { parsePackingList } from "@workspace/race-day-engine/trackr-registry";
 import { useAuth } from "@/contexts/AuthContext";
+import { TransponderCamera } from "@/components/organizer/TransponderCamera";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -179,30 +180,53 @@ function ImportCard({ onDone }: { onDone: () => void }) {
 
   // Photos of the units or PDF lists: the AI reads the numbers, one file at a
   // time; they're shown for checking and only go into the list when ticked.
-  const readWithAi = async (files: File[]) => {
-    const next: PhotoReview = review ? { ...review, items: [...review.items] } : { items: [], notes: [], failed: [] };
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      setReading(`Reading ${files.length > 1 ? `file ${i + 1} of ${files.length}` : file.name}… (about 20 seconds each)`);
+  // Photos (uploaded or from the camera) and PDFs are read one at a time, in
+  // order; each result is merged into the check box as soon as it's back.
+  const queue = useRef<File[]>([]);
+  const running = useRef(false);
+  const [pending, setPending] = useState(0);
+  const [cameraOpen, setCameraOpen] = useState(false);
+
+  const merge = (file: File, j: { found: Array<{ number: string; confidence: "clear" | "unsure"; alreadyRegistered: boolean }>; notes?: string } | null, error?: string) =>
+    setReview((prev) => {
+      const next: PhotoReview = prev ? { items: prev.items.map((x) => ({ ...x, files: [...x.files] })), notes: [...prev.notes], failed: [...prev.failed] } : { items: [], notes: [], failed: [] };
+      if (error) { next.failed.push({ file: file.name, error }); return next; }
+      for (const f of j!.found) {
+        const have = next.items.find((x) => x.number === f.number);
+        if (have) { if (!have.files.includes(file.name)) have.files.push(file.name); if (f.confidence === "unsure") have.confidence = "unsure"; continue; }
+        next.items.push({ ...f, files: [file.name], checked: !f.alreadyRegistered });
+      }
+      if (j!.notes) next.notes.push({ file: file.name, text: j!.notes });
+      return next;
+    });
+
+  const drain = async () => {
+    if (running.current) return;
+    running.current = true;
+    while (queue.current.length > 0) {
+      const file = queue.current.shift()!;
+      setReading(`Reading ${file.name}… (about 10 to 20 seconds)`);
       try {
         const body = await photoForReading(file);
         const type = body.type || (/\.pdf$/i.test(file.name) ? "application/pdf" : "image/jpeg");
         const res = await fetch("/api/admin/trackr-registry/transponders/read-file", { method: "POST", credentials: "include", headers: { "Content-Type": type }, body });
         const j = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(j.error ?? "The number reader couldn't read that file.");
-        for (const f of j.found as Array<{ number: string; confidence: "clear" | "unsure"; alreadyRegistered: boolean }>) {
-          const have = next.items.find((x) => x.number === f.number);
-          if (have) { if (!have.files.includes(file.name)) have.files.push(file.name); if (f.confidence === "unsure") have.confidence = "unsure"; continue; }
-          next.items.push({ ...f, files: [file.name], checked: !f.alreadyRegistered });
-        }
-        if (j.notes) next.notes.push({ file: file.name, text: j.notes });
-        if (!batch && i === 0) setBatch(file.name.replace(/\.[^.]+$/, ""));
+        merge(file, j);
+        setBatch((b) => b || (file.name.startsWith("camera-photo") ? `Photos ${new Date().toLocaleDateString()}` : file.name.replace(/\.[^.]+$/, "")));
       } catch (e: any) {
-        next.failed.push({ file: file.name, error: e.message });
+        merge(file, null, e.message);
       }
-      setReview({ ...next });
+      setPending(queue.current.length);
     }
+    running.current = false;
     setReading(null);
+  };
+
+  const readWithAi = (files: File[]) => {
+    queue.current.push(...files);
+    setPending(queue.current.length);
+    void drain();
   };
 
   const pickFiles = async (list: FileList | null) => {
@@ -219,7 +243,7 @@ function ImportCard({ onDone }: { onDone: () => void }) {
         toast({ title: `Couldn't read ${file.name}`, description: "Use a CSV, text, Excel, PDF or photo file.", variant: "destructive" });
       }
     }
-    if (ai.length) await readWithAi(ai);
+    if (ai.length) readWithAi(ai);
   };
 
   const useChecked = () => {
@@ -249,7 +273,7 @@ function ImportCard({ onDone }: { onDone: () => void }) {
     <Card>
       <CardHeader className="border-b pb-4"><CardTitle className="font-heading uppercase text-xl">Add a batch</CardTitle></CardHeader>
       <CardContent className="p-6 space-y-4">
-        <p className="text-sm text-muted-foreground">Paste the factory packing list, or upload it (CSV, text, Excel or PDF). No packing list? Upload photos of the transponders: the AI reads the number printed on top of each one, and you check them before anything is added.</p>
+        <p className="text-sm text-muted-foreground">Paste the factory packing list, or upload it (CSV, text, Excel or PDF). No packing list? Take photos of the transponders with this computer's camera, or upload them: the AI reads the ID printed on top of each one (it ignores short unit numbers like 120), and you check them before anything is added.</p>
         <div className="space-y-1.5">
           <Label htmlFor="pl-text">Packing list</Label>
           <Textarea id="pl-text" rows={6} placeholder={"1a2b3c\n1a2b3d\n1a2b3e"} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />
@@ -269,13 +293,19 @@ function ImportCard({ onDone }: { onDone: () => void }) {
           <div className="space-y-1.5">
             <Label>Or upload files</Label>
             <input ref={fileRef} type="file" multiple accept=".csv,.txt,.tsv,.xlsx,.xls,.pdf,image/*" className="hidden" onChange={(e) => { void pickFiles(e.target.files); e.target.value = ""; }} />
-            <Button type="button" variant="outline" className="w-full gap-1.5" disabled={!!reading} onClick={() => fileRef.current?.click()}>
-              <Upload size={14} /><Camera size={14} /> Packing list or photos
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="flex-1 gap-1.5" onClick={() => fileRef.current?.click()}>
+                <Upload size={14} /> Packing list or photos
+              </Button>
+              <Button type="button" variant="outline" className="gap-1.5" onClick={() => setCameraOpen(true)}>
+                <Camera size={14} /> Take a photo
+              </Button>
+            </div>
+            <TransponderCamera open={cameraOpen} onOpenChange={setCameraOpen} onPhoto={(f) => readWithAi([f])} />
           </div>
         </div>
-        {reading && <p className="text-sm text-muted-foreground flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> {reading}</p>}
-        {review && !reading && (
+        {reading && <p className="text-sm text-muted-foreground flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> {reading}{pending > 0 ? ` ${pending} more waiting.` : ""}</p>}
+        {review && (
           <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-4 space-y-3 text-sm">
             <p className="font-semibold">Numbers read from your files: check each one against the transponder</p>
             {review.items.length === 0 ? <p>No RM TrackR numbers could be read.</p> : (
@@ -294,7 +324,8 @@ function ImportCard({ onDone }: { onDone: () => void }) {
             {review.failed.map((f, i) => <p key={i} className="text-red-700"><span className="font-semibold">{f.file}:</span> {f.error}</p>)}
             <div className="flex flex-wrap gap-2">
               <Button size="sm" disabled={!review.items.some((x) => x.checked)} onClick={useChecked}>Put {review.items.filter((x) => x.checked).length} in the list</Button>
-              <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}><Camera size={14} className="mr-1" /> Read more photos</Button>
+              <Button size="sm" variant="outline" onClick={() => setCameraOpen(true)}><Camera size={14} className="mr-1" /> Take more photos</Button>
+              <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}><Upload size={14} className="mr-1" /> Upload more</Button>
               <Button size="sm" variant="ghost" onClick={() => setReview(null)}>Discard</Button>
             </div>
           </div>
