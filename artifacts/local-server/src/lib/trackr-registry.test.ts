@@ -64,3 +64,11 @@ test("a cloud without the registry (older server) leaves the local copy alone", 
   assert.equal(lib.applyPulledRegistry(db, { transponders: ["1a2b3c"] }), 0);
   assert.equal(lib.trackrFieldProblem(db, "1a2b3d"), null);
 });
+
+test("one-time reader check: a reader on this computer's registry is verified without the internet; an unknown one offline says so", async () => {
+  lib.applyPulledRegistry(db, { transponders: ["1a2b3c"], readers: ["0F2A11"] });
+  assert.equal(await lib.verifyReader(db, "0f2a11", "Finish"), "verified");
+  // No cloud sign-in in this test: RM Roost can't be asked.
+  assert.equal(await lib.verifyReader(db, "NEWREADER", "Finish"), "offline");
+  assert.equal(await lib.verifyReader(db, "bad id!", null), "not_registered");
+});

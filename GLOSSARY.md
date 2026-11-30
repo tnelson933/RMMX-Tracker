@@ -46,4 +46,9 @@ Retired, assign units to a club's rental pool, register readers). Rules in
 `api-server/src/lib/trackrRegistry.ts`, the desktop in
 `local-server/src/lib/trackr-registry.ts` (downloaded in sync-pull). An unregistered
 read is refused before rider lookup and shown to the organizer as an alert.
-Passive RFID stickers and readers are not part of it.
+Passive RFID stickers and readers are not part of it. Super admins can give other users
+registry access (permission `trackr_registry`). A reader that sends reads but isn't
+registered goes on the **readers waiting for review** list (`trackr_reader_sightings`)
+and the registry managers are emailed. Online RM TrackR reads also need a paired
+sender's key (RM Connect sends it); the desktop checks a new reader once while
+online and then remembers it.

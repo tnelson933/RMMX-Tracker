@@ -8,6 +8,8 @@ import {
   type ReadOrigin,
   type TrackrUnitState,
 } from "@workspace/race-day-engine/trackr-registry";
+import { cloudReachable } from "./cloud-proxy";
+import { cloudBaseUrl, getCloudAuthHeader } from "./cloud-session";
 
 /**
  * The RM TrackR registry offline: lookups and alerts for the desktop's local
@@ -132,7 +134,7 @@ export function clearRegistryAlerts(): void {
   alerts = [];
 }
 
-export type GateResult = { ok: true; trackr: boolean } | { ok: false; status: 403 | 409; message: string };
+export type GateResult = { ok: true; trackr: boolean } | { ok: false; status: 401 | 403 | 409; message: string };
 
 /**
  * May this read be timed? Same rules as the cloud: reads that aren't from an RM
@@ -150,9 +152,66 @@ export function gateTrackrRead(db: Database.Database, origin: ReadOrigin): GateR
   const reader = keys.machineId && has(db, "reader", keys.machineId) ? "registered" : "unregistered";
   const transponder = keys.tag && has(db, "transponder", keys.tag) ? "registered" : "unregistered";
   const decision = classifyRead(origin, keys, { reader, transponder });
+  // An unknown reader: ask RM Roost now if this computer is online (it may have
+  // been registered since the last sync), and put it on RM's review list.
+  if (!decision.ok && decision.status === 403 && keys.machineId) void verifyReader(db, keys.machineId, origin.where ?? null);
   if (!decision.ok) {
     recordRegistryAlert({ ...decision.alert, message: decision.message });
     return { ok: false, status: decision.status, message: decision.message };
   }
   return decision;
+}
+
+// ── One-time reader check (desktop Reader Setup) ────────────────────────────
+
+export type ReaderCheck =
+  /** On this computer's registry: works online and offline. */
+  | "verified"
+  /** RM Roost says it isn't registered; it's on RM's review list. */
+  | "not_registered"
+  /** Not on this computer's registry and RM Roost can't be reached right now. */
+  | "offline";
+
+const checked = new Map<string, { at: number; result: ReaderCheck }>();
+const RECHECK_MS = 60_000;
+
+/**
+ * Is this reader registered? Answered from this computer's registry when it's
+ * there (so a verified reader keeps working offline for good). Otherwise RM
+ * Roost is asked once a minute at most; a registered answer is remembered on
+ * this computer straight away, an unregistered one puts the reader on RM's
+ * review list. The next sync replaces the list as usual (a reader RM retires
+ * stops working then).
+ */
+export async function verifyReader(db: Database.Database, rawMachineId: unknown, where: string | null): Promise<ReaderCheck> {
+  const machineId = normalizeReaderMachineId(rawMachineId);
+  if (!machineId) return "not_registered";
+  if (has(db, "reader", machineId)) return "verified";
+  const recent = checked.get(machineId);
+  if (recent && Date.now() - recent.at < RECHECK_MS) return recent.result;
+  let result: ReaderCheck = "offline";
+  try {
+    if (await cloudReachable()) {
+      const res = await fetch(`${cloudBaseUrl()}/api/timing/trackr-reader-check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await getCloudAuthHeader()) },
+        body: JSON.stringify({ machineId, where }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { state?: string };
+        if (body.state === "registered") {
+          ensureTrackrRegistrySchema(db);
+          db.prepare("INSERT OR IGNORE INTO trackr_registry (kind, value) VALUES ('reader', ?)").run(machineId);
+          result = "verified";
+        } else {
+          result = "not_registered";
+        }
+      }
+    }
+  } catch {
+    result = "offline";
+  }
+  checked.set(machineId, { at: Date.now(), result });
+  return result;
 }

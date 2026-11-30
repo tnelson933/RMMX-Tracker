@@ -48,5 +48,30 @@ export const trackrReadersTable = pgTable("trackr_readers", {
   check("trackr_readers_status_ck", sql`${t.status} IN ('active', 'retired')`),
 ]);
 
+/**
+ * Readers waiting for review: an RM TrackR reader that sent reads but isn't
+ * registered. Admins are emailed; Register removes the row, Reject keeps it
+ * refused with no more emails.
+ */
+export const trackrReaderSightingsTable = pgTable("trackr_reader_sightings", {
+  id: serial("id").primaryKey(),
+  machineId: text("machine_id").notNull(),
+  /** The club whose loop it was last seen at. */
+  clubId: integer("club_id").references(() => clubsTable.id, { onDelete: "set null" }),
+  /** The reader's name at the club, e.g. "Finish loop". */
+  seenAtLabel: text("seen_at_label"),
+  reads: integer("reads").notNull().default(1),
+  status: text("status", { enum: ["pending", "rejected"] }).notNull().default("pending"),
+  firstSeenAt: timestamp("first_seen_at").defaultNow().notNull(),
+  lastSeenAt: timestamp("last_seen_at").defaultNow().notNull(),
+  notifiedAt: timestamp("notified_at"),
+}, (t) => [
+  uniqueIndex("trackr_reader_sightings_machine_uq").on(t.machineId),
+  check("trackr_reader_sightings_status_ck", sql`${t.status} IN ('pending', 'rejected')`),
+]);
+
+/** A user's permission that gives them the RM TrackR registry (set by a super admin). */
+export const TRACKR_REGISTRY_PERMISSION = "trackr_registry";
+
 export type TrackrTransponder = typeof trackrTranspondersTable.$inferSelect;
 export type TrackrReader = typeof trackrReadersTable.$inferSelect;

@@ -247,6 +247,16 @@ function OrganizerOnlyRoute({ children }: { children: React.ReactNode }) {
 }
 
 
+/** RM TrackR registry: organizers' layout; staff only with registry access (given by a super admin). */
+function RegistryRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
+  useOrganizerPreload(isAuthenticated);
+  if (isLoading) return <Loading />;
+  if (!isAuthenticated) return <Redirect to={loginWithNext()} />;
+  if (user?.role === "staff" && !((user as any)?.permissions ?? []).includes("trackr_registry")) return <Redirect to="/no-access" />;
+  return <OrganizerLayout>{children}</OrganizerLayout>;
+}
+
 function RiderProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useRiderAuth();
   // Remember where the rider was going so sign-in can bring them back.
@@ -467,7 +477,7 @@ function Router() {
         <OrganizerOnlyRoute><SupportTickets /></OrganizerOnlyRoute>
       </Route>
       <Route path="/admin/trackr-registry">
-        <OrganizerOnlyRoute><TrackrRegistryAdmin /></OrganizerOnlyRoute>
+        <RegistryRoute><TrackrRegistryAdmin /></RegistryRoute>
       </Route>
       <Route path="/admin/race-gas">
         <OrganizerOnlyRoute><RaceGasAdmin /></OrganizerOnlyRoute>

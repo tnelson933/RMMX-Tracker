@@ -1,10 +1,12 @@
 import { Router } from "express";
 import {
   db, clubsTable, rentalTranspondersTable, riderTranspondersTable, ridersTable,
-  trackrReadersTable, trackrTranspondersTable, usersTable,
-  TRACKR_TRANSPONDER_STATUSES, TRACKR_READER_STATUSES,
+  trackrReadersTable, trackrReaderSightingsTable, trackrTranspondersTable, usersTable,
+  TRACKR_TRANSPONDER_STATUSES, TRACKR_READER_STATUSES, TRACKR_REGISTRY_PERMISSION,
 } from "@workspace/db";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { canManageRegistry, noteUnregisteredReader } from "../lib/trackrReaderReview";
+import { readerState } from "../lib/trackrRegistry";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { normalizeReaderMachineId, parsePackingList } from "@workspace/race-day-engine/trackr-registry";
 import { clearRegistryCache } from "../lib/trackrRegistry";
 import { clearRegistryAlerts, registryAlerts } from "../lib/registryAlerts";
@@ -12,12 +14,22 @@ import { rentalsOut } from "./rental-transponders";
 
 /**
  * RM TrackR registry (Admin → RM TrackR Registry): the RM TrackR transponders
- * and readers RM sold. RM Roost only times units on this list. Super admin
- * only (owner decision 2026-11-30): clubs and organizers can never change it.
- * A super admin "viewing as" an organizer is that organizer here, so refused.
+ * and readers RM sold. RM Roost only times units on this list. Super admins,
+ * and the people a super admin gives registry access (owner, 2026-11-30);
+ * clubs and organizers otherwise can never change it. A super admin "viewing
+ * as" an organizer is that organizer here.
  */
 const router = Router();
 
+/** Super admins and users given registry access. */
+async function requireRegistryAccess(req: any, res: any): Promise<boolean> {
+  const userId = (req.session as any)?.userId;
+  if (!userId) { res.status(401).json({ error: "You're signed out. Sign in again, then try once more." }); return false; }
+  if (!await canManageRegistry(userId)) { res.status(403).json({ error: "Only RM Roost admins can change the RM TrackR registry." }); return false; }
+  return true;
+}
+
+/** Super admins only: who else may manage the registry. */
 async function requireSuperAdmin(req: any, res: any): Promise<boolean> {
   const userId = (req.session as any)?.userId;
   if (!userId) { res.status(401).json({ error: "You're signed out. Sign in again, then try once more." }); return false; }
@@ -31,7 +43,7 @@ const cleanText = (v: unknown, max: number) => typeof v === "string" && v.trim()
 // ── Summary ─────────────────────────────────────────────────────────────────
 
 router.get("/admin/trackr-registry/summary", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const [t] = await db.select({
     total: sql<number>`count(*)::int`,
     inStock: sql<number>`count(*) filter (where ${trackrTranspondersTable.status} = 'in_stock')::int`,
@@ -43,11 +55,13 @@ router.get("/admin/trackr-registry/summary", async (req, res) => {
     total: sql<number>`count(*)::int`,
     retired: sql<number>`count(*) filter (where ${trackrReadersTable.status} = 'retired')::int`,
   }).from(trackrReadersTable);
-  return res.json({ transponders: t, readers: r });
+  const [w] = await db.select({ pending: sql<number>`count(*)::int` }).from(trackrReaderSightingsTable)
+    .where(eq(trackrReaderSightingsTable.status, "pending"));
+  return res.json({ transponders: t, readers: r, waitingForReview: w?.pending ?? 0 });
 });
 
 router.get("/admin/trackr-registry/clubs", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const clubs = await db.select({ id: clubsTable.id, name: clubsTable.name }).from(clubsTable).orderBy(asc(clubsTable.name));
   return res.json(clubs);
 });
@@ -55,7 +69,7 @@ router.get("/admin/trackr-registry/clubs", async (req, res) => {
 // ── Transponders ────────────────────────────────────────────────────────────
 
 router.get("/admin/trackr-registry/transponders", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
   const status = typeof req.query.status === "string" ? req.query.status : "";
   const conds = [];
@@ -88,7 +102,7 @@ router.get("/admin/trackr-registry/transponders", async (req, res) => {
 
 // POST /admin/trackr-registry/transponders/import — paste or upload a factory packing list
 router.post("/admin/trackr-registry/transponders/import", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const text = typeof req.body?.text === "string" ? req.body.text : Array.isArray(req.body?.numbers) ? req.body.numbers.join("\n") : "";
   const { numbers, invalid } = parsePackingList(text);
   if (numbers.length === 0) {
@@ -111,7 +125,7 @@ router.post("/admin/trackr-registry/transponders/import", async (req, res) => {
 });
 
 router.patch("/admin/trackr-registry/transponders/:id", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const id = Number(req.params.id);
   const updates: Record<string, unknown> = { updatedAt: new Date() };
   if (req.body?.status !== undefined) {
@@ -133,7 +147,7 @@ router.patch("/admin/trackr-registry/transponders/:id", async (req, res) => {
 
 // DELETE — for a number added by mistake. Retire real units instead.
 router.delete("/admin/trackr-registry/transponders/:id", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const id = Number(req.params.id);
   const [row] = await db.select().from(trackrTranspondersTable).where(eq(trackrTranspondersTable.id, id));
   if (!row) return res.status(404).json({ error: "That transponder couldn't be found. Refresh the page and try again." });
@@ -177,7 +191,7 @@ export async function assignToRentalPool(clubId: number, rawNumbers: string[], l
 }
 
 router.post("/admin/trackr-registry/rental-pool", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const clubId = Number(req.body?.clubId);
   if (!Number.isInteger(clubId) || clubId <= 0) return res.status(400).json({ error: "Choose the club." });
   const [club] = await db.select({ id: clubsTable.id }).from(clubsTable).where(eq(clubsTable.id, clubId));
@@ -202,7 +216,7 @@ export async function removeFromRentalPool(registryId: number): Promise<{ ok: tr
 }
 
 router.delete("/admin/trackr-registry/rental-pool/:id", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const result = await removeFromRentalPool(Number(req.params.id));
   if (!result.ok) return res.status(result.status).json({ error: result.error });
   return res.status(204).end();
@@ -211,7 +225,7 @@ router.delete("/admin/trackr-registry/rental-pool/:id", async (req, res) => {
 // ── Readers (by machine ID) ─────────────────────────────────────────────────
 
 router.get("/admin/trackr-registry/readers", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const rows = await db.select({
     id: trackrReadersTable.id,
     machineId: trackrReadersTable.machineId,
@@ -227,7 +241,7 @@ router.get("/admin/trackr-registry/readers", async (req, res) => {
 });
 
 router.post("/admin/trackr-registry/readers", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const machineId = normalizeReaderMachineId(req.body?.machineId);
   if (!machineId) return res.status(400).json({ error: "Enter the reader's machine ID as RM Connect or the desktop app shows it (letters and numbers)." });
   const [row] = await db.insert(trackrReadersTable)
@@ -239,7 +253,7 @@ router.post("/admin/trackr-registry/readers", async (req, res) => {
 });
 
 router.patch("/admin/trackr-registry/readers/:id", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const updates: Record<string, unknown> = { updatedAt: new Date() };
   if (req.body?.status !== undefined) {
     if (!(TRACKR_READER_STATUSES as readonly string[]).includes(req.body.status)) return res.status(400).json({ error: "Choose Active or Retired." });
@@ -254,11 +268,115 @@ router.patch("/admin/trackr-registry/readers/:id", async (req, res) => {
 });
 
 router.delete("/admin/trackr-registry/readers/:id", async (req, res) => {
-  if (!await requireSuperAdmin(req, res)) return;
+  if (!await requireRegistryAccess(req, res)) return;
   const deleted = await db.delete(trackrReadersTable).where(eq(trackrReadersTable.id, Number(req.params.id))).returning({ id: trackrReadersTable.id });
   if (deleted.length === 0) return res.status(404).json({ error: "That reader couldn't be found. Refresh the page and try again." });
   clearRegistryCache();
   return res.status(204).end();
+});
+
+// ── Readers waiting for review ──────────────────────────────────────────────
+
+router.get("/admin/trackr-registry/sightings", async (req, res) => {
+  if (!await requireRegistryAccess(req, res)) return;
+  const rows = await db.select({
+    id: trackrReaderSightingsTable.id,
+    machineId: trackrReaderSightingsTable.machineId,
+    status: trackrReaderSightingsTable.status,
+    reads: trackrReaderSightingsTable.reads,
+    seenAtLabel: trackrReaderSightingsTable.seenAtLabel,
+    firstSeenAt: trackrReaderSightingsTable.firstSeenAt,
+    lastSeenAt: trackrReaderSightingsTable.lastSeenAt,
+    clubId: trackrReaderSightingsTable.clubId,
+    clubName: clubsTable.name,
+    clubEmail: clubsTable.contactEmail,
+    clubPhone: clubsTable.contactPhone,
+  }).from(trackrReaderSightingsTable)
+    .leftJoin(clubsTable, eq(clubsTable.id, trackrReaderSightingsTable.clubId))
+    .orderBy(asc(trackrReaderSightingsTable.status), desc(trackrReaderSightingsTable.lastSeenAt));
+  const clubIds = [...new Set(rows.map((r) => r.clubId).filter((id): id is number => id != null))];
+  const organizers = clubIds.length === 0 ? [] : await db.select({ clubId: usersTable.clubId, name: usersTable.name, email: usersTable.email })
+    .from(usersTable).where(and(inArray(usersTable.clubId, clubIds), eq(usersTable.role, "club_organizer")));
+  return res.json(rows.map((r) => ({
+    ...r,
+    organizers: organizers.filter((o) => o.clubId === r.clubId).map((o) => ({ name: o.name, email: o.email })),
+  })));
+});
+
+// Register a reader from the review list (it works from then on).
+router.post("/admin/trackr-registry/sightings/:id/register", async (req, res) => {
+  if (!await requireRegistryAccess(req, res)) return;
+  const [s] = await db.select().from(trackrReaderSightingsTable).where(eq(trackrReaderSightingsTable.id, Number(req.params.id)));
+  if (!s) return res.status(404).json({ error: "That reader couldn't be found. Refresh the page and try again." });
+  const [reader] = await db.transaction(async (tx) => {
+    const inserted = await tx.insert(trackrReadersTable)
+      .values({ machineId: s.machineId, label: cleanText(req.body?.label, 80) ?? s.seenAtLabel, lastClubId: s.clubId, lastSeenAt: s.lastSeenAt })
+      .onConflictDoNothing().returning();
+    await tx.delete(trackrReaderSightingsTable).where(eq(trackrReaderSightingsTable.id, s.id));
+    return inserted;
+  });
+  clearRegistryCache();
+  return res.status(201).json(reader ?? { machineId: s.machineId, alreadyRegistered: true });
+});
+
+// Reject: it stays refused and nobody is emailed about it again.
+router.post("/admin/trackr-registry/sightings/:id/reject", async (req, res) => {
+  if (!await requireRegistryAccess(req, res)) return;
+  const [s] = await db.update(trackrReaderSightingsTable).set({ status: "rejected" })
+    .where(eq(trackrReaderSightingsTable.id, Number(req.params.id))).returning();
+  if (!s) return res.status(404).json({ error: "That reader couldn't be found. Refresh the page and try again." });
+  return res.json(s);
+});
+
+router.delete("/admin/trackr-registry/sightings/:id", async (req, res) => {
+  if (!await requireRegistryAccess(req, res)) return;
+  await db.delete(trackrReaderSightingsTable).where(eq(trackrReaderSightingsTable.id, Number(req.params.id)));
+  return res.status(204).end();
+});
+
+// ── Who may manage the registry (super admins decide) ───────────────────────
+
+router.get("/admin/trackr-registry/access", async (req, res) => {
+  if (!await requireSuperAdmin(req, res)) return;
+  const rows = await db.select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, role: usersTable.role })
+    .from(usersTable)
+    .where(or(eq(usersTable.role, "super_admin"), sql`${TRACKR_REGISTRY_PERMISSION} = ANY(${usersTable.permissions})`))
+    .orderBy(asc(usersTable.name));
+  return res.json(rows.map((u) => ({ ...u, superAdmin: u.role === "super_admin" })));
+});
+
+router.post("/admin/trackr-registry/access", async (req, res) => {
+  if (!await requireSuperAdmin(req, res)) return;
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  if (!email) return res.status(400).json({ error: "Enter the person's RM Roost sign-in email." });
+  const [user] = await db.select({ id: usersTable.id, permissions: usersTable.permissions }).from(usersTable).where(eq(usersTable.email, email));
+  if (!user) return res.status(404).json({ error: "Nobody signs in to RM Roost with that email. Add them as a user first (Admin → Users)." });
+  if (!user.permissions.includes(TRACKR_REGISTRY_PERMISSION)) {
+    await db.update(usersTable).set({ permissions: [...user.permissions, TRACKR_REGISTRY_PERMISSION] }).where(eq(usersTable.id, user.id));
+  }
+  return res.status(201).json({ ok: true });
+});
+
+router.delete("/admin/trackr-registry/access/:userId", async (req, res) => {
+  if (!await requireSuperAdmin(req, res)) return;
+  const [user] = await db.select({ id: usersTable.id, permissions: usersTable.permissions }).from(usersTable).where(eq(usersTable.id, Number(req.params.userId)));
+  if (!user) return res.status(404).json({ error: "That person couldn't be found. Refresh the page and try again." });
+  await db.update(usersTable).set({ permissions: user.permissions.filter((p) => p !== TRACKR_REGISTRY_PERMISSION) }).where(eq(usersTable.id, user.id));
+  return res.status(204).end();
+});
+
+// ── Desktop app: one-time check of a reader when it's set up ────────────────
+
+// POST /timing/trackr-reader-check { machineId, where } — the desktop's local
+// server asks (signed in as the organizer). An unknown reader goes on the
+// review list and RM is emailed.
+router.post("/timing/trackr-reader-check", async (req, res) => {
+  const machineId = normalizeReaderMachineId(req.body?.machineId);
+  if (!machineId) return res.status(400).json({ error: "Missing the reader's machine ID." });
+  const clubId = alertClubId(req, res);
+  const state = await readerState(machineId);
+  if (state !== "registered") await noteUnregisteredReader(clubId, machineId, cleanText(req.body?.where, 80));
+  return res.json({ machineId, state });
 });
 
 // ── Race-day alerts for the organizer (their own club) ──────────────────────

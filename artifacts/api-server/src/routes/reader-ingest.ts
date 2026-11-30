@@ -228,7 +228,7 @@ router.post("/timing/readers/:token/active/crossing", async (req, res) => {
   let refused = 0;
   for (const tag of tags) {
     recordTagSeen(reader.clubId, tag.rfidNumber.toUpperCase());
-    const gate = await gateTrackrRead(reader.clubId, { tag: tag.rfidNumber, source: (req.body as any)?.source, machineId: (req.body as any)?.machineId, readerType: reader.type, where: reader.name });
+    const gate = await gateTrackrRead(reader.clubId, { tag: tag.rfidNumber, source: (req.body as any)?.source, machineId: (req.body as any)?.machineId, readerType: reader.type, where: reader.name }, { paired: true });
     if (!gate.ok) { refused++; continue; }
     const receivedAt = new Date();
     const crossingTime = canonicalizeCrossingTimestamp(tag.time ?? receivedAt, receivedAt, { source: "reader_split_direct", readerId: reader.id });
@@ -307,7 +307,7 @@ router.post("/timing/readers/:token/crossing", express.text({ type: "text/*" }),
   markReaderSeen(reader.id);
 
   // RM TrackR registry, before any routing or rider lookup.
-  const gate = await gateTrackrRead(reader.clubId, { tag: String(body.rfidNumber), source: body.source ?? body.timeSource, machineId: (body as any).machineId, readerType: reader.type, where: reader.name });
+  const gate = await gateTrackrRead(reader.clubId, { tag: String(body.rfidNumber), source: body.source ?? body.timeSource, machineId: (body as any).machineId, readerType: reader.type, where: reader.name }, { paired: true });
   if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, message: gate.message });
 
   const serverReceivedAt = new Date();

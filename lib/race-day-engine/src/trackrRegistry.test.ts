@@ -74,3 +74,12 @@ test("classifyRead: reader first (403), then transponder (409); non-RM TrackR re
   assert.equal(!r.ok && r.status, 403);
   assert.match(!r.ok ? r.message : "", /didn't send its machine ID/);
 });
+
+test("classifyRead: an RM TrackR read sent without a paired key is refused first (401)", () => {
+  const read = { tag: "1a2b3c", machineId: "0F2A11", where: "Finish" };
+  const r = classifyRead(read, registryKeys(read), { reader: "registered", transponder: "registered", paired: false });
+  assert.equal(!r.ok && r.status, 401);
+  assert.deepEqual(!r.ok && r.alert, { kind: "reader", key: "unpaired:0F2A11" });
+  // The desktop's own server doesn't pass `paired`: only the registry decides.
+  assert.deepEqual(classifyRead(read, registryKeys(read), { reader: "registered", transponder: "registered" }), { ok: true, trackr: true });
+});

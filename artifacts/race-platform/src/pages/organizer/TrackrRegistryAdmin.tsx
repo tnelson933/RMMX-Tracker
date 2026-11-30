@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Radio, ShieldCheck, Upload } from "lucide-react";
+import { Loader2, Radio, ShieldCheck, Upload, UserPlus, X } from "lucide-react";
 
 // RM Roost admin: the RM TrackR registry. RM Roost only times the RM TrackR
 // transponders and readers listed here (units RM sold). Super admin only.
@@ -17,7 +17,14 @@ import { Loader2, Radio, ShieldCheck, Upload } from "lucide-react";
 interface Summary {
   transponders: { total: number; inStock: number; sold: number; retired: number; rental: number };
   readers: { total: number; retired: number };
+  waitingForReview: number;
 }
+interface Sighting {
+  id: number; machineId: string; status: "pending" | "rejected"; reads: number; seenAtLabel: string | null;
+  firstSeenAt: string; lastSeenAt: string; clubName: string | null; clubEmail: string | null; clubPhone: string | null;
+  organizers: Array<{ name: string; email: string }>;
+}
+interface AccessRow { id: number; name: string; email: string; superAdmin: boolean }
 interface TransponderRow {
   id: number; transponderNumber: string; status: "in_stock" | "sold" | "retired";
   clubId: number | null; clubName: string | null; batch: string | null; notes: string | null; createdAt: string;
@@ -55,21 +62,27 @@ async function fileText(file: File): Promise<string> {
   return file.text();
 }
 
-export default function TrackrRegistryAdmin() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "super_admin";
-  if (!isAdmin) return <div className="p-8 text-muted-foreground">Only RM Roost admins can open the RM TrackR registry.</div>;
-  return <RegistryPage />;
+/** Super admins, and people a super admin gave registry access. */
+export function canManageRegistry(user: { role?: string; permissions?: string[] | null } | null | undefined): boolean {
+  return user?.role === "super_admin" || !!user?.permissions?.includes("trackr_registry");
 }
 
-function RegistryPage() {
+export default function TrackrRegistryAdmin() {
+  const { user } = useAuth();
+  if (!canManageRegistry(user as any)) return <div className="p-8 text-muted-foreground">Only RM Roost admins can open the RM TrackR registry.</div>;
+  return <RegistryPage superAdmin={user?.role === "super_admin"} />;
+}
+
+function RegistryPage({ superAdmin }: { superAdmin: boolean }) {
   const qc = useQueryClient();
   const { data: summary } = useQuery<Summary>({ queryKey: ["trackr-summary"], queryFn: () => getJson("/api/admin/trackr-registry/summary") });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["trackr-summary"] });
     qc.invalidateQueries({ queryKey: ["trackr-transponders"] });
     qc.invalidateQueries({ queryKey: ["trackr-readers"] });
+    qc.invalidateQueries({ queryKey: ["trackr-sightings"] });
   };
+  const startTab = new URLSearchParams(window.location.search).get("tab") === "readers" ? "readers" : "transponders";
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -88,18 +101,31 @@ function RegistryPage() {
         <Stat label="Readers" value={summary ? summary.readers.total - summary.readers.retired : undefined} />
       </div>
 
-      <Tabs defaultValue="transponders">
+      {summary && summary.waitingForReview > 0 && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {summary.waitingForReview} reader{summary.waitingForReview === 1 ? " is" : "s are"} waiting for review on the Readers tab.
+        </p>
+      )}
+
+      <Tabs defaultValue={startTab}>
         <TabsList>
           <TabsTrigger value="transponders">Transponders</TabsTrigger>
-          <TabsTrigger value="readers">Readers</TabsTrigger>
+          <TabsTrigger value="readers">Readers{summary?.waitingForReview ? ` (${summary.waitingForReview} to review)` : ""}</TabsTrigger>
+          {superAdmin && <TabsTrigger value="access">Who can manage</TabsTrigger>}
         </TabsList>
         <TabsContent value="transponders" className="space-y-6 mt-4">
           <ImportCard onDone={refresh} />
           <TransponderList onChange={refresh} />
         </TabsContent>
         <TabsContent value="readers" className="space-y-6 mt-4">
+          <ReviewList onChange={refresh} />
           <Readers onChange={refresh} />
         </TabsContent>
+        {superAdmin && (
+          <TabsContent value="access" className="space-y-6 mt-4">
+            <AccessCard />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
@@ -358,6 +384,87 @@ function Readers({ onChange }: { onChange: () => void }) {
             </table>
           </div>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ReviewList({ onChange }: { onChange: () => void }) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const { data: rows } = useQuery<Sighting[]>({ queryKey: ["trackr-sightings"], queryFn: () => getJson("/api/admin/trackr-registry/sightings"), refetchInterval: 30_000 });
+  if (!rows?.length) return null;
+  const act = async (fn: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try { await fn(); toast({ title: done }); onChange(); }
+    catch (e: any) { toast({ title: "Couldn't save that", description: e.message, variant: "destructive" }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card className="border-amber-300">
+      <CardHeader className="border-b pb-4"><CardTitle className="font-heading uppercase text-xl">Readers waiting for review</CardTitle></CardHeader>
+      <CardContent className="p-6 space-y-3">
+        <p className="text-sm text-muted-foreground">These RM TrackR readers sent reads but aren't registered, so their reads aren't timed. Contact the club to check it's a reader RM sold, then register or reject it.</p>
+        {rows.map((r) => (
+          <div key={r.id} className={`rounded-lg border p-3 text-sm ${r.status === "rejected" ? "opacity-60" : ""}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <p><span className="font-mono font-semibold">{r.machineId}</span>{r.seenAtLabel && <span className="text-muted-foreground"> · {r.seenAtLabel}</span>}{r.status === "rejected" && <span className="ml-2 rounded-full border px-2 py-0.5 text-xs">Rejected</span>}</p>
+                <p className="text-muted-foreground">{r.clubName ?? "Club unknown"} · {r.reads} read{r.reads === 1 ? "" : "s"} · last {new Date(r.lastSeenAt).toLocaleString()}</p>
+                <p className="text-muted-foreground">
+                  {[r.clubEmail, r.clubPhone, ...r.organizers.map((o) => `${o.name} (${o.email})`)].filter(Boolean).join(" · ") || "No contact details on file"}
+                </p>
+              </div>
+              <div className="flex gap-1.5">
+                <Button size="sm" disabled={busy} onClick={() => void act(() => getJson(`/api/admin/trackr-registry/sightings/${r.id}/register`, { method: "POST", body: "{}" }), `Reader ${r.machineId} registered`)}>Register</Button>
+                {r.status === "pending"
+                  ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(() => getJson(`/api/admin/trackr-registry/sightings/${r.id}/reject`, { method: "POST", body: "{}" }), `Reader ${r.machineId} rejected`)}>Reject</Button>
+                  : <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => getJson(`/api/admin/trackr-registry/sightings/${r.id}`, { method: "DELETE" }), `${r.machineId} removed from the list`)}>Remove</Button>}
+              </div>
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function AccessCard() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { data: rows } = useQuery<AccessRow[]>({ queryKey: ["trackr-access"], queryFn: () => getJson("/api/admin/trackr-registry/access") });
+  const act = async (fn: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try { await fn(); toast({ title: done }); qc.invalidateQueries({ queryKey: ["trackr-access"] }); return true; }
+    catch (e: any) { toast({ title: "Couldn't save that", description: e.message, variant: "destructive" }); return false; }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card>
+      <CardHeader className="border-b pb-4"><CardTitle className="font-heading uppercase text-xl">Who can manage the registry</CardTitle></CardHeader>
+      <CardContent className="p-6 space-y-4">
+        <p className="text-sm text-muted-foreground">These people can add and change transponders and readers, review unknown readers, and are emailed when a new one shows up. Super admins always can.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="acc-email">Their RM Roost sign-in email</Label>
+            <Input id="acc-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-72" placeholder="name@example.com" />
+          </div>
+          <Button disabled={busy || !email.trim()} className="gap-1.5" onClick={async () => { if (await act(() => getJson("/api/admin/trackr-registry/access", { method: "POST", body: JSON.stringify({ email }) }), `${email.trim()} can now manage the registry`)) setEmail(""); }}>
+            <UserPlus size={14} /> Give access
+          </Button>
+        </div>
+        <ul className="divide-y rounded-lg border">
+          {(rows ?? []).map((u) => (
+            <li key={u.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+              <span><span className="font-semibold">{u.name}</span> <span className="text-muted-foreground">{u.email}</span></span>
+              {u.superAdmin
+                ? <span className="text-xs text-muted-foreground">Super admin</span>
+                : <Button size="sm" variant="ghost" className="gap-1" disabled={busy} onClick={() => void act(() => getJson(`/api/admin/trackr-registry/access/${u.id}`, { method: "DELETE" }), `${u.email} no longer manages the registry`)}><X size={13} /> Remove</Button>}
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   );

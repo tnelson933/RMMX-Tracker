@@ -83,8 +83,11 @@ export type RegistryDecision =
   | { ok: true; trackr: boolean }
   | {
       ok: false;
-      /** 403: the reader is the problem. 409: the transponder is (the reader works). */
-      status: 403 | 409;
+      /**
+       * 401: sent over the internet without a paired RM Connect's key.
+       * 403: the reader is the problem. 409: the transponder is (the reader works).
+       */
+      status: 401 | 403 | 409;
       message: string;
       alert: { kind: "transponder" | "reader"; key: string };
     };
@@ -93,14 +96,28 @@ export type RegistryDecision =
  * May this RM TrackR read be timed? `found` holds the servers' lookups of
  * keys.machineId and keys.tag (anything missing counts as unregistered). It
  * needs a registered, active reader, then a registered, not retired transponder.
+ *
+ * `paired` is for reads sent over the internet (the website): false when the
+ * request carried no reader key or organizer session. A paired RM Connect
+ * always sends its key; without one anyone who knows a registered machine ID
+ * could pose as that reader. The desktop's own server leaves it out: its reads
+ * come from the reader on the same computer.
  */
 export function classifyRead(
   origin: ReadOrigin,
   keys: RegistryKeys | null,
-  found: { reader?: TrackrUnitState | null; transponder?: TrackrUnitState | null },
+  found: { reader?: TrackrUnitState | null; transponder?: TrackrUnitState | null; paired?: boolean },
 ): RegistryDecision {
   if (!keys) return { ok: true, trackr: false };
   const where = origin.where ?? null;
+  if (found.paired === false) {
+    return {
+      ok: false,
+      status: 401,
+      message: unpairedReadAlert(where),
+      alert: { kind: "reader", key: `unpaired:${keys.machineId ?? where ?? ""}` },
+    };
+  }
   if (!keys.machineId || found.reader !== "registered") {
     return {
       ok: false,
@@ -137,12 +154,17 @@ export function unregisteredTransponderAlert(tag: string, where: string | null, 
   return `${what} ${tag.toLowerCase()} seen at ${where || "the loop"}. It isn't timed.`;
 }
 
+/** The organizer alert for an RM TrackR read sent without a paired RM Connect's key. */
+export function unpairedReadAlert(where: string | null): string {
+  return `An RM TrackR read${where ? ` from ${where}` : ""} arrived without RM Connect's pairing key, so it isn't timed. Pair RM Connect with your club again on Reader Setup, or use the RM Roost desktop app.`;
+}
+
 /** The organizer alert for reads from a reader that isn't on the registry. */
 export function unregisteredReaderAlert(machineId: string | null, where: string | null): string {
   if (!machineId) {
     return `${where || "An RM TrackR reader"} didn't send its machine ID, so its reads aren't timed. Update RM Connect or the RM Roost desktop app.`;
   }
-  return `RM TrackR reader ${machineId}${where ? ` (${where})` : ""} isn't registered with RM Roost, so its reads aren't timed. Contact Rocky Mountain ATV/MC.`;
+  return `RM TrackR reader ${machineId}${where ? ` (${where})` : ""} isn't registered yet, so its reads aren't timed. Rocky Mountain ATV/MC has been told and will contact you.`;
 }
 
 export interface PackingList {

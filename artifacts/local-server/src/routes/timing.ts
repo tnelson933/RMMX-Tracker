@@ -1,5 +1,5 @@
 import { teamTagRider } from "../lib/group-teams";
-import { clearRegistryAlerts, gateTrackrRead, registryAlerts } from "../lib/trackr-registry";
+import { clearRegistryAlerts, gateTrackrRead, registryAlerts, verifyReader } from "../lib/trackr-registry";
 import { recordTagsInPayload, scannerOpen } from "../lib/recentTags";
 import { Router } from "express";
 import { pickEnduroGate } from "@workspace/api-zod";
@@ -1089,6 +1089,13 @@ router.post("/timing/crossing", rejectForeignBrowserIngest, (req, res) => {
 // GET /timing/registry-alerts — unregistered RM TrackR transponders/readers seen by this computer's readers
 router.get("/timing/registry-alerts", (_req, res) => res.json(registryAlerts()));
 router.delete("/timing/registry-alerts", (_req, res) => { clearRegistryAlerts(); return res.status(204).end(); });
+
+// GET /trackr-registry/reader-check?machineId=&where= — Reader Setup's one-time
+// check of an RM TrackR reader (verified / not_registered / offline).
+router.get("/trackr-registry/reader-check", async (req, res) => {
+  const where = typeof req.query.where === "string" ? req.query.where.slice(0, 80) : null;
+  return res.json({ state: await verifyReader(getDb(), req.query.machineId, where) });
+});
 
 // POST /timing/active/crossing?clubId=N — stable facility endpoint
 // Accepts all hardware formats: Generic JSON bridge, Impinj R700, Zebra FX7500

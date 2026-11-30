@@ -122,6 +122,8 @@ const STAFF_RULES: RouteRule[] = [
 
   // ── Organizer push notifications (club-scoped send, preview, stats, history) ─
   // broadcast-all stays super-admin only (the route checks the role).
+  // RM TrackR registry: only staff a super admin gave registry access (the route checks too).
+  { pattern: /^\/admin\/trackr-registry(\/|$)/, permissions: ["trackr_registry"] },
   { pattern: /^\/admin\/notifications\/broadcast-all(\/|$)/, permissions: null },
   { pattern: /^\/admin\/notifications(\/|$)/, permissions: ["notifications"] },
 

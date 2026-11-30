@@ -4,6 +4,7 @@ import {
   Trash2, WifiOff, XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TrackrReaderCheck } from "./TrackrReaderCheck";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -580,6 +581,7 @@ function ReaderRow({ reader, readers }: { reader: ReaderStatus; readers: Readers
             {isRmTrackr ? "RM TrackR" : "RFID reader"} · <span className="font-mono">{reader.address}</span>
             {reader.active?.machineId ? <> · ID <span className="font-mono">{reader.active.machineId}</span></> : null}
           </p>
+          {isRmTrackr && reader.active?.machineId ? <TrackrReaderCheck machineId={reader.active.machineId} where={reader.name} /> : null}
         </div>
         <p className={`text-sm font-semibold flex items-center gap-1.5 ${tone.text}`}>
           {reader.state === "connecting" || reader.state === "retrying" || reader.state === "testing"

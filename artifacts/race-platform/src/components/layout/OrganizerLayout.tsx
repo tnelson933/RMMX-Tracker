@@ -284,6 +284,21 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
         )}
+        {/* People a super admin gave RM TrackR registry access. */}
+        {!isAdmin && ((user as any)?.permissions ?? []).includes("trackr_registry") && (
+          <Link
+            href="/admin/trackr-registry"
+            onClick={close}
+            className={`flex items-center gap-3 px-3 py-2 rounded-md font-medium text-sm transition-colors ${
+              location.startsWith("/admin/trackr-registry")
+                ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            }`}
+          >
+            <ShieldCheck size={18} />
+            RM TrackR Registry
+          </Link>
+        )}
       </nav>
 
       <div className="p-4 border-t border-sidebar-border/50 shrink-0">

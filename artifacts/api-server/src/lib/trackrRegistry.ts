@@ -21,6 +21,7 @@ import {
   type TrackrUnitState,
 } from "@workspace/race-day-engine/trackr-registry";
 import { recordRegistryAlert } from "./registryAlerts";
+import { noteUnregisteredReader } from "./trackrReaderReview";
 import { logger } from "./logger";
 
 const CACHE_MS = 30_000;
@@ -109,7 +110,7 @@ function noteReaderSeen(machineId: string, clubId: number): void {
     .catch((err) => logger.warn({ err }, "trackr registry: reader last-seen update failed"));
 }
 
-export type GateResult = { ok: true; trackr: boolean } | { ok: false; status: 403 | 409; message: string };
+export type GateResult = { ok: true; trackr: boolean } | { ok: false; status: 401 | 403 | 409; message: string };
 
 /**
  * May this read be timed? Reads that aren't from an RM TrackR pass. An RM
@@ -117,15 +118,20 @@ export type GateResult = { ok: true; trackr: boolean } | { ok: false; status: 40
  * transponder; otherwise it's refused and the organizer is alerted.
  * 403 = the reader is the problem, 409 = the transponder is (the reader works).
  */
-export async function gateTrackrRead(clubId: number, origin: ReadOrigin): Promise<GateResult> {
+/**
+ * `paired`: the request carried a reader key (token URL or Bearer) or an
+ * organizer session. An RM TrackR read without one is refused (owner, 2026-11-30).
+ */
+export async function gateTrackrRead(clubId: number, origin: ReadOrigin, opts: { paired: boolean }): Promise<GateResult> {
   const keys = registryKeys(origin);
   if (!keys) return { ok: true, trackr: false };
-  const reader = keys.machineId ? await readerState(keys.machineId) : null;
+  const reader = opts.paired && keys.machineId ? await readerState(keys.machineId) : null;
   const transponder = reader === "registered" && keys.tag ? await transponderState(keys.tag) : null;
-  const decision = classifyRead(origin, keys, { reader, transponder });
+  const decision = classifyRead(origin, keys, { reader, transponder, paired: opts.paired });
   if (!decision.ok) {
     recordRegistryAlert(clubId, { ...decision.alert, message: decision.message });
-    if (decision.status === 403) logger.warn({ clubId, machineId: keys.machineId, where: origin.where ?? null }, "trackr registry: read from an unregistered reader refused");
+    if (decision.status === 403 && keys.machineId) void noteUnregisteredReader(clubId, keys.machineId, origin.where ?? null);
+    if (decision.status !== 409) logger.warn({ clubId, machineId: keys.machineId, where: origin.where ?? null }, "trackr registry: read from an unregistered reader refused");
     return { ok: false, status: decision.status, message: decision.message };
   }
   noteReaderSeen(keys.machineId!, clubId);

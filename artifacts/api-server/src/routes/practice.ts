@@ -430,7 +430,7 @@ router.post("/practice/active/crossing", async (req, res) => {
 
   // Checked after the receipt time is captured so authorization never shifts it.
   if (!(await authorizeIngest(req, res, clubId, "practice_active_crossing"))) return;
-  const gate = await gateTrackrRead(clubId, { tag: String(rfidNumber), source: body?.source, machineId: body?.machineId, where: body?.readerName ?? null });
+  const gate = await gateTrackrRead(clubId, { tag: String(rfidNumber), source: body?.source, machineId: body?.machineId, where: body?.readerName ?? null }, { paired: ingestCallerIsAuthenticated(res) });
   if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, error: gate.message, message: gate.message });
 
   // Find the active session for this club (most recently started)
@@ -679,7 +679,7 @@ router.post("/practice/:id/crossing", async (req, res) => {
   // Same reader check as the club's other ingest routes: no anonymous laps.
   if (callerClubId === null && !(await authorizeIngest(req, res, session.clubId, "practice_session_crossing", { practiceSessionId: sessionId }))) return;
   if (session.status !== "active") return res.status(409).json({ error: "This practice session has ended. Start a new session on the Practice page." });
-  const gate = await gateTrackrRead(session.clubId, { tag: String(rfidNumber), source: body?.source, machineId: body?.machineId, where: body?.readerName ?? null });
+  const gate = await gateTrackrRead(session.clubId, { tag: String(rfidNumber), source: body?.source, machineId: body?.machineId, where: body?.readerName ?? null }, { paired: callerClubId !== null || ingestCallerIsAuthenticated(res) });
   if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, error: gate.message, message: gate.message });
 
   const rawTime: string | undefined =
