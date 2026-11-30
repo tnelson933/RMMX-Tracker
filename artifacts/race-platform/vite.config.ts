@@ -189,9 +189,10 @@ export default defineConfig(async ({ command }) => {
       "@": path.resolve(import.meta.dirname, "src"),
       "@assets": path.resolve(import.meta.dirname, "..", "..", "attached_assets"),
     },
-    // One copy of each, resolved from this app: the shared lib/api-client-react
-    // also serves the rider app (newer React), and its own @tanstack/react-query
-    // copy would leave every page with "No QueryClient set" (2026-11-30 outage).
+    // One copy of each, from the website's own React. The shared
+    // lib/api-client-react can resolve @tanstack/react-query against the rider
+    // app's newer React; two copies means hooks can't see the QueryClientProvider
+    // and every page crashes ("No QueryClient set", 2026-11-30).
     dedupe: ["react", "react-dom", "@tanstack/react-query"],
   },
   root: path.resolve(import.meta.dirname),
