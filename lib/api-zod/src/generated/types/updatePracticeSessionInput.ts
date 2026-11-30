@@ -8,6 +8,8 @@
 import type { UpdatePracticeSessionInputStatus } from './updatePracticeSessionInputStatus';
 
 export interface UpdatePracticeSessionInput {
+  /** New practice length (counted from the session's start), 1 to 240 minutes; null or 0 removes the timer. */
+  durationMinutes?: number | null;
   name?: string;
   status?: UpdatePracticeSessionInputStatus;
   debounceMs?: number;

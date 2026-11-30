@@ -9,4 +9,6 @@
 export interface CreatePracticeSessionInput {
   name: string;
   debounceMs?: number;
+  /** Optional practice length, 1 to 240 minutes; blank or 0 for no timer. */
+  durationMinutes?: number;
 }

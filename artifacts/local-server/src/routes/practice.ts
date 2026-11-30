@@ -2,6 +2,7 @@ import { Router } from "express";
 import { gateTrackrRead } from "../lib/trackr-registry";
 import type { Response } from "express";
 import { getDb } from "../db";
+import { PRACTICE_DURATION_ERROR, practiceDurationMs, practiceEndsAt, practiceTimeRemainingMs, practiceTimeUp } from "@workspace/race-day-engine/practice-clock";
 import { rejectForeignBrowserIngest } from "../lib/request-origin";
 import { listPracticeSplits, practiceCourseOf, practiceSectors } from "../lib/sectors";
 import { riderIdForTransponder } from "../lib/rider-transponders";
@@ -16,6 +17,8 @@ type PracticeSessionRow = {
   name: string;
   status: string;
   debounce_ms: number;
+  /** Countdown length (NULL: no timer). */
+  duration_ms?: number | null;
   venue_name: string | null;
   /** The track's course when the session started (JSON): its split readers give sector times. */
   course?: string | null;
@@ -77,6 +80,10 @@ function serializeSession(s: PracticeSessionRow) {
     course: practiceCourseOf(s),
     startedAt: toIsoUtc(s.started_at),
     endedAt: s.ended_at ?? null,
+    durationMs: s.duration_ms ?? null,
+    // Countdown: when it ends and how long is left right now (screens count down from these).
+    endsAt: practiceEndsAt(toIsoUtc(s.started_at), s.duration_ms)?.toISOString() ?? null,
+    timeRemainingMs: practiceTimeRemainingMs({ status: s.status, startedAt: toIsoUtc(s.started_at), durationMs: s.duration_ms }, Date.now()),
     createdAt: toIsoUtc(s.created_at),
   };
 }
@@ -414,6 +421,8 @@ router.post("/practice", (req, res) => {
   const { name, debounceMs, venueName, trackId: pickedTrackId } = req.body as { name?: string; debounceMs?: number; venueName?: string; trackId?: unknown };
   if (!name) return res.status(400).json({ error: "Enter a name." });
   if (!venueName?.trim()) return res.status(400).json({ error: "Enter a track name." });
+  const durationMs = practiceDurationMs(req.body.durationMinutes);
+  if (durationMs === "invalid") return res.status(400).json({ error: PRACTICE_DURATION_ERROR });
 
   const db = getDb();
   // One live practice per club, as in the cloud: reads go to the newest.
@@ -440,9 +449,9 @@ router.post("/practice", (req, res) => {
   }
   const ins = db
     .prepare(
-      "INSERT INTO practice_sessions (club_id, name, debounce_ms, venue_name, track_id, course, status, started_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)",
+      "INSERT INTO practice_sessions (club_id, name, debounce_ms, venue_name, track_id, course, status, started_at, duration_ms) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)",
     )
-    .run(clubId, name, debounceMs ? Number(debounceMs) : 10000, venueName.trim(), track?.id ?? null, course, new Date().toISOString());
+    .run(clubId, name, debounceMs ? Number(debounceMs) : 10000, venueName.trim(), track?.id ?? null, course, new Date().toISOString(), durationMs);
 
   const session = db
     .prepare("SELECT * FROM practice_sessions WHERE id = ?")
@@ -485,6 +494,13 @@ router.patch("/practice/:id", (req, res) => {
     sets.push("debounce_ms = ?");
     vals.push(debounceMs);
   }
+  if (req.body.durationMinutes !== undefined) {
+    // A new length counts from the session's start (resuming restarts the clock).
+    const durationMs = practiceDurationMs(req.body.durationMinutes);
+    if (durationMs === "invalid") return res.status(400).json({ error: PRACTICE_DURATION_ERROR });
+    sets.push("duration_ms = ?");
+    vals.push(durationMs);
+  }
   if (req.body.status !== undefined) {
     if (!["idle", "active", "ended"].includes(String(req.body.status))) {
       return res.status(400).json({ error: "status must be one of: idle, active, ended" });
@@ -521,6 +537,22 @@ router.patch("/practice/:id", (req, res) => {
 
   return res.json(serializeSession(session));
 });
+
+/**
+ * The race clock's practice step (same as the website): a running practice
+ * whose countdown is up ends now, and its screens update.
+ */
+export function endExpiredPracticeSessions(nowMs = Date.now()): void {
+  const db = getDb();
+  const active = db.prepare("SELECT * FROM practice_sessions WHERE status = 'active' AND duration_ms IS NOT NULL").all() as PracticeSessionRow[];
+  for (const s of active) {
+    const session = { status: s.status, startedAt: toIsoUtc(s.started_at), durationMs: s.duration_ms };
+    if (!practiceTimeUp(session, nowMs)) continue;
+    const endedAt = (practiceEndsAt(session.startedAt, s.duration_ms) ?? new Date(nowMs)).toISOString();
+    const r = db.prepare("UPDATE practice_sessions SET status = 'ended', ended_at = ? WHERE id = ? AND status = 'active'").run(endedAt, s.id);
+    if (r.changes > 0) broadcastPracticeBoard(s.id);
+  }
+}
 
 // DELETE /practice/:id
 router.delete("/practice/:id", (req, res) => {

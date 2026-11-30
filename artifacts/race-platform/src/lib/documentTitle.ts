@@ -70,6 +70,7 @@ const PREFIXES: Array<[RegExp, string]> = [
   [/^\/results\/\d+/, "Event"],
   [/^\/register\/\d+/, "Register"],
   [/^\/live\/\d+/, "Live Timing"],
+  [/^\/practice\/\d+\/display$/, "Practice Screen"],
   [/^\/watch\/\d+/, "Watch Live"],
   [/^\/(rider\/racer|racer)\/\d+/, "Racer Profile"],
   [/^\/rider\/portal\/\d+/, "Rider Profile"],

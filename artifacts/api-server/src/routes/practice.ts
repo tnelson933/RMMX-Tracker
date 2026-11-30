@@ -15,7 +15,8 @@ import {
   riderAccountsTable,
   riderMobileTokensTable,
 } from "@workspace/db";
-import { eq, and, desc, asc, ilike, or, inArray, ne, isNull, gt } from "drizzle-orm";
+import { eq, and, desc, asc, ilike, or, inArray, ne, isNull, isNotNull, gt } from "drizzle-orm";
+import { PRACTICE_DURATION_ERROR, practiceDurationMs, practiceEndsAt, practiceTimeRemainingMs, practiceTimeUp } from "@workspace/race-day-engine/practice-clock";
 import { managedRiderIds } from "../lib/riderAccess";
 import { riderIdForTransponder } from "../lib/riderTransponders";
 import type { Response } from "express";
@@ -169,6 +170,10 @@ function buildLiveBoard(crossings: (typeof practiceCrossingsTable.$inferSelect)[
 function toJson(s: typeof practiceSessionsTable.$inferSelect) {
   return {
     ...s,
+    durationMs: s.durationMs ?? null,
+    // Countdown: when it ends and how long is left right now (screens count down from these).
+    endsAt: practiceEndsAt(s.startedAt, s.durationMs)?.toISOString() ?? null,
+    timeRemainingMs: practiceTimeRemainingMs(s, Date.now()),
     venueName: s.venueName ?? null,
     startedAt: s.startedAt?.toISOString() ?? null,
     endedAt: s.endedAt?.toISOString() ?? null,
@@ -505,6 +510,8 @@ router.post("/practice", async (req, res) => {
   const { name, debounceMs, venueName: venueNameOverride } = req.body;
   if (!name) return res.status(400).json({ error: "Enter a name." });
   if (!venueNameOverride?.trim()) return res.status(400).json({ error: "Enter a track name." });
+  const durationMs = practiceDurationMs(req.body.durationMinutes);
+  if (durationMs === "invalid") return res.status(400).json({ error: PRACTICE_DURATION_ERROR });
 
   const venueName: string = venueNameOverride.trim();
 
@@ -531,6 +538,7 @@ router.post("/practice", async (req, res) => {
     course,
     status: "active",
     startedAt: new Date(),
+    durationMs,
     debounceMs: Number.isInteger(Number(debounceMs)) && Number(debounceMs) >= 0 && Number(debounceMs) <= 600_000 && debounceMs !== undefined && debounceMs !== null && debounceMs !== ""
       ? Number(debounceMs) : 10000,
     venueName,
@@ -572,6 +580,12 @@ router.patch("/practice/:id", async (req, res) => {
       return res.status(400).json({ error: "Enter a minimum lap time between 0 and 600 seconds." });
     }
     updates.debounceMs = debounceMs;
+  }
+  if (req.body.durationMinutes !== undefined) {
+    // A new length counts from the session's start (resuming restarts the clock).
+    const durationMs = practiceDurationMs(req.body.durationMinutes);
+    if (durationMs === "invalid") return res.status(400).json({ error: PRACTICE_DURATION_ERROR });
+    updates.durationMs = durationMs;
   }
   if (req.body.status !== undefined) {
     const invalidStatus = checkOneOf(req.body, "status", ["idle", "active", "ended"]);
@@ -630,6 +644,26 @@ router.patch("/practice/:id", async (req, res) => {
 
   return res.json(toJson(session));
 });
+
+/**
+ * The race clock's practice step: a running practice whose countdown is up
+ * ends now, as when the organizer clicks End Session (readers told to stop,
+ * screens updated).
+ */
+export async function endExpiredPracticeSessions(nowMs = Date.now()): Promise<void> {
+  const active = await db.select().from(practiceSessionsTable)
+    .where(and(eq(practiceSessionsTable.status, "active"), isNotNull(practiceSessionsTable.durationMs)));
+  for (const s of active) {
+    if (!practiceTimeUp(s, nowMs)) continue;
+    const [ended] = await db.update(practiceSessionsTable)
+      .set({ status: "ended", endedAt: practiceEndsAt(s.startedAt, s.durationMs) ?? new Date(nowMs) })
+      .where(and(eq(practiceSessionsTable.id, s.id), eq(practiceSessionsTable.status, "active")))
+      .returning();
+    if (!ended) continue;
+    sendConnectorCommand(ended.clubId, { type: "stop_moto", motoId: ended.id, eventId: null });
+    await broadcastPracticeBoard(ended.id);
+  }
+}
 
 // DELETE /practice/:id
 router.delete("/practice/:id", async (req, res) => {

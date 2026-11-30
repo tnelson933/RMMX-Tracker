@@ -1,6 +1,7 @@
 import { localDateString } from "@/lib/eventDates";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLocation } from "wouter";
 import { useListClubs } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,9 @@ import {
   ChevronRight,
   LayoutList,
   Activity,
+  Monitor,
 } from "lucide-react";
+import { PracticeClock, usePracticeTimeLeft } from "@/components/PracticeClock";
 import { responseErrorMessage, errorText } from "@/lib/friendlyErrors";
 
 function formatMs(ms: number | null | undefined): string {
@@ -43,6 +46,10 @@ type PracticeSession = {
   startedAt: string | null;
   endedAt: string | null;
   createdAt: string;
+  /** Countdown length (null: no timer). */
+  durationMs?: number | null;
+  /** Time left when the server sent this (the race clock ends the session at 0). */
+  timeRemainingMs?: number | null;
 };
 
 type PracticeRiderRow = {
@@ -70,6 +77,7 @@ type LiveBoard = {
 export default function StandalonePractice() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const isSuperAdmin = user?.role === "super_admin";
 
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
@@ -87,6 +95,7 @@ export default function StandalonePractice() {
   const [expandedDates, setExpandedDates] = useState<Set<string>>(() => new Set([localDateString()]));
   const [tracks, setTracks] = useState<{ id: number; name: string }[]>([]);
   const [selectedVenue, setSelectedVenue] = useState("");
+  const [newDurationMin, setNewDurationMin] = useState("");
   const esRef = useRef<EventSource | null>(null);
   // The active session seen on the last poll: follow a newly started session,
   // but let the organizer stay on an ended one they chose to review.
@@ -193,6 +202,7 @@ export default function StandalonePractice() {
         body: JSON.stringify({
           name: newName.trim(),
           ...(selectedVenue ? { venueName: selectedVenue } : {}),
+          ...(newDurationMin.trim() ? { durationMinutes: Number(newDurationMin) } : {}),
           ...(isSuperAdmin && selectedClubId ? { clubId: selectedClubId } : {}),
         }),
       });
@@ -207,6 +217,7 @@ export default function StandalonePractice() {
       // The server ended the club's other live session: refresh the list.
       void loadSessions();
       setNewName("");
+      setNewDurationMin("");
       setShowNewForm(false);
       setMobilePanel("board");
       toast({ title: "Practice session created" });
@@ -229,7 +240,10 @@ export default function StandalonePractice() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error();
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(responseErrorMessage(res.status, body));
+    }
     const session: PracticeSession = await res.json();
     setSessions(prev => prev.map(s => s.id === id ? session : s));
     return session;
@@ -241,6 +255,22 @@ export default function StandalonePractice() {
       toast({ title: "Practice session started" });
     } catch (err) {
       toast({ title: "Couldn't start session", description: errorText(err), variant: "destructive" });
+    }
+  }
+
+  // A new tab on the website; the desktop app opens no extra windows, so the screen replaces this page there.
+  function openTvScreen(id: number) {
+    const path = `/practice/${id}/display`;
+    if ((window as any).electronAPI) setLocation(path);
+    else window.open(`${import.meta.env.BASE_URL.replace(/\/$/, "")}${path}`, "_blank", "noopener");
+  }
+
+  async function addFiveMinutes(s: PracticeSession) {
+    try {
+      await patchSession(s.id, { durationMinutes: Math.round(((s.durationMs ?? 0) + 5 * 60_000) / 60_000) });
+      toast({ title: "5 minutes added" });
+    } catch (err) {
+      toast({ title: "Couldn't change the timer", description: errorText(err), variant: "destructive" });
     }
   }
 
@@ -283,6 +313,7 @@ export default function StandalonePractice() {
   }
 
   const selectedSession = sessions.find(s => s.id === selectedId);
+  const timeLeft = usePracticeTimeLeft(selectedSession);
   const riders: PracticeRiderRow[] = liveBoard?.riders ?? [];
 
   function statusBadgeProps(status: string) {
@@ -391,6 +422,20 @@ export default function StandalonePractice() {
                     className="h-8 text-sm bg-sidebar-accent border-sidebar-border text-white placeholder:text-sidebar-foreground/40 w-full"
                   />
                 )}
+                <label className="block text-xs text-sidebar-foreground/70">
+                  Practice length in minutes (optional)
+                  <Input
+                    type="number"
+                    min={1}
+                    max={240}
+                    inputMode="numeric"
+                    value={newDurationMin}
+                    onChange={e => setNewDurationMin(e.target.value)}
+                    placeholder="No timer"
+                    className="mt-1 h-8 text-sm bg-sidebar-accent border-sidebar-border text-white placeholder:text-sidebar-foreground/40 w-full"
+                  />
+                  <span className="mt-1 block text-sidebar-foreground/50">When time runs out, the practice ends by itself.</span>
+                </label>
                 <Button
                   size="sm"
                   className="h-8 w-full font-heading uppercase text-xs"
@@ -531,7 +576,27 @@ export default function StandalonePractice() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  {selectedSession.status === "active" && timeLeft != null && (
+                    <div className="text-right mr-1">
+                      <div className="text-[10px] uppercase tracking-widest text-sidebar-foreground/60">Time left</div>
+                      <PracticeClock msLeft={timeLeft} className="text-2xl font-bold text-white" />
+                    </div>
+                  )}
+                  {selectedSession.status === "active" && selectedSession.durationMs != null && (
+                    <Button variant="outline" size="sm" className="h-10 text-xs bg-transparent border-white/40 text-white hover:bg-white/10 hover:text-white" onClick={() => addFiveMinutes(selectedSession)}>
+                      +5 min
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-10 text-xs bg-transparent border-white/40 text-white hover:bg-white/10 hover:text-white"
+                    onClick={() => openTvScreen(selectedSession.id)}
+                    title="Open a full-screen board for a TV or second screen"
+                  >
+                    <Monitor size={14} className="mr-1.5" /> TV screen
+                  </Button>
                   {selectedSession.status === "active" && (
                     <Button
                       variant="outline"

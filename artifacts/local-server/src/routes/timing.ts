@@ -44,7 +44,7 @@ import {
   withSectorDetail,
   type LeaderboardEntry,
 } from "@workspace/race-day-engine/leaderboard";
-import { LIVE_WINDOW_MS, broadcastPracticeBoard, claimUnassignedPracticeReads, resolvePracticeRider } from "./practice";
+import { LIVE_WINDOW_MS, broadcastPracticeBoard, claimUnassignedPracticeReads, endExpiredPracticeSessions, resolvePracticeRider } from "./practice";
 import { riderIdForTransponder } from "../lib/rider-transponders";
 import {
   computeMotoSectors,
@@ -457,6 +457,10 @@ export function completeTimedMotoIfFinished(motoId: number, nowMs = Date.now()):
  * flagged races once everyone is in.
  */
 export function tickRaceClock(nowMs = Date.now()): void {
+  // Club practice sessions with a countdown end when it runs out.
+  try { endExpiredPracticeSessions(nowMs); } catch (err) {
+    console.warn("[race-clock] practice countdown:", err instanceof Error ? err.message : err);
+  }
   const db = getDb();
   const motos = db.prepare("SELECT * FROM motos WHERE status = 'in_progress' AND time_limit_ms IS NOT NULL AND started_at IS NOT NULL").all() as any[];
   for (const moto of motos) {

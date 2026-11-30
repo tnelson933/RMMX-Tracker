@@ -22,6 +22,13 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let running = false;
 
 export async function tickRaceClock(nowMs = Date.now()): Promise<void> {
+  // Club practice sessions with a countdown end when it runs out.
+  try {
+    const { endExpiredPracticeSessions } = await import("../routes/practice");
+    await endExpiredPracticeSessions(nowMs);
+  } catch (err) {
+    logger.warn({ err: err instanceof Error ? err.message : String(err) }, "Race clock: practice countdown check failed");
+  }
   const { buildLeaderboard, publishTimingSnapshot, completeMotoNow, completeTimedMotoIfFinished, withMotoLock } = await import("../routes/timing");
   const motos = await db.select().from(motosTable).where(and(
     eq(motosTable.status, "in_progress"),

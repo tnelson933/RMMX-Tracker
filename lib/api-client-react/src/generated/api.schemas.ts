@@ -38,11 +38,19 @@ export interface PracticeSession {
   startedAt?: string | null;
   endedAt?: string | null;
   createdAt: string;
+  /** Countdown length; the server ends the session at startedAt + durationMs. Null = no timer. */
+  durationMs?: number | null;
+  /** When the countdown ends (null without a timer). */
+  endsAt?: string | null;
+  /** Time left when this was sent (running timed sessions only). */
+  timeRemainingMs?: number | null;
 }
 
 export interface CreatePracticeSessionInput {
   name: string;
   debounceMs?: number;
+  /** Optional practice length, 1 to 240 minutes; blank or 0 for no timer. */
+  durationMinutes?: number;
 }
 
 export type UpdatePracticeSessionInputStatus = typeof UpdatePracticeSessionInputStatus[keyof typeof UpdatePracticeSessionInputStatus];
@@ -55,6 +63,8 @@ export const UpdatePracticeSessionInputStatus = {
 } as const;
 
 export interface UpdatePracticeSessionInput {
+  /** New practice length (counted from the session's start), 1 to 240 minutes; null or 0 removes the timer. */
+  durationMinutes?: number | null;
   name?: string;
   status?: UpdatePracticeSessionInputStatus;
   debounceMs?: number;

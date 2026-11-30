@@ -2586,7 +2586,10 @@ export const ListPracticeSessionsResponseItem = zod.object({
   "venueName": zod.string().nullish().describe('Track\/venue name snapshotted from club settings at session creation time'),
   "startedAt": zod.string().nullish(),
   "endedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "durationMs": zod.number().nullish().describe('Countdown length; the server ends the session at startedAt + durationMs. Null = no timer.'),
+  "endsAt": zod.string().nullish().describe('When the countdown ends (null without a timer).'),
+  "timeRemainingMs": zod.number().nullish().describe('Time left when this was sent (running timed sessions only).')
 })
 export const ListPracticeSessionsResponse = zod.array(ListPracticeSessionsResponseItem)
 
@@ -2596,7 +2599,8 @@ export const ListPracticeSessionsResponse = zod.array(ListPracticeSessionsRespon
  */
 export const CreatePracticeSessionBody = zod.object({
   "name": zod.string(),
-  "debounceMs": zod.number().optional()
+  "debounceMs": zod.number().optional(),
+  "durationMinutes": zod.number().optional().describe('Optional practice length, 1 to 240 minutes; blank or 0 for no timer.')
 })
 
 
@@ -2616,7 +2620,10 @@ export const GetPracticeSessionResponse = zod.object({
   "venueName": zod.string().nullish().describe('Track\/venue name snapshotted from club settings at session creation time'),
   "startedAt": zod.string().nullish(),
   "endedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "durationMs": zod.number().nullish().describe('Countdown length; the server ends the session at startedAt + durationMs. Null = no timer.'),
+  "endsAt": zod.string().nullish().describe('When the countdown ends (null without a timer).'),
+  "timeRemainingMs": zod.number().nullish().describe('Time left when this was sent (running timed sessions only).')
 })
 
 
@@ -2628,6 +2635,7 @@ export const UpdatePracticeSessionParams = zod.object({
 })
 
 export const UpdatePracticeSessionBody = zod.object({
+  "durationMinutes": zod.number().nullish().describe('New practice length (counted from the session\'s start), 1 to 240 minutes; null or 0 removes the timer.'),
   "name": zod.string().optional(),
   "status": zod.enum(['idle', 'active', 'ended']).optional(),
   "debounceMs": zod.number().optional()
@@ -2642,7 +2650,10 @@ export const UpdatePracticeSessionResponse = zod.object({
   "venueName": zod.string().nullish().describe('Track\/venue name snapshotted from club settings at session creation time'),
   "startedAt": zod.string().nullish(),
   "endedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "durationMs": zod.number().nullish().describe('Countdown length; the server ends the session at startedAt + durationMs. Null = no timer.'),
+  "endsAt": zod.string().nullish().describe('When the countdown ends (null without a timer).'),
+  "timeRemainingMs": zod.number().nullish().describe('Time left when this was sent (running timed sessions only).')
 })
 
 

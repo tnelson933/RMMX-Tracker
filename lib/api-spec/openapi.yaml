@@ -3366,6 +3366,18 @@ components:
           nullable: true
         createdAt:
           type: string
+        durationMs:
+          type: integer
+          nullable: true
+          description: Countdown length; the server ends the session at startedAt + durationMs. Null = no timer.
+        endsAt:
+          type: string
+          nullable: true
+          description: When the countdown ends (null without a timer).
+        timeRemainingMs:
+          type: integer
+          nullable: true
+          description: Time left when this was sent (running timed sessions only).
 
     CreatePracticeSessionInput:
       type: object
@@ -3375,10 +3387,17 @@ components:
           type: string
         debounceMs:
           type: integer
+        durationMinutes:
+          type: number
+          description: Optional practice length, 1 to 240 minutes; blank or 0 for no timer.
 
     UpdatePracticeSessionInput:
       type: object
       properties:
+        durationMinutes:
+          type: number
+          nullable: true
+          description: New practice length (counted from the session's start), 1 to 240 minutes; null or 0 removes the timer.
         name:
           type: string
         status:

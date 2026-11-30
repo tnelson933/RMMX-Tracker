@@ -758,6 +758,7 @@ export function initDb() {
     // The track's course when the practice started (JSON, pulled from the
     // cloud): its split readers give sector times.
     ["practice_sessions", "course   TEXT"],
+    ["practice_sessions", "duration_ms INTEGER"],
     // race_results
     ["race_results", "event_id   INTEGER"],
     ["race_results", "race_class TEXT"],

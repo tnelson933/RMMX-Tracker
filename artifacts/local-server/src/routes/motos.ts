@@ -243,7 +243,7 @@ router.patch("/motos/:motoId", (req, res) => {
   const fields: string[] = [];
   const values: unknown[] = [];
   const existingFormat = db
-    .prepare("SELECT lap_count, time_limit_ms, plus_laps, started_at, status, time_expired_at FROM motos WHERE id = ?")
+    .prepare("SELECT lap_count, time_limit_ms, plus_laps, started_at, status, time_expired_at, type, practice_mode, countdown_seconds FROM motos WHERE id = ?")
     .get(id) as any;
   if (!existingFormat) return res.status(404).json({ error: "That item couldn't be found. It may have been deleted. Refresh the page and try again." });
 
@@ -288,6 +288,13 @@ router.patch("/motos/:motoId", (req, res) => {
       // Do not reset the timing anchor if an in-progress update is re-issued.
       fields.push("started_at = ?");
       values.push(new Date().toISOString());
+    }
+    // A countdown practice started without a time limit: the race clock ends it
+    // at the countdown, not an organizer's open browser tab (same as the website).
+    if (req.body.status === "in_progress" && existingFormat.type === "practice" && existingFormat.practice_mode === "countdown"
+        && resultingTimeLimitMs == null && Number(existingFormat.countdown_seconds) > 0) {
+      fields.push("time_limit_ms = ?");
+      values.push(Number(existingFormat.countdown_seconds) * 1000);
     }
     // Completing an already completed moto keeps its original finish time.
     if (req.body.status === "completed" && existingFormat.status !== "completed") {

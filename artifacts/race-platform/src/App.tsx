@@ -80,6 +80,7 @@ const RaceGasAdmin = lazyPage(() => import("@/pages/organizer/RaceGasAdmin"));
 const TrackrRegistryAdmin = lazyPage(() => import("@/pages/organizer/TrackrRegistryAdmin"));
 const StripeConnect = lazyPage(() => import("@/pages/organizer/StripeConnect"));
 const StandalonePractice = lazyPage(() => import("@/pages/organizer/StandalonePractice"));
+const PracticeDisplay = lazyPage(() => import("@/pages/organizer/PracticeDisplay"));
 const DiscountCodesPage = lazyPage(() => import("@/pages/organizer/DiscountCodes"));
 const TeamPage = lazyPage(() => import("@/pages/organizer/TeamPage"));
 const StaffPage = lazyPage(() => import("@/pages/organizer/StaffPage"));
@@ -113,7 +114,7 @@ const SPECTATOR_PAGES = [Results, EventResults, LiveLeaderboard];
 // signal drops. The export libraries come last (they're used from buttons).
 const ORGANIZER_PRELOADS = [
   OrganizerLayoutImpl, EventLayout, Dashboard, EventsList, Riders, RiderDetail, OfflineMode, OfflineSync,
-  ReaderSetup, RfidManagement, StandalonePractice, Series, PointsTables, Notifications,
+  ReaderSetup, RfidManagement, StandalonePractice, PracticeDisplay, Series, PointsTables, Notifications,
   RaceDayDisplayPage, GateSchedulePage, MobileGateSchedulePage, StripeConnect,
   DiscountCodesPage, TeamPage, StaffPage, NoAccessPage,
   { preload: () => import("jspdf") },
@@ -222,7 +223,8 @@ function loginWithNext(): string {
  * ProtectedRoute — requires authentication.
  * If permKey is provided, staff users must have that permission or they land on /no-access.
  */
-function ProtectedRoute({ children, permKey }: { children: React.ReactNode; permKey?: string }) {
+/** `bare`: no organizer menu around the page (full-screen TV displays). */
+function ProtectedRoute({ children, permKey, bare }: { children: React.ReactNode; permKey?: string; bare?: boolean }) {
   const { isAuthenticated, isLoading, user, permissions } = useAuth();
   useOrganizerPreload(isAuthenticated);
   if (isLoading) return <Loading />;
@@ -233,7 +235,7 @@ function ProtectedRoute({ children, permKey }: { children: React.ReactNode; perm
     return <Redirect to="/no-access" />;
   }
 
-  return <OrganizerLayout>{children}</OrganizerLayout>;
+  return bare ? <>{children}</> : <OrganizerLayout>{children}</OrganizerLayout>;
 }
 
 /** OrganizerOnlyRoute — redirects staff back to their landing destination. */
@@ -445,6 +447,9 @@ function Router() {
       </Route>
       <Route path="/discount-codes">
         <ProtectedRoute permKey="discount_codes"><DiscountCodesPage /></ProtectedRoute>
+      </Route>
+      <Route path="/practice/:id/display">
+        <ProtectedRoute permKey="practice" bare><PracticeDisplay /></ProtectedRoute>
       </Route>
       <Route path="/practice">
         <ProtectedRoute permKey="practice"><StandalonePractice /></ProtectedRoute>

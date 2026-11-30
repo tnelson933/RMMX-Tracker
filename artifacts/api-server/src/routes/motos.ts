@@ -316,7 +316,7 @@ router.patch("/motos/:motoId", async (req, res) => {
 
   const updates: Record<string, unknown> = {};
   const [existingFormat] = await db
-    .select({ lapCount: motosTable.lapCount, timeLimitMs: motosTable.timeLimitMs, plusLaps: motosTable.plusLaps, status: motosTable.status, timeExpiredAt: motosTable.timeExpiredAt })
+    .select({ lapCount: motosTable.lapCount, timeLimitMs: motosTable.timeLimitMs, plusLaps: motosTable.plusLaps, status: motosTable.status, timeExpiredAt: motosTable.timeExpiredAt, type: motosTable.type, practiceMode: motosTable.practiceMode, countdownSeconds: motosTable.countdownSeconds })
     .from(motosTable)
     .where(eq(motosTable.id, id));
   if (!existingFormat) return res.status(404).json({ error: "That item couldn't be found. It may have been deleted. Refresh the page and try again." });
@@ -367,6 +367,11 @@ router.patch("/motos/:motoId", async (req, res) => {
         .from(motosTable)
         .where(eq(motosTable.id, id));
       if (!existing?.startedAt) updates.startedAt = new Date();
+      // A countdown practice started without a time limit: the server's race clock
+      // ends it at the countdown, not an organizer's open browser tab.
+      if (existingFormat.type === "practice" && existingFormat.practiceMode === "countdown" && resultingTimeLimitMs == null && (existingFormat.countdownSeconds ?? 0) > 0) {
+        updates.timeLimitMs = existingFormat.countdownSeconds! * 1000;
+      }
     }
     if (req.body.status === "completed" && !alreadyCompleted) updates.completedAt = new Date();
   }

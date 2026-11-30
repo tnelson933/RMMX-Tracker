@@ -378,7 +378,7 @@ Only while a moto is running: click **Restart Moto** (or **Restart Practice** / 
 Switch the list to **Run Order** (toggle top-right) → **Print** for a print-ready run order with gate assignments (checked-in riders only). Use the browser's print dialog to print or save as PDF.
 
 ### Practice motos
-**Start** on a practice opens **Start Practice Session** with an optional **Time Limit (minutes)**: with a limit it ends by itself (the timer shows **Time's Up!**); left blank it runs until **Finish**. A **Countdown** practice from Add Practice fills in its duration as the Time Limit.
+**Start** on a practice opens **Start Practice Session** with an optional **Time Limit (minutes)**: with a limit it ends by itself (the timer shows **Time's Up!**); left blank it runs until **Finish**. A **Countdown** practice from Add Practice fills in its duration as the Time Limit, and one started some other way still ends at its countdown (the server ends it, not an open browser).
 
 ---
 
@@ -770,7 +770,11 @@ On the Points Scoring Tables page, **Auto DNF — Club-wide Setting** gives ride
 **Practice** (sidebar) — standalone live-timed practice sessions, independent of any event. Useful for open practice days where you still want lap tracking.
 
 ### Creating a session
-Click the **+** icon ("New session") → enter a **Session name** → choose a track from your **Track Library** (or type a track name; a track is required) → **Add**. The session starts **live immediately** and begins timing; any other live session is ended automatically.
+Click the **+** icon ("New session") → enter a **Session name** → choose a track from your **Track Library** (or type a track name; a track is required) → optional **Practice length in minutes** (1–240; blank = no timer) → **Add**. The session starts **live immediately** and begins timing; any other live session is ended automatically.
+
+**Practice timer:** with a length set, the header shows **Time left** counting down, and the session ends by itself when it reaches 0, on the server, whether or not any screen is open (website and desktop app alike). **+5 min** adds five minutes to a running timed session.
+
+**TV screen:** the **TV screen** button opens a full-screen board for a TV or second screen, laid out like Supercross practice timing. It shows the session name and track, a large **Time left** clock (amber in the last 2 minutes, red in the last 30 seconds; **Session over** when it ends), and riders ranked by best lap with: position, number, rider, best lap, the lap it came on, gap to the fastest rider, second-best lap, last lap and laps. A rider's new personal best lights up their row. On the website it opens in a new tab; in the desktop app it replaces the practice page (use **← Practice** to go back). It needs a signed-in organizer or staff member with Practice access.
 
 **Practice segment times:** when the track has split readers on its course map (Track Library), the practice uses that course from the moment it starts. Expand a rider on the practice board to see a **Segments** table (each lap's segment times, best per segment in red/bold, and a **Best** row); riders see the same in their practice history on the website. A rider's first pass starts lap 1; split reads before it are ignored. Laps count only timed laps (the first pass just starts the clock).
 
