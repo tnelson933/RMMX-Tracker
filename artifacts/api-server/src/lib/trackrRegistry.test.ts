@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
-import { db, trackrReaderSightingsTable, trackrReadersTable, trackrTranspondersTable, usersTable, TRACKR_REGISTRY_PERMISSION } from "@workspace/db";
+import { db, clubsTable, trackrReaderSightingsTable, trackrReadersTable, trackrTranspondersTable, usersTable, TRACKR_REGISTRY_PERMISSION } from "@workspace/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import { canManageRegistry, noteUnregisteredReader, registryManagerEmails } from "./trackrReaderReview";
 import { clearRegistryCache, gateTrackrRead, registrySnapshot, trackrFieldProblem } from "./trackrRegistry";
@@ -23,8 +23,24 @@ async function cleanup() {
   clearRegistryCache();
 }
 
+// A throwaway club (CI's database starts empty; sightings point at a real club).
+let madeClubId: number | null = null;
+async function testClubId(): Promise<number> {
+  if (madeClubId == null) {
+    const [c] = await db.insert(clubsTable).values({ name: "ZZ registry test club", state: "UT" }).returning({ id: clubsTable.id });
+    madeClubId = c.id;
+  }
+  return madeClubId;
+}
+
 after(async () => {
-  if (process.env.DATABASE_URL) await cleanup();
+  if (!process.env.DATABASE_URL) return;
+  await cleanup();
+  if (madeClubId != null) {
+    await db.delete(trackrReaderSightingsTable).where(eq(trackrReaderSightingsTable.clubId, madeClubId));
+    await db.update(trackrReadersTable).set({ lastClubId: null }).where(eq(trackrReadersTable.lastClubId, madeClubId));
+    await db.delete(clubsTable).where(eq(clubsTable.id, madeClubId));
+  }
 });
 
 test("crossing gate: registered reader and transponder are timed; anything else is refused and alerted", async (t) => {
@@ -38,8 +54,7 @@ test("crossing gate: registered reader and transponder are timed; anything else 
     { machineId: READER },
     { machineId: RETIRED_READER, status: "retired" },
   ]);
-  const club = (await db.execute(sql`SELECT id FROM clubs ORDER BY id LIMIT 1`)) as unknown as { rows: Array<{ id: number }> };
-  const clubId = Number(club.rows[0]?.id ?? 1);
+  const clubId = await testClubId();
   clearRegistryAlerts(clubId);
 
   // Passive reads never touch the registry.
@@ -119,20 +134,19 @@ test("over the internet, an RM TrackR read needs a paired sender's key (401), ev
   await cleanup();
   await db.insert(trackrTranspondersTable).values({ transponderNumber: OK });
   await db.insert(trackrReadersTable).values({ machineId: READER });
-  const r = await gateTrackrRead(1, { tag: OK, machineId: READER, where: "Finish" }, { paired: false });
+  const r = await gateTrackrRead(await testClubId(), { tag: OK, machineId: READER, where: "Finish" }, { paired: false });
   assert.equal(!r.ok && r.status, 401);
   assert.match(!r.ok ? r.message : "", /without RM Connect's pairing key/);
   // Passive reads don't need it.
-  assert.deepEqual(await gateTrackrRead(1, { tag: "E28011606000020866D0A1B2" }, { paired: false }), { ok: true, trackr: false });
-  assert.deepEqual(await gateTrackrRead(1, { tag: OK, machineId: READER }, PAIRED), { ok: true, trackr: true });
-  clearRegistryAlerts(1);
+  assert.deepEqual(await gateTrackrRead(await testClubId(), { tag: "E28011606000020866D0A1B2" }, { paired: false }), { ok: true, trackr: false });
+  assert.deepEqual(await gateTrackrRead(await testClubId(), { tag: OK, machineId: READER }, PAIRED), { ok: true, trackr: true });
+  clearRegistryAlerts(await testClubId());
 });
 
 test("an unregistered reader goes on the review list once, counting its reads", async (t) => {
   if (!process.env.DATABASE_URL) return t.skip("DATABASE_URL not set");
   await cleanup();
-  const club = (await db.execute(sql`SELECT id FROM clubs ORDER BY id LIMIT 1`)) as unknown as { rows: Array<{ id: number }> };
-  const clubId = club.rows[0] ? Number(club.rows[0].id) : null;
+  const clubId = await testClubId();
   await noteUnregisteredReader(clubId, SIGHTED, "Finish loop");
   await noteUnregisteredReader(clubId, SIGHTED, "Finish loop"); // within 30 s: not written again
   const [row] = await db.select().from(trackrReaderSightingsTable).where(eq(trackrReaderSightingsTable.machineId, SIGHTED));
