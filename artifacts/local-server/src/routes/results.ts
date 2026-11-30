@@ -4,7 +4,7 @@ import { isLowerBetter } from "@workspace/race-day-engine/overall-order";
 import { enduroEventAwards, missingPlaceMessage, motoScoring, resultsMissingPlace, scoreMoto, scoreMotoRows, scoringSettings, type MotoScoringSettings } from "@workspace/race-day-engine/points";
 import { buildContingencyReport } from "@workspace/api-zod";
 import { computeEnduroEventOverall, computeEventOverall } from "../lib/eventOverall";
-import { lapTimeToMs } from "../lib/lapScoring";
+import { lapTimeToMs } from "@workspace/race-day-engine/lap-scoring";
 import { finishedMotoIds } from "../lib/scoringStyle";
 import { autoAdvanceAfterHeat } from "../lib/supercrossAdvance";
 import { ENDURO_ALL_CLASSES, loadEnduroRiderClasses, rerankEnduroTest } from "../lib/enduroScoring";

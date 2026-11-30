@@ -2,7 +2,16 @@ import { teamTagRider } from "../lib/group-teams";
 import { recordTagsInPayload, scannerOpen } from "../lib/recentTags";
 import { Router } from "express";
 import { pickEnduroGate } from "@workspace/api-zod";
-import { compareStandings, computeFinishAt, everyoneFinished, finishGraceMs, flagTimeFor, scoreRider, type ScoringMoto } from "../lib/lapScoring";
+import { compareStandings, computeFinishAt, everyoneFinished, finishGraceMs, flagTimeFor, scoreRider, type ScoringMoto } from "@workspace/race-day-engine/lap-scoring";
+import {
+  TRUSTED_DIRECT_ACTIVE_TIMING_SOURCES,
+  canonicalizeCrossingTimestamp as canonicalize,
+  deriveClockSkewRepair,
+  directActiveCrossingTime,
+  effectiveCrossingTime,
+  isTrustedDirectActiveTimingSource,
+  storedTime,
+} from "@workspace/race-day-engine/crossing-time";
 import type { Response } from "express";
 import { getDb, parseJsonArr, parseJson } from "../db";
 import { rejectForeignBrowserIngest } from "../lib/request-origin";
@@ -37,100 +46,21 @@ router.post(
   rejectForeignBrowserIngest,
   (req, _res, next) => { try { recordTagsInPayload(req.body); } catch { /* never block a read */ } next(); },
 );
-const MAX_CROSSING_FUTURE_MS = 5 * 60 * 1000;
+// Crossing-time rules: the race-day engine (shared with the website). Stored
+// times go through storedTime: SQLite's datetime('now') is UTC with no zone.
+export { TRUSTED_DIRECT_ACTIVE_TIMING_SOURCES, isTrustedDirectActiveTimingSource };
 
-// Must match the direct active provenance emitted by RM Connect, RM Roost,
-// and the Python live TCP bridge. Generic/passive facility payloads are not
-// included because an old timestamp may be a valid delayed upload.
-export const TRUSTED_DIRECT_ACTIVE_TIMING_SOURCES = [
-  "connector_live_tcp",
-  "f2000_tcp",
-  "f2000_device",
-  "bridge_live_tcp",
-] as const;
-
-export function isTrustedDirectActiveTimingSource(...values: unknown[]): boolean {
-  const trusted = new Set<string>(TRUSTED_DIRECT_ACTIVE_TIMING_SOURCES);
-  return values.some(value =>
-    typeof value === "string" && trusted.has(value.trim().toLowerCase()),
-  );
-}
-
-function canonicalizeCrossingTimestamp(
-  value: unknown,
-  receivedAt = new Date(),
-  source = "local_timing",
-  rejectPastSkew = false,
-): Date {
-  const candidate = value instanceof Date ? value : new Date(value as string | number);
-  if (
-    !Number.isFinite(candidate.getTime())
-    || candidate.getTime() > receivedAt.getTime() + MAX_CROSSING_FUTURE_MS
-    || (rejectPastSkew && candidate.getTime() < receivedAt.getTime() - MAX_CROSSING_FUTURE_MS)
-  ) {
-    console.warn(JSON.stringify({
-      event: "crossing_timestamp_canonicalized",
-      source,
-      suppliedTimestamp: Number.isFinite(candidate.getTime()) ? candidate.toISOString() : String(value),
-      receivedAt: receivedAt.toISOString(),
-    }));
-    return receivedAt;
-  }
-  return candidate;
+function canonicalizeCrossingTimestamp(value: unknown, receivedAt = new Date(), source = "local_timing"): Date {
+  return canonicalize(value, receivedAt, { source });
 }
 
 export function canonicalizeDirectActiveTimestamp(value: unknown, body: Record<string, unknown>, source: string): Date {
-  const serverReceivedAt = new Date();
-  const rawReceipt = body.receivedAtUtc ?? body.receivedAt;
-  const suppliedReceipt = rawReceipt == null ? null : new Date(rawReceipt as string | number);
-  const trustworthyReceipt = suppliedReceipt
-    && Number.isFinite(suppliedReceipt.getTime())
-    && suppliedReceipt.getTime() <= serverReceivedAt.getTime() + MAX_CROSSING_FUTURE_MS
-      ? suppliedReceipt
-      : null;
-  const receivedAt = trustworthyReceipt ?? serverReceivedAt;
-  return canonicalizeCrossingTimestamp(
-    value ?? receivedAt,
-    receivedAt,
-    source,
-    trustworthyReceipt !== null && isTrustedDirectActiveTimingSource(body.source, body.timeSource),
-  );
+  return directActiveCrossingTime(value, body, { source });
 }
 
-function deriveClockSkewRepair(
-  startedAt: Date,
-  crossings: Array<{ id: number; crossing_time: string; created_at: string }>,
-): Array<{ id: number; time: Date; lapMs: number }> | null {
-  // Historical SQLite rows lack durable original receipt/source metadata. A
-  // stable past offset can be a legitimate delayed or retried batch, so only
-  // repair the known reader-clock-ahead failure mode. Direct active ingress
-  // applies trusted receipt-backed skew correction in both directions.
-  if (crossings.length < 2) return null;
-  const offsets = crossings.map(c => new Date(c.crossing_time).getTime() - new Date(c.created_at).getTime());
-  if (offsets.some(offset => !Number.isFinite(offset))) return null;
-  const sorted = [...offsets].sort((a, b) => a - b);
-  const median = sorted.length % 2
-    ? sorted[(sorted.length - 1) / 2]
-    : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
-  const spread = sorted[sorted.length - 1] - sorted[0];
-  const quarterHourMs = 15 * 60 * 1000;
-  const timezoneDistance = Math.abs(Math.abs(median) - Math.round(Math.abs(median) / quarterHourMs) * quarterHourMs);
-  if (
-    median <= MAX_CROSSING_FUTURE_MS
-    || spread > 2 * 60 * 1000
-    || !offsets.every(offset => Math.sign(offset) === Math.sign(median))
-    || timezoneDistance > 2 * 60 * 1000
-  ) return null;
-  let previousMs = startedAt.getTime();
-  const repaired: Array<{ id: number; time: Date; lapMs: number }> = [];
-  for (const crossing of crossings) {
-    const time = new Date(crossing.created_at);
-    const lapMs = time.getTime() - previousMs;
-    if (!Number.isFinite(lapMs) || lapMs < 0) return null;
-    repaired.push({ id: crossing.id, time, lapMs });
-    previousMs = time.getTime();
-  }
-  return repaired;
+/** A stored crossing as the engine's crossing-time rules take it. */
+function storedCrossing(row: { crossing_time: string; created_at: string }) {
+  return { crossingTime: storedTime(row.crossing_time)!, createdAt: storedTime(row.created_at)! };
 }
 
 // ── Utility: format milliseconds → "M:SS.mm" ─────────────────────────────────
@@ -214,13 +144,13 @@ export function buildLeaderboard(motoId: number) {
     }
     const repair = db.transaction(() => {
       for (const [riderId, riderCrossings] of byRider) {
-        const repaired = deriveClockSkewRepair(new Date(moto.started_at), riderCrossings);
+        const repaired = deriveClockSkewRepair(storedTime(moto.started_at)!, riderCrossings.map(c => ({ id: c.id, ...storedCrossing(c) })));
         if (!repaired?.length) continue;
         const updateCrossing = db.prepare(
           "UPDATE lap_crossings SET crossing_time = ?, lap_time_ms = ? WHERE id = ?",
         );
-        for (const row of repaired) updateCrossing.run(row.time.toISOString(), row.lapMs, row.id);
-        const laps = repaired.map(row => row.lapMs);
+        for (const row of repaired) updateCrossing.run(row.crossingTime.toISOString(), row.lapTimeMs, row.id);
+        const laps = repaired.map(row => row.lapTimeMs);
         db.prepare("UPDATE race_results SET lap_times = ?, total_time = ? WHERE moto_id = ? AND rider_id = ?")
           .run(JSON.stringify(laps), formatLapTime(laps.reduce((sum, lap) => sum + lap, 0)), motoId, riderId);
       }
@@ -359,10 +289,9 @@ export function buildLeaderboard(motoId: number) {
 // arena laps must never be dropped.
 const DEBOUNCE_MS = 10_000;
 
+/** The time a stored crossing counts at (race-day engine effectiveCrossingTime). */
 function effectiveTime(row: { crossing_time: string; created_at: string }): Date {
-  const raw = new Date(row.crossing_time);
-  const createdAt = new Date(row.created_at);
-  return raw.getTime() > createdAt.getTime() + MAX_CROSSING_FUTURE_MS ? createdAt : raw;
+  return effectiveCrossingTime(storedCrossing(row));
 }
 
 function scoringMotoOf(moto: any): ScoringMoto {

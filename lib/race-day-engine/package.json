@@ -9,6 +9,8 @@
     "./overall-order": "./src/overallOrder.ts",
     "./safe-formula": "./src/safeFormula.ts",
     "./points-fixtures": "./src/points.fixtures.ts",
-    "./timing-fixtures": "./src/timing.fixtures.ts"
+    "./timing-fixtures": "./src/timing.fixtures.ts",
+    "./lap-scoring": "./src/lapScoring.ts",
+    "./crossing-time": "./src/crossingTime.ts"
   }
 }

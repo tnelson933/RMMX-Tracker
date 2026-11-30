@@ -1,9 +1,6 @@
 /**
- * COPY of artifacts/api-server/src/lib/lapScoring.ts: keep the two identical
- * (checked by api-server/src/lib/lapScoring.parity.test.ts).
- *
- * Motocross lap scoring from crossing times (pure; shared rules for the cloud
- * API and the desktop's local server, which keeps a copy).
+ * Motocross lap scoring from crossing times (race-day engine; pure, shared by
+ * the cloud API and the desktop's offline server).
  *
  * - Laps belong to the rider, not the tag: a rider's crossings from every tag
  *   and manual entries are merged and ordered by time.

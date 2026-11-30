@@ -5,7 +5,7 @@ import {
   deriveClockSkewRepair,
   isTrustedDirectActiveTimingSource,
   parseTrustworthyReceivedAt,
-} from "./crossingTimestamp";
+} from "./crossingTime";
 
 test("canonical crossing timestamps preserve normal and delayed values", () => {
   const received = new Date("2026-08-27T15:29:18.200Z");
@@ -131,4 +131,15 @@ test("clock-skew repair leaves a short delayed historical replay untouched", () 
     { id: 2, crossingTime: new Date("2026-08-27T08:31:00.000Z"), createdAt: new Date("2026-08-27T14:31:00.000Z") },
     { id: 3, crossingTime: new Date("2026-08-27T08:33:00.000Z"), createdAt: new Date("2026-08-27T14:33:00.000Z") },
   ]), null);
+});
+test("a stored SQLite time (UTC, no zone) is read as UTC whatever the computer's time zone", async () => {
+  const { storedTime, effectiveCrossingTime } = await import("./crossingTime");
+  assert.equal(storedTime("2026-11-30 18:00:00")?.toISOString(), "2026-11-30T18:00:00.000Z");
+  assert.equal(storedTime("2026-11-30 18:00:00.250")?.toISOString(), "2026-11-30T18:00:00.250Z");
+  assert.equal(storedTime("2026-11-30T18:00:00.000Z")?.toISOString(), "2026-11-30T18:00:00.000Z");
+  assert.equal(storedTime(null), null);
+  // A crossing 3 minutes after it was stored counts as it is; 2 hours after, at its stored time.
+  const createdAt = storedTime("2026-11-30 18:00:00")!;
+  assert.equal(effectiveCrossingTime({ crossingTime: new Date("2026-11-30T18:03:00Z"), createdAt }).toISOString(), "2026-11-30T18:03:00.000Z");
+  assert.equal(effectiveCrossingTime({ crossingTime: new Date("2026-11-30T20:00:00Z"), createdAt }).toISOString(), "2026-11-30T18:00:00.000Z");
 });

@@ -4,7 +4,7 @@ import { computeEnduroEventOverall, computeEventOverall, eventLowerIsBetter } fr
 import { buildContingencyReport } from "../lib/contingencyReport";
 import { ENDURO_ALL_CLASSES, loadEnduroRiderClasses, rerankEnduroTest } from "./enduro-scoring";
 import { syncEventPublication } from "../lib/resultsVisibility";
-import { lapTimeToMs } from "../lib/lapScoring";
+import { lapTimeToMs } from "@workspace/race-day-engine/lap-scoring";
 import { db } from "@workspace/db";
 import { raceResultsTable, motosTable, ridersTable, eventPublicationTable, registrationsTable, eventsTable, pointsTablesTable, clubsTable, seriesTable, seriesPointsTable } from "@workspace/db";
 import { eq, and, inArray, ne, isNull, isNotNull, sql, desc } from "drizzle-orm";

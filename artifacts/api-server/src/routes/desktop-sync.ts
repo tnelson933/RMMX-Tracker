@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { compareStandings } from "../lib/lapScoring";
+import { compareStandings } from "@workspace/race-day-engine/lap-scoring";
 import { asc, eq, gt, and, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { buildLeaderboard, formatLapTime, publishTimingSnapshot, startSharedAnnouncer } from "./timing";

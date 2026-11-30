@@ -31,9 +31,9 @@ import { recordTagSeen } from "../lib/recentTags";
 import {
   canonicalizeCrossingTimestamp,
   deriveClockSkewRepair,
-  isTrustedDirectActiveTimingSource,
+  directActiveCrossingTime,
+  effectiveCrossingTime,
   isImplausiblyFutureCrossing,
-  parseTrustworthyReceivedAt,
 } from "../lib/crossingTimestamp";
 import {
   compareStandings,
@@ -43,7 +43,7 @@ import {
   lapTimeToMs,
   scoreRider,
   type ScoringMoto,
-} from "../lib/lapScoring";
+} from "@workspace/race-day-engine/lap-scoring";
 import {
   advanceAnnouncerLifecycle,
   calculateRaceTimeRemainingMs,
@@ -67,17 +67,7 @@ function ingestCrossingTime(value: unknown, source: string): Date {
 }
 
 function ingestDirectActiveCrossingTime(value: unknown, body: Record<string, unknown>, source: string): Date {
-  const serverReceivedAt = new Date();
-  const originalReceipt = parseTrustworthyReceivedAt(
-    body.receivedAtUtc ?? body.receivedAt,
-    serverReceivedAt,
-  );
-  const receivedAt = originalReceipt ?? serverReceivedAt;
-  return canonicalizeCrossingTimestamp(value ?? receivedAt, receivedAt, {
-    source,
-    deviceTimezone: body.deviceTimezone,
-    timeSource: body.timeSource ?? body.source,
-  }, originalReceipt !== null && isTrustedDirectActiveTimingSource(body.source, body.timeSource));
+  return directActiveCrossingTime(value, body, source);
 }
 
 function getStaffClubId(res: any): number | null {
@@ -767,10 +757,6 @@ async function updateRaceResultPositions(sorted: Array<{ id: number }>) {
 }
 
 /** A crossing's time, or when it arrived if the reader's clock was implausibly ahead. */
-function effectiveCrossingTime(c: { crossingTime: Date; createdAt: Date }): Date {
-  return isImplausiblyFutureCrossing(c.crossingTime, c.createdAt) ? c.createdAt : c.crossingTime;
-}
-
 const scoringMoto = (moto: typeof motosTable.$inferSelect): ScoringMoto => ({
   startedAt: new Date(moto.startedAt!),
   lapCount: moto.lapCount ?? null,

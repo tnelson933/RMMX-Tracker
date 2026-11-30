@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareStandings, computeFinishAt, scoreRider, type ScoringMoto } from "./lapScoring";
+import { compareStandings, computeFinishAt, scoreRider, type ScoringMoto } from "@workspace/race-day-engine/lap-scoring";
 import { AMA_POINTS, compareOverall, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
 import { motoNeedsScoringAfterPush, scoreMotoRows, scoringFormatChanged, type MotoScoringSettings } from "@workspace/race-day-engine/points";
 import { buildSeriesStandings, orderSeriesRounds, type SeriesMotoRow, type SeriesResultRow } from "./seriesStandingsCore";

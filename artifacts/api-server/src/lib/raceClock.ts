@@ -1,7 +1,7 @@
 import { db } from "@workspace/db";
 import { motosTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import { flagTimeFor } from "./lapScoring";
+import { flagTimeFor } from "@workspace/race-day-engine/lap-scoring";
 import { logger } from "./logger";
 
 /**
