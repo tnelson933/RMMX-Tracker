@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Radio, ShieldCheck, Upload, UserPlus, X } from "lucide-react";
+import { Camera, Loader2, Radio, ShieldCheck, Upload, UserPlus, X } from "lucide-react";
 
 // RM Roost admin: the RM TrackR registry. RM Roost only times the RM TrackR
 // transponders and readers listed here (units RM sold). Super admin only.
@@ -61,6 +61,31 @@ async function fileText(file: File): Promise<string> {
   }
   return file.text();
 }
+
+/** Photos and PDFs go to the AI number reader; spreadsheets and text are read here. */
+const AI_FILE = /\.(jpe?g|png|webp|gif|heic|heif|pdf)$/i;
+const isAiFile = (f: File) => AI_FILE.test(f.name) || f.type.startsWith("image/") || f.type === "application/pdf";
+
+/**
+ * Shrink a phone photo before sending it (the long side to 2400 px, JPEG):
+ * plenty for reading printed IDs, and far smaller than the original.
+ */
+async function photoForReading(file: File): Promise<Blob> {
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) return file;
+  let bitmap: ImageBitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch { throw new Error(`${file.name} couldn't be opened here. On an iPhone, share the photo as a JPEG (or set Camera → Formats → Most Compatible), then try again.`); }
+  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(`${file.name} couldn't be prepared.`))), "image/jpeg", 0.9));
+}
+
+interface ReadNumber { number: string; confidence: "clear" | "unsure"; alreadyRegistered: boolean; files: string[]; checked: boolean }
+interface PhotoReview { items: ReadNumber[]; notes: Array<{ file: string; text: string }>; failed: Array<{ file: string; error: string }> }
 
 /** Super admins, and people a super admin gave registry access. */
 export function canManageRegistry(user: { role?: string; permissions?: string[] | null } | null | undefined): boolean {
@@ -149,16 +174,62 @@ function ImportCard({ onDone }: { onDone: () => void }) {
   const [result, setResult] = useState<{ added: number; alreadyRegistered: number; invalid: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const preview = useMemo(() => parsePackingList(text), [text]);
+  const [reading, setReading] = useState<string | null>(null);
+  const [review, setReview] = useState<PhotoReview | null>(null);
 
-  const pickFile = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      setText(await fileText(file));
-      if (!batch) setBatch(file.name.replace(/\.[^.]+$/, ""));
-    } catch {
-      toast({ title: "Couldn't read that file", description: "Use a CSV, text or Excel file.", variant: "destructive" });
+  // Photos of the units or PDF lists: the AI reads the numbers, one file at a
+  // time; they're shown for checking and only go into the list when ticked.
+  const readWithAi = async (files: File[]) => {
+    const next: PhotoReview = review ? { ...review, items: [...review.items] } : { items: [], notes: [], failed: [] };
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      setReading(`Reading ${files.length > 1 ? `file ${i + 1} of ${files.length}` : file.name}… (about 20 seconds each)`);
+      try {
+        const body = await photoForReading(file);
+        const type = body.type || (/\.pdf$/i.test(file.name) ? "application/pdf" : "image/jpeg");
+        const res = await fetch("/api/admin/trackr-registry/transponders/read-file", { method: "POST", credentials: "include", headers: { "Content-Type": type }, body });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error ?? "The number reader couldn't read that file.");
+        for (const f of j.found as Array<{ number: string; confidence: "clear" | "unsure"; alreadyRegistered: boolean }>) {
+          const have = next.items.find((x) => x.number === f.number);
+          if (have) { if (!have.files.includes(file.name)) have.files.push(file.name); if (f.confidence === "unsure") have.confidence = "unsure"; continue; }
+          next.items.push({ ...f, files: [file.name], checked: !f.alreadyRegistered });
+        }
+        if (j.notes) next.notes.push({ file: file.name, text: j.notes });
+        if (!batch && i === 0) setBatch(file.name.replace(/\.[^.]+$/, ""));
+      } catch (e: any) {
+        next.failed.push({ file: file.name, error: e.message });
+      }
+      setReview({ ...next });
     }
+    setReading(null);
   };
+
+  const pickFiles = async (list: FileList | null) => {
+    const files = list ? [...list] : [];
+    if (files.length === 0) return;
+    const ai = files.filter(isAiFile);
+    const sheets = files.filter((f) => !isAiFile(f));
+    for (const file of sheets) {
+      try {
+        const t = await fileText(file);
+        setText((prev) => (prev.trim() ? `${prev}\n${t}` : t));
+        if (!batch) setBatch(file.name.replace(/\.[^.]+$/, ""));
+      } catch {
+        toast({ title: `Couldn't read ${file.name}`, description: "Use a CSV, text, Excel, PDF or photo file.", variant: "destructive" });
+      }
+    }
+    if (ai.length) await readWithAi(ai);
+  };
+
+  const useChecked = () => {
+    if (!review) return;
+    const picked = review.items.filter((x) => x.checked).map((x) => x.number);
+    setText((prev) => [prev.trim(), ...picked].filter(Boolean).join("\n"));
+    setReview(null);
+    toast({ title: `${picked.length} number${picked.length === 1 ? "" : "s"} put in the list`, description: "Check the list, then add them to the registry." });
+  };
+  const toggle = (n: string) => setReview((r) => r && { ...r, items: r.items.map((x) => (x.number === n ? { ...x, checked: !x.checked } : x)) });
 
   const add = async () => {
     setBusy(true); setResult(null);
@@ -178,7 +249,7 @@ function ImportCard({ onDone }: { onDone: () => void }) {
     <Card>
       <CardHeader className="border-b pb-4"><CardTitle className="font-heading uppercase text-xl">Add a batch</CardTitle></CardHeader>
       <CardContent className="p-6 space-y-4">
-        <p className="text-sm text-muted-foreground">Paste the factory packing list, or upload it (CSV, text or Excel). Every RM TrackR number in it is added; anything else is listed so you can check it.</p>
+        <p className="text-sm text-muted-foreground">Paste the factory packing list, or upload it (CSV, text, Excel or PDF). No packing list? Upload photos of the transponders: the AI reads the number printed on top of each one, and you check them before anything is added.</p>
         <div className="space-y-1.5">
           <Label htmlFor="pl-text">Packing list</Label>
           <Textarea id="pl-text" rows={6} placeholder={"1a2b3c\n1a2b3d\n1a2b3e"} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />
@@ -196,11 +267,38 @@ function ImportCard({ onDone }: { onDone: () => void }) {
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label>Or upload the file</Label>
-            <input ref={fileRef} type="file" accept=".csv,.txt,.tsv,.xlsx,.xls" className="hidden" onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ""; }} />
-            <Button type="button" variant="outline" className="w-full gap-1.5" onClick={() => fileRef.current?.click()}><Upload size={14} /> Upload packing list</Button>
+            <Label>Or upload files</Label>
+            <input ref={fileRef} type="file" multiple accept=".csv,.txt,.tsv,.xlsx,.xls,.pdf,image/*" className="hidden" onChange={(e) => { void pickFiles(e.target.files); e.target.value = ""; }} />
+            <Button type="button" variant="outline" className="w-full gap-1.5" disabled={!!reading} onClick={() => fileRef.current?.click()}>
+              <Upload size={14} /><Camera size={14} /> Packing list or photos
+            </Button>
           </div>
         </div>
+        {reading && <p className="text-sm text-muted-foreground flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> {reading}</p>}
+        {review && !reading && (
+          <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-4 space-y-3 text-sm">
+            <p className="font-semibold">Numbers read from your files: check each one against the transponder</p>
+            {review.items.length === 0 ? <p>No RM TrackR numbers could be read.</p> : (
+              <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {review.items.map((x) => (
+                  <label key={x.number} className={`flex items-center gap-2 rounded-md border bg-background px-2 py-1.5 ${x.confidence === "unsure" ? "border-amber-400" : ""} ${x.alreadyRegistered ? "opacity-60" : ""}`}>
+                    <input type="checkbox" checked={x.checked} onChange={() => toggle(x.number)} aria-label={`Use ${x.number}`} />
+                    <span className="font-mono font-semibold">{x.number}</span>
+                    {x.confidence === "unsure" && <span className="text-xs text-amber-800">check this one</span>}
+                    {x.alreadyRegistered && <span className="text-xs text-muted-foreground">already registered</span>}
+                  </label>
+                ))}
+              </div>
+            )}
+            {review.notes.map((n, i) => <p key={i} className="text-muted-foreground"><span className="font-semibold">{n.file}:</span> {n.text}</p>)}
+            {review.failed.map((f, i) => <p key={i} className="text-red-700"><span className="font-semibold">{f.file}:</span> {f.error}</p>)}
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" disabled={!review.items.some((x) => x.checked)} onClick={useChecked}>Put {review.items.filter((x) => x.checked).length} in the list</Button>
+              <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}><Camera size={14} className="mr-1" /> Read more photos</Button>
+              <Button size="sm" variant="ghost" onClick={() => setReview(null)}>Discard</Button>
+            </div>
+          </div>
+        )}
         {text.trim() && (
           <p className="text-sm">
             <span className="font-semibold">{preview.numbers.length}</span> RM TrackR number{preview.numbers.length === 1 ? "" : "s"} found
