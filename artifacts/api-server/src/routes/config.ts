@@ -12,6 +12,7 @@ import {
   type GithubRelease,
   type UpdateApp,
 } from "../lib/releaseFeed";
+import { APPLE_LOOKUP_URL, buildRiderAppVersion, parseAppleLookup } from "../lib/riderAppVersion";
 
 const router = Router();
 
@@ -141,6 +142,30 @@ router.get("/updates/:app/mac", async (req, res) => {
   } catch {
     return res.status(503).json({ error: "Update check unavailable" });
   }
+});
+
+// ── Rider app: newest store version for its "Update available" prompt ────────
+
+const APPLE_TTL_MS = 60 * 60 * 1000;
+let appleCache: { value: { version: string; url: string | null } | null; fetchedAt: number } | null = null;
+
+async function appleListing(): Promise<{ version: string; url: string | null } | null> {
+  if (appleCache && Date.now() - appleCache.fetchedAt < APPLE_TTL_MS) return appleCache.value;
+  try {
+    const r = await fetch(APPLE_LOOKUP_URL, { headers: { "User-Agent": GITHUB_HEADERS["User-Agent"] }, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`Apple ${r.status}`);
+    const value = parseAppleLookup(await r.json());
+    appleCache = { value, fetchedAt: Date.now() };
+    return value;
+  } catch {
+    // Keep the last answer; with none, no iPhone prompt until Apple answers.
+    return appleCache?.value ?? null;
+  }
+}
+
+router.get("/config/rider-app-version", async (_req, res) => {
+  res.set("Cache-Control", "public, max-age=300");
+  res.json(buildRiderAppVersion(await appleListing(), process.env));
 });
 
 export default router;
