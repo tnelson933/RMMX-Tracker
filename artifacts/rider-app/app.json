@@ -8,11 +8,6 @@
     "scheme": "rider-app",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#161616",
-    "splash": {
-      "image": "./assets/images/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#161616"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.rockymountain.riderapp",
@@ -45,6 +40,17 @@
         "expo-router",
         {
           "origin": "https://www.rmroost.com/"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#161616",
+          "ios": {
+            "enableFullScreenImage_legacy": true
+          }
         }
       ],
       "expo-font",

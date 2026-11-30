@@ -5,14 +5,14 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { type ColorValue, Platform, StyleSheet, View } from "react-native";
 
 import { useTheme } from "@/context/ThemeContext";
 import { useColors } from "@/hooks/useColors";
 import { haptics } from "@/lib/haptics";
 
 /** Tab icon with a red race-stripe marker above the active tab. */
-function TabIcon({ focused, color, sf, feather }: { focused: boolean; color: string; sf: string; feather: React.ComponentProps<typeof Feather>["name"] }) {
+function TabIcon({ focused, color, sf, feather }: { focused: boolean; color: ColorValue; sf: string; feather: React.ComponentProps<typeof Feather>["name"] }) {
   const colors = useColors();
   return (
     <View style={{ alignItems: "center" }}>
