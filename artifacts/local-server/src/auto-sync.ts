@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { applyPulledRegistry } from "./lib/trackr-registry";
 import fs from "fs/promises";
 import path from "path";
 import { RIDER_PROFILE_FIELDS } from "./rider-profile-dirty";
@@ -603,6 +604,8 @@ export async function runPull(): Promise<{ ok: boolean; rows: Record<string, num
       );
       rows.ridersPulled++;
     }
+    // RM TrackR registry: only registered units are timed offline too.
+    if ((data as any).trackrRegistry) applyPulledRegistry(db, (data as any).trackrRegistry);
     // Every transponder each pulled rider owns (several RM TrackRs / stickers).
     if (Array.isArray((data as any).riderTransponders)) {
       applyPulledRiderTransponders(db, pulledRiderIds, (data as any).riderTransponders);

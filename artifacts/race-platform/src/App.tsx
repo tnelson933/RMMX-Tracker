@@ -77,6 +77,7 @@ const UsersAdmin = lazyPage(() => import("@/pages/organizer/UsersAdmin"));
 const AdminNotifications = lazyPage(() => import("@/pages/organizer/AdminNotifications"));
 const SupportTickets = lazyPage(() => import("@/pages/organizer/SupportTickets"));
 const RaceGasAdmin = lazyPage(() => import("@/pages/organizer/RaceGasAdmin"));
+const TrackrRegistryAdmin = lazyPage(() => import("@/pages/organizer/TrackrRegistryAdmin"));
 const StripeConnect = lazyPage(() => import("@/pages/organizer/StripeConnect"));
 const StandalonePractice = lazyPage(() => import("@/pages/organizer/StandalonePractice"));
 const DiscountCodesPage = lazyPage(() => import("@/pages/organizer/DiscountCodes"));
@@ -245,6 +246,16 @@ function OrganizerOnlyRoute({ children }: { children: React.ReactNode }) {
   return <OrganizerLayout>{children}</OrganizerLayout>;
 }
 
+
+/** RM TrackR registry: organizers' layout; staff only with registry access (given by a super admin). */
+function RegistryRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
+  useOrganizerPreload(isAuthenticated);
+  if (isLoading) return <Loading />;
+  if (!isAuthenticated) return <Redirect to={loginWithNext()} />;
+  if (user?.role === "staff" && !((user as any)?.permissions ?? []).includes("trackr_registry")) return <Redirect to="/no-access" />;
+  return <OrganizerLayout>{children}</OrganizerLayout>;
+}
 
 function RiderProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useRiderAuth();
@@ -464,6 +475,9 @@ function Router() {
       </Route>
       <Route path="/admin/support">
         <OrganizerOnlyRoute><SupportTickets /></OrganizerOnlyRoute>
+      </Route>
+      <Route path="/admin/trackr-registry">
+        <RegistryRoute><TrackrRegistryAdmin /></RegistryRoute>
       </Route>
       <Route path="/admin/race-gas">
         <OrganizerOnlyRoute><RaceGasAdmin /></OrganizerOnlyRoute>

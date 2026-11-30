@@ -1,6 +1,7 @@
 import { getDb } from "./db";
 import { DESKTOP_ID_FLOOR, ORG_TABLES, newDesktopId } from "./lib/desktop-ids";
 import { ensureRiderTranspondersSchema } from "./lib/rider-transponders";
+import { ensureTrackrRegistrySchema } from "./lib/trackr-registry";
 
 export function initDb() {
   const db = getDb();
@@ -1281,6 +1282,8 @@ export function initDb() {
   queueLegacyClubSetup(db);
   // Every transponder a rider owns (several RM TrackRs / stickers), after the riders columns exist.
   ensureRiderTranspondersSchema(db);
+  // RM TrackR registry (filled by sync-pull).
+  ensureTrackrRegistrySchema(db);
 
   // Seed autoincrement sequences so desktop-created rows start at a high ID range
   // and never collide with cloud-assigned sequential IDs (1, 2, 3...).

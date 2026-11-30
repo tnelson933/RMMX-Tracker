@@ -1,4 +1,5 @@
 import { listTeamMembers, saveTeamTags, teamRegistrationId } from "../lib/group-teams";
+import { trackrFieldProblem } from "../lib/trackr-registry";
 import { Router } from "express";
 import { normalizeActiveTransponderIdentifier, parseCashTendered } from "@workspace/api-zod";
 import type { AddonItem } from "@workspace/api-zod";
@@ -334,6 +335,7 @@ router.post("/events/:eventId/registrations/:regId/assign-rental-transponder", (
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = trackrFieldProblem(getDb(), tag); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   const db = getDb();
   const reg = db.prepare("SELECT id, rider_id, transponder_rental FROM registrations WHERE id = ? AND event_id = ?")
@@ -361,8 +363,14 @@ router.post("/events/:eventId/registrations/:regId/assign-rental-transponder", (
     });
   }
 
+  // Only units RM put in this club's rental pool can be rented out (RM TrackR registry).
+  const poolUnit = db.prepare("SELECT retired FROM rental_transponders WHERE club_id = ? AND transponder_number = ?")
+    .get(event.club_id, tag) as { retired: number } | undefined;
+  if (!poolUnit) return res.status(422).json({ error: `${tag} isn't in your club's rental pool. Rocky Mountain ATV/MC adds rental RM TrackRs to your pool; contact RM to add more.` });
+  if (poolUnit.retired === 1) return res.status(422).json({ error: `Rental ${tag} is retired. Choose another unit.` });
+
   db.transaction(() => {
-    // Keep the club's rental inventory complete, and a unit handed out isn't missing.
+    // A unit handed out isn't missing.
     noteRentalHandedOut(event.club_id, tag);
     // Rental = temporary: does NOT update riders.rfid_number.
     const existing = db.prepare("SELECT id FROM rfid_assignments WHERE rider_id = ? AND event_id = ? LIMIT 1")

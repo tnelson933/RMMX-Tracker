@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { registrySnapshot } from "../lib/trackrRegistry";
 import { compareStandings } from "@workspace/race-day-engine/lap-scoring";
 import { asc, eq, gt, and, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -2134,6 +2135,9 @@ router.post("/clubs/:clubId/sync-pull", async (req, res) => {
   // The rental transponder inventory (Admin → Rentals). Its presence also tells the
   // desktop this cloud sends the whole club setup, so rows missing here were removed.
   const rentalTransponders = await db.select().from(rentalTranspondersTable).where(eq(rentalTranspondersTable.clubId, clubId));
+  // RM TrackR registry: every usable transponder and reader, so the desktop
+  // enforces it offline (riders bring their own units from anywhere).
+  const trackrRegistry = await registrySnapshot();
   // The club's readers (never their tokens): the desktop matches its own reader
   // connections to them, so enduro gates and course-map splits work offline.
   const readers = await db.select({
@@ -2158,6 +2162,7 @@ router.post("/clubs/:clubId/sync-pull", async (req, res) => {
 
   if (clubEvents.length === 0) {
     return res.json({
+      trackrRegistry,
       tracks,
       clubSettings,
       clubSellItems,
@@ -2336,6 +2341,7 @@ router.post("/clubs/:clubId/sync-pull", async (req, res) => {
       : [];
 
   return res.json({
+    trackrRegistry,
     registrations, checkins, rfidAssignments, riders, riderTransponders, events,
     motos, lapCrossings, raceResults, users: clubUsers,
     clubs: clubRow ? [clubRow] : [],

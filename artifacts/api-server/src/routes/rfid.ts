@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { db } from "@workspace/db";
 import { rfidAssignmentsTable, ridersTable, checkinsTable, eventsTable, practiceCrossingsTable, practiceSessionsTable, lapCrossingsTable, raceResultsTable, motosTable, registrationsTable } from "@workspace/db";
 import { eq, and, inArray, isNull, isNotNull, asc, or, gt, sql } from "drizzle-orm";
@@ -152,6 +153,7 @@ router.post("/rfid", async (req, res) => {
         error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
       });
     }
+    { const registryProblem = await trackrFieldProblem(activeTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
     if (numEventId) {
       const existing = await db.select({

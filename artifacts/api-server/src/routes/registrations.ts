@@ -1,4 +1,5 @@
 import { eventToday } from "@workspace/api-zod";
+import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { rentalsOut } from "./rental-transponders";
 import { releaseRentalLink, rentalExpiry } from "../lib/rentalTransponders";
 import { checkMoney, checkOneOf } from "../lib/validateInput";
@@ -476,6 +477,7 @@ router.post("/events/:eventId/registrations", async (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = await trackrFieldProblem(normalizedTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   if (!isRegistrationTransponderRequirementSatisfied(
     eventData,
     {
@@ -1588,6 +1590,7 @@ router.post("/public/events/:eventId/register", async (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = await trackrFieldProblem(normalizedTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   if (!events[0].groupRace && !isRegistrationTransponderRequirementSatisfied(
     events[0],
     {
@@ -1680,6 +1683,12 @@ router.post("/public/events/:eventId/register", async (req, res) => {
         { rental: !!events[0].transponderRentalEnabled, trackr: teamTrackrPrice != null, rfidTag: !!(events[0].rfidStickerFee && Number(events[0].rfidStickerFee) > 0) })
     : null;
   if (teamGear && "error" in teamGear) return res.status(400).json({ error: teamGear.error });
+  if (teamGear) {
+    for (const g of teamGear) {
+      const registryProblem = await trackrFieldProblem(g.trackrNumber);
+      if (registryProblem) return res.status(422).json({ error: registryProblem });
+    }
+  }
   if (teamGear && events[0].requireTransponder && teamGear.some(g => !g.trackrChoice)) {
     const missing = teamGear.findIndex(g => !g.trackrChoice);
     return res.status(400).json({ error: `Every rider needs a transponder for this event. Enter rider ${missing + 1}'s RM TrackR number, or choose to rent or buy one.` });
@@ -2420,6 +2429,7 @@ router.post("/events/:eventId/registrations/:regId/assign-rental-transponder", a
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = await trackrFieldProblem(tag); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   const [reg] = await db.select({
     id: registrationsTable.id,
@@ -2456,9 +2466,13 @@ router.post("/events/:eventId/registrations/:regId/assign-rental-transponder", a
       error: `Rental ${tag} is still out from ${stillOut.eventName} (${stillOut.eventDate}). Mark it returned on that event's Transponder Rentals tab first.`,
     });
   }
-  // Keep the club's rental inventory complete, and a unit handed out isn't missing.
-  await db.insert(rentalTranspondersTable).values({ clubId: event.clubId, transponderNumber: tag })
-    .onConflictDoUpdate({ target: [rentalTranspondersTable.clubId, rentalTranspondersTable.transponderNumber], set: { missing: false } });
+  // Only units RM put in this club's rental pool can be rented out (RM TrackR
+  // registry, owner 2026-11-30). A unit handed out isn't missing any more.
+  const [poolUnit] = await db.select({ id: rentalTranspondersTable.id, retired: rentalTranspondersTable.retired }).from(rentalTranspondersTable)
+    .where(and(eq(rentalTranspondersTable.clubId, event.clubId), eq(rentalTranspondersTable.transponderNumber, tag)));
+  if (!poolUnit) return res.status(422).json({ error: `${tag} isn't in your club's rental pool. Rocky Mountain ATV/MC adds rental RM TrackRs to your pool; contact RM to add more.` });
+  if (poolUnit.retired) return res.status(422).json({ error: `Rental ${tag} is retired. Choose another unit.` });
+  await db.update(rentalTranspondersTable).set({ missing: false }).where(eq(rentalTranspondersTable.id, poolUnit.id));
 
   // Upsert the rental link: the rider's assignment row with an expiry (rental =
   // temporary, does NOT update riders.rfidNumber). It's kept apart from an RFID

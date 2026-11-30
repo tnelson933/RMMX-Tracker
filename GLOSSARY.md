@@ -36,3 +36,19 @@ race style.
 **Burst duplicate**: a second read of the same rider (or unknown tag) less than 10
 seconds from one already stored, either way; it is the same pass and is ignored.
 Not the class's minimum lap time, which only flags fast laps on results.
+
+**RM TrackR registry**: the master list of RM TrackR transponders (by number) and
+RM TrackR readers (by machine ID) that RM sold. RM Roost only times units on it, so
+units bought straight from the factory don't work. Kept by the super admin only
+(Admin → RM TrackR Registry: paste or upload a packing list, set In stock / Sold /
+Retired, assign units to a club's rental pool, register readers). Rules in
+`lib/race-day-engine/src/trackrRegistry.ts`; the cloud checks it in
+`api-server/src/lib/trackrRegistry.ts`, the desktop in
+`local-server/src/lib/trackr-registry.ts` (downloaded in sync-pull). An unregistered
+read is refused before rider lookup and shown to the organizer as an alert.
+Passive RFID stickers and readers are not part of it. Super admins can give other users
+registry access (permission `trackr_registry`). A reader that sends reads but isn't
+registered goes on the **readers waiting for review** list (`trackr_reader_sightings`)
+and the registry managers are emailed. Online RM TrackR reads also need a paired
+sender's key (RM Connect sends it); the desktop checks a new reader once while
+online and then remembers it.

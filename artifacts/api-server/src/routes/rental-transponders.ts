@@ -1,8 +1,14 @@
 import { Router, type Response } from "express";
 import { db, eventsTable, registrationsTable, rentalTranspondersTable, ridersTable, usersTable } from "@workspace/db";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
-import { normalizeActiveTransponderIdentifier } from "../lib/riderTimingIdentity";
 import { reminderAvailability, reminderStatusText, sendRentalReminders, unreturnedRentals, type ReminderStatus } from "../lib/rentalReminders";
+import { assignToRentalPool } from "./trackr-registry";
+import { trackrTranspondersTable } from "@workspace/db";
+import { clearRegistryCache } from "../lib/trackrRegistry";
+
+/** Clubs can label units and mark them missing, returned or retired; only RM adds or removes them (owner, 2026-11-30). */
+export const RENTAL_POOL_RM_ONLY =
+  "Rental RM TrackR transponders are added to your pool by Rocky Mountain ATV/MC. Contact RM to add or remove units. You can still label them and mark them missing or retired.";
 
 /**
  * A club's rental transponder inventory (Admin → Rental Transponders).
@@ -108,29 +114,16 @@ router.post("/rental-transponders/remind-all", async (req, res) => {
   return res.json({ sent: results.filter(r => r.status === "sent").length, results });
 });
 
-// POST /rental-transponders — add units (one or many numbers)
+// POST /rental-transponders — add units (super admin only: registered RM TrackRs into this club's pool)
 router.post("/rental-transponders", async (req, res) => {
+  if (res.locals.callerIsSuperAdmin !== true) return res.status(403).json({ error: RENTAL_POOL_RM_ONLY });
   const clubId = await clubIdFor(req, res);
   if (clubId == null) return;
   const raw = req.body?.numbers;
-  const list: string[] = Array.isArray(raw) ? raw.map(String) : typeof raw === "string" ? raw.split(/[\s,;]+/) : [];
+  const list: string[] = Array.isArray(raw) ? raw.map(String) : typeof raw === "string" ? [raw] : [];
+  if (list.join("").trim() === "") return res.status(400).json({ error: "Enter at least one transponder number" });
   const label = typeof req.body?.label === "string" && req.body.label.trim() ? req.body.label.trim().slice(0, 60) : null;
-  const tokens = list.map(s => s.trim()).filter(Boolean);
-  if (tokens.length === 0) return res.status(400).json({ error: "Enter at least one transponder number" });
-  if (tokens.length > 500) return res.status(400).json({ error: "Add at most 500 units at a time" });
-
-  const invalid: string[] = [];
-  const numbers: string[] = [];
-  for (const t of tokens) {
-    const n = normalizeActiveTransponderIdentifier(t);
-    if (!n) invalid.push(t);
-    else if (!numbers.includes(n)) numbers.push(n);
-  }
-  const inserted = numbers.length === 0 ? [] : await db.insert(rentalTranspondersTable)
-    .values(numbers.map(n => ({ clubId, transponderNumber: n, label: numbers.length === 1 ? label : null })))
-    .onConflictDoNothing()
-    .returning({ id: rentalTranspondersTable.id });
-  return res.status(201).json({ added: inserted.length, alreadyListed: numbers.length - inserted.length, invalid });
+  return res.status(201).json(await assignToRentalPool(clubId, list, label));
 });
 
 // PATCH /rental-transponders/:id — label, notes, missing, retired
@@ -157,6 +150,7 @@ router.patch("/rental-transponders/:id", async (req, res) => {
 
 // DELETE /rental-transponders/:id — remove a unit that isn't out
 router.delete("/rental-transponders/:id", async (req, res) => {
+  if (res.locals.callerIsSuperAdmin !== true) return res.status(403).json({ error: RENTAL_POOL_RM_ONLY });
   const clubId = await clubIdFor(req, res);
   if (clubId == null) return;
   const id = Number(req.params.id);
@@ -167,7 +161,12 @@ router.delete("/rental-transponders/:id", async (req, res) => {
   if (current) {
     return res.status(409).json({ error: `This unit is out with ${current.riderName} (${current.eventName}). Mark it returned first, or retire it instead.` });
   }
-  await db.delete(rentalTranspondersTable).where(eq(rentalTranspondersTable.id, id));
+  await db.transaction(async (tx) => {
+    await tx.delete(rentalTranspondersTable).where(eq(rentalTranspondersTable.id, id));
+    await tx.update(trackrTranspondersTable).set({ clubId: null, updatedAt: new Date() })
+      .where(and(eq(trackrTranspondersTable.transponderNumber, unit.transponderNumber), eq(trackrTranspondersTable.clubId, clubId)));
+  });
+  clearRegistryCache();
   return res.status(204).end();
 });
 

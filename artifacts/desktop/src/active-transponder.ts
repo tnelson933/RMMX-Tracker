@@ -89,6 +89,8 @@ export interface ActiveTransponderPassingMetadata {
    */
   source: "f2000_tcp" | "f2000_rewind";
   timeSource: "f2000_device";
+  /** The reader's machine ID (RM TrackR registry: only registered readers are timed). */
+  machineId?: string;
 }
 
 export type ActiveTransponderPassingCallback = (
@@ -671,6 +673,7 @@ export class ActiveTransponderSession {
         deviceTimezone: getHostIanaTimezone(),
         source: "f2000_rewind",
         timeSource: "f2000_device",
+        machineId: this.machineId ?? undefined,
       });
       return;
     }
@@ -687,6 +690,7 @@ export class ActiveTransponderSession {
       deviceTimezone: getHostIanaTimezone(),
       source: "f2000_tcp",
       timeSource: "f2000_device",
+      machineId: this.machineId ?? undefined,
     });
   }
 

@@ -30,6 +30,8 @@ export interface ActiveTimingReceiptMetadata {
   source: "connector_live_tcp" | "connector_rewind";
   /** Resent by the RM TrackR after a dropout (rewindData), not read just now. */
   replayed?: boolean;
+  /** The reader's machine ID (RM TrackR registry: only registered readers are timed). */
+  machineId?: string | null;
 }
 
 export interface ActiveTimingReplay {
@@ -484,6 +486,7 @@ export class ActiveTransponderClient extends EventEmitter {
             deviceTimezone: getHostTimezone(),
             source: "connector_rewind",
             replayed: true,
+            machineId: this.machineId,
           } satisfies ActiveTimingReceiptMetadata);
           break;
         }
@@ -504,6 +507,7 @@ export class ActiveTransponderClient extends EventEmitter {
             receivedAt,
             deviceTimezone: getHostTimezone(),
             source: "connector_live_tcp",
+            machineId: this.machineId,
           } satisfies ActiveTimingReceiptMetadata);
         }
         break;

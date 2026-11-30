@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { trackrFieldProblem } from "../lib/trackr-registry";
 import { normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
 import { getDb } from "../db";
 import { isoTime, parseJson } from "../lib/cloud-shape";
@@ -189,6 +190,7 @@ router.post("/riders", (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = trackrFieldProblem(getDb(), normalizedTransponderId); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   const takenTrackr = profileNumberTaken(db, null, normalizedTransponderId, "trackr");
   if (takenTrackr) return res.status(409).json({ error: takenTrackr });
@@ -270,6 +272,7 @@ router.patch("/riders/:riderId", (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = trackrFieldProblem(getDb(), normalizedTransponderId); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   for (const [jsKey, dbCol] of Object.entries(fieldMap)) {
     if (req.body[jsKey] !== undefined) {
@@ -330,6 +333,7 @@ router.post("/riders/:riderId/transponders", (req, res) => {
   if (id == null) return;
   const input = parseTransponderInput(req.body ?? {});
   if (!input.ok) return res.status(400).json({ error: input.error });
+  if (input.kind === "trackr") { const registryProblem = trackrFieldProblem(getDb(), input.number); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   const db = getDb();
   const result = addRiderTransponder(db, id, input);
   if (!result.ok) return res.status(409).json({ error: result.error, ownerRiderId: result.ownerRiderId });

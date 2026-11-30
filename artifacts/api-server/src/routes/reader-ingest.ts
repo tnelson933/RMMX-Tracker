@@ -17,6 +17,7 @@
  *   time_check     → records an arrival note (split time) against the check
  */
 import { teamTagRider } from "../lib/teams";
+import { gateTrackrRead } from "../lib/trackrRegistry";
 import { riderIdForTransponder } from "../lib/riderTransponders";
 import express, { Router } from "express";
 import { db } from "@workspace/db";
@@ -216,6 +217,7 @@ router.post("/timing/readers/:token/active/crossing", async (req, res) => {
     if (await isSplitReader(reader.id)) {
       return res.status(409).json({ ok: false, message: "Split readers only record sector times during a moto" });
     }
+    res.locals.ingestReader = { type: reader.type, name: reader.name };
     return handleFacilityCrossing(req, res, reader.clubId);
   }
   if (!moto) return res.status(409).json({ ok: false, message: "No moto in progress" });
@@ -223,15 +225,18 @@ router.post("/timing/readers/:token/active/crossing", async (req, res) => {
   const tags = tagsFromPayload(req.body);
   const isActive = reader.type === "active_transponder";
   let recorded = 0;
+  let refused = 0;
   for (const tag of tags) {
     recordTagSeen(reader.clubId, tag.rfidNumber.toUpperCase());
+    const gate = await gateTrackrRead(reader.clubId, { tag: tag.rfidNumber, source: (req.body as any)?.source, machineId: (req.body as any)?.machineId, readerType: reader.type, where: reader.name }, { paired: true });
+    if (!gate.ok) { refused++; continue; }
     const receivedAt = new Date();
     const crossingTime = canonicalizeCrossingTimestamp(tag.time ?? receivedAt, receivedAt, { source: "reader_split_direct", readerId: reader.id });
     const riderId = await resolveRider(tag.rfidNumber, moto.eventId, isActive);
     const result = await recordSplitLocked({ eventId: moto.eventId, motoId: moto.id, split, readerId: reader.id, rfidNumber: tag.rfidNumber, riderId, crossingTime });
     if (result.recorded) recorded++;
   }
-  return res.json({ ok: true, processed: tags.length, recorded, split: split.label });
+  return res.json({ ok: true, processed: tags.length, recorded, refused, split: split.label });
 });
 
 // POST /timing/readers/:token/ping — connectivity test for a per-reader URL.
@@ -300,6 +305,10 @@ router.post("/timing/readers/:token/crossing", express.text({ type: "text/*" }),
 
   // 2. Update last-seen (fire-and-forget)
   markReaderSeen(reader.id);
+
+  // RM TrackR registry, before any routing or rider lookup.
+  const gate = await gateTrackrRead(reader.clubId, { tag: String(body.rfidNumber), source: body.source ?? body.timeSource, machineId: (body as any).machineId, readerType: reader.type, where: reader.name }, { paired: true });
+  if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, message: gate.message });
 
   const serverReceivedAt = new Date();
   const isActiveTransponderReader =

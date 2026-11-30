@@ -1500,6 +1500,7 @@ export class SyncEngine {
       teamMembers?: Record<string, unknown>[];
       clubSellItems?: Record<string, unknown>[];
       rentalTransponders?: Record<string, unknown>[];
+      trackrRegistry?: { transponders?: unknown; readers?: unknown };
       readers?: Record<string, unknown>[];
       addonPayments?: Record<string, unknown>[];
       tracks?: Record<string, unknown>[];
@@ -1558,6 +1559,8 @@ export class SyncEngine {
             )
             .run(table, now);
         }
+        // RM TrackR registry: the local server only times registered units.
+        if (data.trackrRegistry) totalChanged += this.applyPulledRegistry(data.trackrRegistry);
         // After riders: every transponder each pulled rider owns (cloud 1.0.129+ sends them).
         if (Array.isArray(data.riderTransponders)) {
           totalChanged += this.applyPulledTransponders(data.riders ?? [], data.riderTransponders);
@@ -2149,6 +2152,41 @@ export class SyncEngine {
    * (same rule as the riders upsert). A number the cloud now gives this rider
    * is taken from another local rider only when that rider has no unpushed edits.
    */
+  /**
+   * Replace the local RM TrackR registry (same tables and rules as the local
+   * server's lib/trackr-registry.ts applyPulledRegistry; keep them in step).
+   */
+  private applyPulledRegistry(snapshot: { transponders?: unknown; readers?: unknown }): number {
+    if (!Array.isArray(snapshot.transponders) || !Array.isArray(snapshot.readers)) return 0;
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS trackr_registry (
+        kind TEXT NOT NULL CHECK (kind IN ('transponder', 'reader')),
+        value TEXT NOT NULL,
+        PRIMARY KEY (kind, value)
+      );
+      CREATE TABLE IF NOT EXISTS trackr_registry_meta (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        pulled_at TEXT NOT NULL
+      );
+    `);
+    const transponders = (snapshot.transponders as unknown[])
+      .map((n) => (typeof n === "string" ? n.trim().toLowerCase() : ""))
+      .filter((n) => /^[0-9a-f]{1,9}$/.test(n));
+    const readers = (snapshot.readers as unknown[])
+      .map((m) => (typeof m === "string" || typeof m === "number" ? String(m).trim().toUpperCase() : ""))
+      .filter((m) => /^[A-Z0-9][A-Z0-9_.:-]{0,63}$/.test(m));
+    const insert = this.db.prepare("INSERT OR IGNORE INTO trackr_registry (kind, value) VALUES (?, ?)");
+    this.db.transaction(() => {
+      this.db.prepare("DELETE FROM trackr_registry").run();
+      for (const n of transponders) insert.run("transponder", n);
+      for (const m of readers) insert.run("reader", m);
+      this.db.prepare(
+        "INSERT INTO trackr_registry_meta (id, pulled_at) VALUES (1, datetime('now')) ON CONFLICT(id) DO UPDATE SET pulled_at = excluded.pulled_at",
+      ).run();
+    })();
+    return 0; // Reference data: not counted as club changes.
+  }
+
   private applyPulledTransponders(pulledRiders: Record<string, unknown>[], rows: Record<string, unknown>[]): number {
     if (this.localColumns("rider_transponders").size === 0) return 0;
     const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");

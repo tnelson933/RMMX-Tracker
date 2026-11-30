@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { trackrFieldProblem } from "../lib/trackr-registry";
 import { normalizeActiveTransponderIdentifier, parseCashTendered } from "@workspace/api-zod";
 import { getDb, parseBool, parseJsonArr } from "../db";
 import { resolveRegistrationRider } from "../registration-rider";
@@ -112,6 +113,7 @@ router.post("/events/:eventId/registrations", (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = trackrFieldProblem(getDb(), normalizedTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   const db = getDb();
 
@@ -209,6 +211,7 @@ router.patch("/registrations/:registrationId", (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = trackrFieldProblem(getDb(), normalizedTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   // Same input checks and wording as the website.
   const oneOf = (field: string, allowed: string[]) =>

@@ -1,4 +1,5 @@
 import { parseTeamInput, saveTeamRoster, teamRegistrationId, listTeamMembers } from "../lib/group-teams";
+import { trackrFieldProblem } from "../lib/trackr-registry";
 import { Router } from "express";
 import { normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
 import { getDb } from "../db";
@@ -640,6 +641,7 @@ router.post("/events/:eventId/registrations", (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = trackrFieldProblem(getDb(), normalizedTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   // Same checks, in the same order, as the website's handler.
   const eventData = db.prepare("SELECT * FROM events WHERE id = ?").get(eventId) as any;

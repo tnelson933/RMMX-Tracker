@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { createHash } from "crypto";
 import { db } from "@workspace/db";
 import {
@@ -360,6 +361,7 @@ router.post("/rider/registrations/:regId/transponder", requireRiderAuth, async (
   const { rider, event } = owned;
   const number = normalizeActiveTransponderIdentifier(String(req.body?.transponderNumber ?? ""));
   if (!number) return res.status(400).json({ error: "Enter the ID printed on your transponder (up to 9 numbers or letters A–F)." });
+  { const registryProblem = await trackrFieldProblem(number); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   const others = await db.select({ riderId: registrationsTable.riderId }).from(registrationsTable).where(and(
     eq(registrationsTable.eventId, event.id),

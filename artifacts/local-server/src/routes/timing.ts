@@ -1,4 +1,5 @@
 import { teamTagRider } from "../lib/group-teams";
+import { clearRegistryAlerts, gateTrackrRead, registryAlerts, verifyReader } from "../lib/trackr-registry";
 import { recordTagsInPayload, scannerOpen } from "../lib/recentTags";
 import { Router } from "express";
 import { pickEnduroGate } from "@workspace/api-zod";
@@ -1085,6 +1086,17 @@ router.post("/timing/crossing", rejectForeignBrowserIngest, (req, res) => {
   }
 });
 
+// GET /timing/registry-alerts — unregistered RM TrackR transponders/readers seen by this computer's readers
+router.get("/timing/registry-alerts", (_req, res) => res.json(registryAlerts()));
+router.delete("/timing/registry-alerts", (_req, res) => { clearRegistryAlerts(); return res.status(204).end(); });
+
+// GET /trackr-registry/reader-check?machineId=&where= — Reader Setup's one-time
+// check of an RM TrackR reader (verified / not_registered / offline).
+router.get("/trackr-registry/reader-check", async (req, res) => {
+  const where = typeof req.query.where === "string" ? req.query.where.slice(0, 80) : null;
+  return res.json({ state: await verifyReader(getDb(), req.query.machineId, where) });
+});
+
 // POST /timing/active/crossing?clubId=N — stable facility endpoint
 // Accepts all hardware formats: Generic JSON bridge, Impinj R700, Zebra FX7500
 // In the local server, clubId is accepted for compatibility but ignored (only one club).
@@ -1153,6 +1165,11 @@ router.post("/timing/active/crossing", rejectForeignBrowserIngest, (req, res) =>
   if (!rfidNumber) {
     return res.status(400).json({ error: "Cannot extract tag/transponder ID — expected rfidNumber, transponder, transponderId, Impinj events[], or Zebra tags[]" });
   }
+  // RM TrackR registry: before any rider lookup; refused reads aren't stored.
+  {
+    const gate = gateTrackrRead(getDb(), { tag: String(rfidNumber), source: body?.source, machineId: body?.machineId, where: body?.readerName ?? null });
+    if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, error: gate.message, message: gate.message });
+  }
   const rawTime = body?.crossingTime ?? body?.passingTime ?? body?.timestamp ?? body?.passTime;
   const crossingTime = canonicalizeDirectActiveTimestamp(rawTime, body, "active_generic_ingest");
 
@@ -1219,6 +1236,10 @@ router.post("/timing/transponder-crossing", rejectForeignBrowserIngest, (req, re
   const body = req.body as any;
   const transponder: string | undefined = body?.transponder ?? body?.rfidNumber ?? body?.transponderId ?? body?.id;
   if (!transponder) return res.status(400).json({ error: "Missing transponder field — expected 'transponder', 'rfidNumber', or 'transponderId'" });
+  {
+    const gate = gateTrackrRead(getDb(), { tag: String(transponder), source: body?.source, machineId: body?.machineId, where: body?.readerName ?? null });
+    if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, error: gate.message, message: gate.message });
+  }
   const rawTime = body?.passingTime ?? body?.crossingTime ?? body?.timestamp ?? body?.passTime;
   const crossingTime = canonicalizeDirectActiveTimestamp(rawTime, body, "legacy_active_ingest");
   const moto = getActiveMotoForEvent(eventId);
