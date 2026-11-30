@@ -1,8 +1,8 @@
 // Series standings, computed exactly as the website does
 // (api-server/src/lib/seriesStandings.ts). Keep the two in step.
 import { getDb } from "../db";
-import { formulaPoints } from "./safeFormula";
-import { AMA_POINTS, compareOverall, countFinishes, isLowerBetter, motoStatus, olympicPenalty, overallPositions, type OverallRow } from "./overallOrder";
+import { formulaPoints } from "@workspace/race-day-engine/safe-formula";
+import { AMA_POINTS, compareOverall, countFinishes, isLowerBetter, motoStatus, olympicPenalty, overallPositions, type OverallRow } from "@workspace/race-day-engine/overall-order";
 import { parseJson } from "./cloud-shape";
 
 type SeriesRow = { id: number; club_id: number; event_ids: string | null; scoring_table_id: number | null };

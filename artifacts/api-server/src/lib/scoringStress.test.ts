@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildEventOverall } from "@workspace/api-zod";
-import { scoreMotoRows, type MotoScoringSettings } from "./motoPoints";
-import { AMA_POINTS, compareOverall, olympicPenalty, overallPositions } from "./overallOrder";
+import { scoreMotoRows, type MotoScoringSettings } from "@workspace/race-day-engine/points";
+import { AMA_POINTS, compareOverall, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
 import { buildSeriesStandings, type SeriesMotoRow, type SeriesResultRow } from "./seriesStandingsCore";
 
 const NAMES: Record<number, string> = { 10: "Alex", 20: "Blake", 30: "Casey", 40: "Drew", 50: "Eli", 60: "Finn" };

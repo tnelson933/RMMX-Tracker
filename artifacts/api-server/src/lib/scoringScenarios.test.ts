@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compareStandings, computeFinishAt, scoreRider, type ScoringMoto } from "./lapScoring";
-import { AMA_POINTS, compareOverall, olympicPenalty, overallPositions } from "./overallOrder";
-import { motoNeedsScoringAfterPush, scoreMotoRows, scoringFormatChanged, type MotoScoringSettings } from "./motoPoints";
+import { AMA_POINTS, compareOverall, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
+import { motoNeedsScoringAfterPush, scoreMotoRows, scoringFormatChanged, type MotoScoringSettings } from "@workspace/race-day-engine/points";
 import { buildSeriesStandings, orderSeriesRounds, type SeriesMotoRow, type SeriesResultRow } from "./seriesStandingsCore";
 import { buildEventOverall } from "../../../../lib/api-zod/src/eventOverall";
 

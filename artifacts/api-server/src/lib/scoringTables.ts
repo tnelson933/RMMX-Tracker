@@ -1,6 +1,6 @@
 import { db, pointsTablesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { evaluateFormula } from "./safeFormula";
+import { evaluateFormula } from "@workspace/race-day-engine/safe-formula";
 
 export const SCORING_METHODS = ["highest_points", "lowest_positions", "per_rider", "formula"] as const;
 
@@ -44,7 +44,7 @@ export function formulaError(formula: unknown): string | null {
 }
 
 // The points rules are pure and live in lib/motoPoints.ts.
-export { FALLBACK_POINTS, calcPoints } from "./motoPoints";
+export { FALLBACK_POINTS, calcPoints } from "@workspace/race-day-engine/points";
 
 /** A series' scoring table settings, or the default 25-22-20... scale. */
 export async function loadSeriesScoring(scoringTableId: number | null): Promise<{

@@ -1,7 +1,7 @@
 import { teamsForRiders, teamMotoBreakdown, teamRegistrationId } from "../lib/teams";
 import { checkBirthDate, isEmail } from "../lib/validateInput";
 import { releaseCompCodeIfCheckoutInactive } from "./registrations";
-import { isLowerBetter } from "../lib/overallOrder";
+import { isLowerBetter } from "@workspace/race-day-engine/overall-order";
 import { loadSeriesScoring } from "../lib/scoringTables";
 import { computeSeriesStandings } from "../lib/seriesStandings";
 import { riderSeriesEntries, sortRiderSeries, type RiderSeriesEntry } from "../lib/riderSeriesCore";

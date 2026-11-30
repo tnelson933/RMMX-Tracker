@@ -1,32 +1,12 @@
-// The website's rule that a race only counts toward a series scored the same
-// way, and its re-scoring of finished races when the scoring changes
-// (api-server/src/lib/seriesScoringMatch.ts, lib/motoPoints.ts, routes/points-tables.ts).
-// Keep the two in step.
+// The desktop's loading for the rule that a race only counts toward a series
+// scored the same way (the rule itself is in the race-day engine, shared with
+// the website's api-server/src/lib/seriesScoringMatch.ts), and the finished
+// races to score again when the scoring changes.
 import { getDb } from "../db";
-import { AMA_POINTS } from "./overallOrder";
+import { SCORING_STYLE_MISMATCH, scoringStylesMatch, type ScoringStyle } from "@workspace/race-day-engine/points";
 import { parseJson } from "./cloud-shape";
 
-export const SCORING_STYLE_MISMATCH =
-  "This points scoring style does not match the series you have selected. Please update the points scoring style or remove the series this race is tied to.";
-
-export interface ScoringStyle {
-  scoringMethod: string;
-  pointsScale: number[];
-  scoringFormula: string | null;
-  mainEventOnly: boolean;
-}
-
-/** Do two scoring styles give every finish the same points? (cloud scoringStylesMatch) */
-export function scoringStylesMatch(a: ScoringStyle, b: ScoringStyle): boolean {
-  const norm = (s: ScoringStyle) => {
-    const known = ["highest_points", "lowest_positions", "per_rider", "formula"].includes(s.scoringMethod);
-    const method = known ? s.scoringMethod : "highest_points";
-    let scale = method === "highest_points" || method === "lowest_positions" ? [...(known ? s.pointsScale ?? [] : AMA_POINTS)] : [];
-    if (method === "highest_points") while (scale.length && scale[scale.length - 1] === 0) scale = scale.slice(0, -1);
-    return JSON.stringify([method, scale, method === "formula" ? (s.scoringFormula ?? "").replace(/\s+/g, "") : "", !!s.mainEventOnly]);
-  };
-  return norm(a) === norm(b);
-}
+export { SCORING_STYLE_MISMATCH, scoringStylesMatch, type ScoringStyle };
 
 const tableId = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
 

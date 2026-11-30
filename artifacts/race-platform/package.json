@@ -53,6 +53,7 @@
     "@workspace/api-client-react": "workspace:*",
     "@workspace/api-zod": "workspace:*",
     "@workspace/pricing": "workspace:*",
+    "@workspace/race-day-engine": "workspace:*",
     "@workspace/rider-insights": "workspace:*",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",

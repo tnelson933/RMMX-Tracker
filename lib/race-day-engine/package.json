@@ -5,6 +5,9 @@
   "type": "module",
   "description": "Race-day rules (points, timing, lineups, event status) shared by the cloud API and the desktop's offline server.",
   "exports": {
+    "./points": "./src/points.ts",
+    "./overall-order": "./src/overallOrder.ts",
+    "./safe-formula": "./src/safeFormula.ts",
     "./points-fixtures": "./src/points.fixtures.ts"
   }
 }

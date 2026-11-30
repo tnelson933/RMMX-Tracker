@@ -5,8 +5,8 @@
  * api-server/src/lib/pointsCharacterization.test.ts) and the desktop's
  * (SQLite, local-server/src/routes/pointsCharacterization.test.ts), each side's
  * "score this race" runs, and the stored points are compared with `expected`.
- * Where today's two servers disagree, `cloud` / `desktop` pin each side's
- * current answer so the difference is visible until the owner decides.
+ * Both servers now score through the race-day engine; `cloud` / `desktop`
+ * would pin a side's own answer if they ever had to differ (none do).
  *
  * Pure data: no imports, so both servers' tests can load it.
  */
@@ -262,7 +262,7 @@ export const POINTS_FIXTURES: PointsFixture[] = [
     expected: { a1: 0, a2: 25, b1: 22, b2: 0, c1: 0, c2: 0, d1: 0, d2: 25 },
   },
   {
-    name: "Enduro tests in an event not marked as an enduro",
+    name: "Enduro tests in an event not marked as an enduro are still scored",
     table: null,
     raceStyle: "motocross",
     motos: [{ key: "t1", type: "enduro_test", motoNumber: 1, lapCount: 1, raceClass: "All Classes" }],
@@ -272,9 +272,7 @@ export const POINTS_FIXTURES: PointsFixture[] = [
       { key: "b1", moto: "t1", rider: 2, raceClass: "Pro", position: 2, laps: [110_000], points: null },
     ],
     score: "t1",
-    // The website scores any enduro test; the desktop only scores enduro tests
-    // when the event's race style is "enduro".
-    cloud: { a1: 25, b1: 22 },
-    desktop: { a1: null, b1: null },
+    // Owner 2026-11-30: score them on both (the desktop used to skip them).
+    expected: { a1: 25, b1: 22 },
   },
 ];

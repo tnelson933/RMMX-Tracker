@@ -52,7 +52,7 @@ import { rentalTranspondersTable } from "@workspace/db";
 import { newOrgPushContext, ORG_PUSH_CAPABILITY, pushOrgAfterEvents, pushOrgBeforeEvents, usableCategoryId, usableScoringTableId, type OrgPushContext } from "../lib/desktopOrgPush";
 import { rentalsOut } from "./rental-transponders";
 import { recalculateSeriesPoints, scoreMotoPoints } from "./results";
-import { motoNeedsScoringAfterPush, positionsNeedSorting } from "../lib/motoPoints";
+import { motoNeedsScoringAfterPush, positionsNeedSorting } from "@workspace/race-day-engine/points";
 import { rescoreUsers } from "./points-tables";
 
 const router = Router();

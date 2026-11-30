@@ -3,7 +3,7 @@ import { eventsTable, motosTable, pointsTablesTable, raceResultsTable, ridersTab
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { buildEnduroEventOverall, buildEventOverall } from "@workspace/api-zod";
 import type { EnduroOverallTestInfo, EventOverallRider } from "@workspace/api-zod";
-import { compareOverall, isLowerBetter, olympicPenalty, overallPositions } from "./overallOrder";
+import { compareOverall, isLowerBetter, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
 import { fetchEnduoPenaltyMap, loadEnduroRiderClasses } from "../routes/enduro-scoring";
 
 /** Whether the event's scoring table is Olympic (lowest total wins). */

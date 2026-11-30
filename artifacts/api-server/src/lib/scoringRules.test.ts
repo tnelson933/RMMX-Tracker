@@ -4,9 +4,8 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-import { AMA_POINTS } from "./overallOrder";
-import { scoreMotoRows, scoringStylesMatch, type ScoringStyle } from "./motoPoints";
+import { AMA_POINTS } from "@workspace/race-day-engine/overall-order";
+import { scoreMotoRows, scoringStylesMatch, type ScoringStyle } from "@workspace/race-day-engine/points";
 import { fingerprintsByRider, resultsFingerprint, ridersToNotify } from "./resultsNotifyCore";
 import { riderSeriesEntries, sortRiderSeries } from "./riderSeriesCore";
 import { buildSeriesStandings } from "./seriesStandingsCore";
@@ -34,19 +33,6 @@ test("scoring styles match only when every finish would score the same", () => {
   assert.equal(scoringStylesMatch(style("per_rider"), none), false);
   assert.equal(scoringStylesMatch(style("formula", [], { scoringFormula: "riders - position + 1" }), style("formula", [], { scoringFormula: "riders-position+1" })), true);
   assert.equal(scoringStylesMatch(style("formula", [], { scoringFormula: "100 / position" }), style("formula", [], { scoringFormula: "riders - position" })), false);
-});
-
-test("the desktop's copy of the scoring-style rule and message matches the website's", () => {
-  const cloud = readFileSync(new URL("./motoPoints.ts", import.meta.url), "utf8");
-  const local = readFileSync(new URL("../../../local-server/src/lib/scoringStyle.ts", import.meta.url), "utf8");
-  const body = (src: string) => src.slice(src.indexOf("const norm = (s: ScoringStyle)"), src.indexOf("return norm(a) === norm(b);"))
-    .replace(/FALLBACK_POINTS/g, "AMA_POINTS");
-  assert.ok(body(cloud).length > 100);
-  assert.equal(body(local), body(cloud));
-  const message = (path: string) => /SCORING_STYLE_MISMATCH =\s*"([^"]+)"/.exec(readFileSync(new URL(path, import.meta.url), "utf8"))?.[1];
-  assert.equal(message("../../../local-server/src/lib/scoringStyle.ts"), message("./seriesScoringMatch.ts"));
-  assert.equal(message("./seriesScoringMatch.ts"),
-    "This points scoring style does not match the series you have selected. Please update the points scoring style or remove the series this race is tied to.");
 });
 
 // ── Combined starts ──────────────────────────────────────────────────────────
@@ -171,7 +157,7 @@ test("the tiles show the series the rider ranks highest in; 2nd of 30 beats 2nd 
 // ── Desktop uploads: a complete finishing order is kept as sent ──────────────
 
 test("a complete order from the desktop is kept; an unfinished one is worked out again", async () => {
-  const { positionsNeedSorting } = await import("./motoPoints");
+  const { positionsNeedSorting } = await import("@workspace/race-day-engine/points");
   assert.equal(positionsNeedSorting([1, 2, 3, 4]), false);
   assert.equal(positionsNeedSorting([3, 1, 2]), false);        // any row order
   assert.equal(positionsNeedSorting([]), false);

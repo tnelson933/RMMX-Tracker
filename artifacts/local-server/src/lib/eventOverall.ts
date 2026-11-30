@@ -6,7 +6,7 @@
 import { buildEnduroEventOverall, buildEventOverall } from "@workspace/api-zod";
 import type { EnduroEventResultRow, EventOverall } from "@workspace/api-zod";
 import { getDb, parseJson } from "../db";
-import { compareOverall, isLowerBetter, olympicPenalty, overallPositions } from "./overallOrder";
+import { compareOverall, isLowerBetter, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
 import { fetchEnduroPenaltyMap, loadEnduroRiderClasses } from "./enduroScoring";
 
 /** Whether the event's scoring table is Olympic (lowest total wins). */
@@ -44,6 +44,26 @@ function loadResults(motoIds: number[]): EnduroEventResultRow[] {
   }));
 }
 
+/** Finished enduro tests of an event, in running order (a missing test number sorts last, as in PostgreSQL). */
+function finishedEnduroTests(eventId: number) {
+  return (getDb().prepare(
+    `SELECT id, name, moto_number, lap_count, results_finalized_at FROM motos
+      WHERE event_id = ? AND status = 'completed' AND type = 'enduro_test'
+      ORDER BY moto_number IS NULL, moto_number, id`,
+  ).all(eventId) as Array<{ id: number; name: string; moto_number: number | null; lap_count: number | null; results_finalized_at: string | null }>)
+    .map((m) => ({ id: m.id, name: m.name, motoNumber: m.moto_number, lapCount: m.lap_count, resultsFinalizedAt: m.results_finalized_at }));
+}
+
+/**
+ * Enduro overall of an event from its finished enduro tests, whatever the
+ * event's race style (the cloud's computeEnduroEventOverall). Used for enduro points.
+ */
+export function computeEnduroEventOverall(eventId: number) {
+  const tests = finishedEnduroTests(eventId);
+  if (tests.length === 0) return buildEnduroEventOverall(tests, [], new Map(), new Map());
+  return buildEnduroEventOverall(tests, loadResults(tests.map((t) => t.id)), loadEnduroRiderClasses(eventId), fetchEnduroPenaltyMap(eventId));
+}
+
 /**
  * Overall standings per class for an event, from its finished races (practice
  * excluded); an enduro event is ranked by total time over its finished tests.
@@ -60,16 +80,7 @@ export function computeEventOverall(eventId: number): EventOverall {
       ORDER BY moto_number IS NULL, moto_number, id`,
   ).all(eventId) as Array<{ id: number; name: string; type: string | null; moto_number: number | null; lap_count: number | null; results_finalized_at: string | null }>;
 
-  if (enduro) {
-    const tests = motos.map((m) => ({
-      id: m.id, name: m.name, motoNumber: m.moto_number, lapCount: m.lap_count, resultsFinalizedAt: m.results_finalized_at,
-    }));
-    if (tests.length === 0) return { ...buildEnduroEventOverall(tests, [], new Map(), new Map()), lowerIsBetter };
-    return {
-      ...buildEnduroEventOverall(tests, loadResults(tests.map((t) => t.id)), loadEnduroRiderClasses(eventId), fetchEnduroPenaltyMap(eventId)),
-      lowerIsBetter,
-    };
-  }
+  if (enduro) return { ...computeEnduroEventOverall(eventId), lowerIsBetter };
 
   if (motos.length === 0) return { classes: [], hasPoints: false, lowerIsBetter };
   const motoIds = motos.map((m) => m.id);

@@ -23,6 +23,9 @@
     },
     {
       "path": "../../lib/pricing"
+    },
+    {
+      "path": "../../lib/race-day-engine"
     }
   ]
 }

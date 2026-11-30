@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getDb } from "../db";
-import { evaluateFormula } from "../lib/safeFormula";
+import { evaluateFormula } from "@workspace/race-day-engine/safe-formula";
 import { newDesktopId } from "../lib/desktop-ids";
 import { isoTime } from "../lib/cloud-shape";
 import { rescoreEvents } from "./results";

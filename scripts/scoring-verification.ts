@@ -6,8 +6,8 @@
  *   cd scripts && ./node_modules/.bin/tsx scoring-verification.ts [output.html]
  */
 import { writeFileSync } from "node:fs";
-import { scoreMotoRows, type MotoScoringSettings } from "../artifacts/api-server/src/lib/motoPoints";
-import { AMA_POINTS, compareOverall, olympicPenalty, overallPositions } from "../artifacts/api-server/src/lib/overallOrder";
+import { scoreMotoRows, type MotoScoringSettings } from "../lib/race-day-engine/src/points";
+import { AMA_POINTS, compareOverall, olympicPenalty, overallPositions } from "../lib/race-day-engine/src/overallOrder";
 import { buildSeriesStandings, type SeriesMotoRow, type SeriesResultRow } from "../artifacts/api-server/src/lib/seriesStandingsCore";
 import { buildEventOverall } from "../lib/api-zod/src/eventOverall";
 

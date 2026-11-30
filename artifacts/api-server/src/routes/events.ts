@@ -17,7 +17,7 @@ import { missingWaiverSetup } from "../lib/waiverSettings";
 import { callerOwnsClub } from "../middleware/accessControl";
 import { eventTimingTags, eventsTimingTags } from "../lib/eventTimingTags";
 import { cardPaymentsBlocked } from "../lib/stripePayments";
-import { scoringFormatChanged } from "../lib/motoPoints";
+import { scoringFormatChanged } from "@workspace/race-day-engine/points";
 import { SCORING_STYLE_MISMATCH, eventMismatchesSeries, seriesIdsInMap, seriesOfEvent } from "../lib/seriesScoringMatch";
 
 const router = Router();

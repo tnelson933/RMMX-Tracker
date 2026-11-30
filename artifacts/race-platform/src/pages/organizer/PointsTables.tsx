@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { AMA_POINTS } from "@/lib/overallOrder";
+import { AMA_POINTS } from "@workspace/race-day-engine/overall-order";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListPointsTables,

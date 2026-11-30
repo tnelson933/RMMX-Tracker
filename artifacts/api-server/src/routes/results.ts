@@ -10,10 +10,10 @@ import { raceResultsTable, motosTable, ridersTable, eventPublicationTable, regis
 import { eq, and, inArray, ne, isNull, isNotNull, sql, desc } from "drizzle-orm";
 import { motoCounts, seriesScope } from "../lib/seriesStandings";
 import { calcPoints, loadSeriesScoring } from "../lib/scoringTables";
-import { scoreMotoRows } from "../lib/motoPoints";
-import { isLowerBetter, olympicPenalty } from "../lib/overallOrder";
+import { enduroEventAwards, missingPlaceMessage, motoScoring, resultsMissingPlace, scoreMoto, scoreMotoRows, scoringSettings } from "@workspace/race-day-engine/points";
+import { isLowerBetter, olympicPenalty } from "@workspace/race-day-engine/overall-order";
 import { logger } from "../lib/logger";
-import { formulaPoints } from "../lib/safeFormula";
+import { formulaPoints } from "@workspace/race-day-engine/safe-formula";
 import { notifyFollowersOfResults } from "../lib/riderCareer";
 import { callerOwnsClub } from "../middleware/accessControl";
 import { withMotoLock } from "./timing";
@@ -330,40 +330,19 @@ router.get("/events/:eventId/results", async (req, res) => {
   })));
 });
 
-/** The event's points table and the club's auto-DNF settings. */
+/** The event's points table and the club's auto-DNF settings (rules: race-day engine scoringSettings). */
 async function loadScoringSettings(eventId: number) {
   const [event] = await db.select({ scoringTableId: eventsTable.scoringTableId, clubId: eventsTable.clubId })
     .from(eventsTable)
     .where(eq(eventsTable.id, eventId));
-
-  let scoringMethod = "fallback";
-  let pointsScale: number[] = [];
-  let scoringFormula: string | null = null;
-  let mainEventOnly = false;
-  let autoDnfEnabled = false;
-  let autoDnfThreshold = 75;
-
-  if (event?.scoringTableId) {
-    const [table] = await db.select().from(pointsTablesTable)
-      .where(eq(pointsTablesTable.id, event.scoringTableId));
-    if (table) {
-      scoringMethod  = table.scoringMethod;
-      pointsScale    = (table.pointsScale as number[]) ?? [];
-      scoringFormula = table.scoringFormula ?? null;
-      mainEventOnly  = table.mainEventOnly;
-    }
-  }
-
-  // Auto DNF is a club-level setting — applies to all races regardless of scoring table
-  if (event?.clubId) {
-    const [club] = await db.select({ autoDnfEnabled: clubsTable.autoDnfEnabled, autoDnfThreshold: clubsTable.autoDnfThreshold })
-      .from(clubsTable).where(eq(clubsTable.id, event.clubId));
-    if (club) {
-      autoDnfEnabled = club.autoDnfEnabled ?? false;
-      autoDnfThreshold = club.autoDnfThreshold ?? 75;
-    }
-  }
-  return { scoringMethod, pointsScale, scoringFormula, mainEventOnly, autoDnfEnabled, autoDnfThreshold };
+  const [table] = event?.scoringTableId
+    ? await db.select().from(pointsTablesTable).where(eq(pointsTablesTable.id, event.scoringTableId))
+    : [];
+  const [club] = event?.clubId
+    ? await db.select({ autoDnfEnabled: clubsTable.autoDnfEnabled, autoDnfThreshold: clubsTable.autoDnfThreshold })
+      .from(clubsTable).where(eq(clubsTable.id, event.clubId))
+    : [];
+  return scoringSettings(table ?? null, club ?? null);
 }
 
 /**
@@ -392,15 +371,18 @@ function awardSeriesPoints(eventId: number, raceClass: string, motoId: number): 
 }
 
 /**
- * Points for a moto from its stored finishing order, the same way a manual
- * results save scores them. Used when a moto finishes on live timing, so the
- * results, the public page and series standings get points without the
- * organizer having to open Enter Results and press Save.
+ * Points for a moto from its stored finishing order (race-day engine), the
+ * same way the desktop scores them. Used when a moto finishes on live timing,
+ * is finalized, or has a lap removed after finishing, so the results, the
+ * public page and series standings get points without the organizer having
+ * to open Enter Results and press Save.
  */
 export async function scoreMotoPoints(motoId: number): Promise<void> {
   const [moto] = await db.select().from(motosTable).where(eq(motosTable.id, motoId));
-  if (!moto || moto.type === "practice") return;
-  if (moto.type === "enduro_test") return scoreEnduroEventPoints(moto.eventId);
+  if (!moto) return;
+  const how = motoScoring(moto.type);
+  if (how === "none") return;
+  if (how === "enduro_event") return scoreEnduroEventPoints(moto.eventId);
   const rows = await db.select().from(raceResultsTable).where(eq(raceResultsTable.motoId, motoId));
   if (rows.length === 0) return;
   const settings = await loadScoringSettings(moto.eventId);
@@ -439,29 +421,10 @@ export async function scoreEnduroEventPoints(eventId: number): Promise<void> {
     .where(inArray(raceResultsTable.motoId, testIds))
     .orderBy(desc(motosTable.motoNumber), desc(motosTable.id));
 
-  for (const cls of overall.classes) {
-    const scored = cls.riders.filter(r => r.enduro && r.enduro.status !== "dq" && r.enduro.status !== "no_time");
-    for (const rider of cls.riders) {
-      const ranked = rider.enduro != null && rider.enduro.status !== "dq" && rider.enduro.status !== "no_time";
-      const award = ranked ? calcPoints({
-        position: rider.position,
-        dnf: false,
-        dns: false,
-        totalStarters: scored.length,
-        classSize: cls.riders.length,
-        scoringMethod: settings.scoringMethod,
-        pointsScale: settings.pointsScale,
-        scoringFormula: settings.scoringFormula,
-        mainEventOnly: false,
-        motoType: "main",
-      }) : 0;
-      const mine = rows.filter(r => r.riderId === rider.riderId); // latest test first
-      const carrier = mine.find(r => !r.dnf && !r.dns) ?? mine[0];
-      for (const r of mine) {
-        const points = r === carrier ? award : 0;
-        if (r.points !== points) await db.update(raceResultsTable).set({ points }).where(eq(raceResultsTable.id, r.id));
-      }
-    }
+  const awards = enduroEventAwards(overall.classes, rows, settings);
+  for (const r of rows) {
+    const points = awards.get(r.id);
+    if (points !== undefined && r.points !== points) await db.update(raceResultsTable).set({ points }).where(eq(raceResultsTable.id, r.id));
   }
   for (const cls of overall.classes) awardSeriesPoints(eventId, cls.raceClass, testIds[0]);
 }
@@ -486,20 +449,18 @@ router.post("/events/:eventId/results", async (req, res) => {
     return enduroClasses.get(Number(r.riderId)) ?? (sent && sent !== ENDURO_ALL_CLASSES ? sent : raceClass);
   };
 
-  const { scoringMethod, pointsScale, scoringFormula, mainEventOnly, autoDnfEnabled, autoDnfThreshold } = await loadScoringSettings(eventId);
+  // Every rider needs a finishing place (enduro places come from run times).
+  const unplaced = isEnduroTest ? [] : resultsMissingPlace(riderResults as Array<{ position?: unknown }>);
+  if (unplaced.length > 0) return res.status(400).json({ error: missingPlaceMessage(unplaced[0] as { riderName?: unknown; bibNumber?: unknown }) });
 
-  // Total starters = riders who are NOT dns (did not start)
-  const totalStarters = riderResults.filter((r: any) => !r.dns).length;
-
-  // Find the leader's lap count for Auto DNF calculation
-  // Leader = position 1, not dnf, not dns — lapTimes array length = laps completed
-  let leaderLapsCompleted: number | undefined;
-  if (autoDnfEnabled) {
-    const leader = riderResults.find((r: any) => r.position === 1 && !r.dnf && !r.dns);
-    if (leader) {
-      leaderLapsCompleted = Array.isArray(leader.lapTimes) ? leader.lapTimes.length : 0;
-    }
-  }
+  // Points from the finishing order, with the event's table and the club's Auto DNF (race-day engine).
+  const settings = await loadScoringSettings(eventId);
+  const pointsFor = scoreMoto(riderResults.map((r: any) => ({
+    position: r.position,
+    dnf: !!r.dnf,
+    dns: !!r.dns,
+    lapsCompleted: Array.isArray(r.lapTimes) ? r.lapTimes.length : 0,
+  })), settings, motoType);
 
   // ── Delete existing results for this moto then re-insert (atomic) ────────
   const inserted: Record<string, unknown>[] = [];
@@ -507,23 +468,8 @@ router.post("/events/:eventId/results", async (req, res) => {
   await withMotoLock(motoId, () => db.transaction(async (tx) => {
     await tx.delete(raceResultsTable).where(eq(raceResultsTable.motoId, motoId));
 
-    for (const r of riderResults) {
-      const lapsCompleted = Array.isArray(r.lapTimes) ? r.lapTimes.length : 0;
-      const points = calcPoints({
-        position:      r.position,
-        dnf:           !!r.dnf,
-        dns:           !!r.dns,
-        totalStarters,
-        scoringMethod,
-        pointsScale,
-        scoringFormula,
-        mainEventOnly,
-        motoType,
-        autoDnfEnabled,
-        autoDnfThreshold,
-        lapsCompleted,
-        leaderLapsCompleted,
-      });
+    for (const [i, r] of (riderResults as any[]).entries()) {
+      const points = pointsFor[i];
 
       // Don't cap laps by lapCount for time-limit motos — extra laps after the flag are valid
       // Stored as milliseconds, like live timing (the page sends "1:05.32" text).

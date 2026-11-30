@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { rankClassOverall } from "@/lib/classOverall";
-import { olympicPenalty } from "@/lib/overallOrder";
+import { olympicPenalty } from "@workspace/race-day-engine/overall-order";
 import { useListMotos, useListResults, type Moto } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";

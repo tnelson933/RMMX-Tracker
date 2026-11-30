@@ -1,15 +1,9 @@
 import { db, eventsTable, seriesTable } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { loadSeriesScoring } from "./scoringTables";
-import { scoringStylesMatch } from "./motoPoints";
+import { SCORING_STYLE_MISMATCH, scoringStylesMatch } from "@workspace/race-day-engine/points";
 
-/**
- * A race can only count toward a series scored the same way: series totals
- * add the points each race stored under its own event's table, so a mismatch
- * (an Olympic event in a points series) would rank the series wrongly.
- */
-export const SCORING_STYLE_MISMATCH =
-  "This points scoring style does not match the series you have selected. Please update the points scoring style or remove the series this race is tied to.";
+export { SCORING_STYLE_MISMATCH };
 
 const tableId = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
 

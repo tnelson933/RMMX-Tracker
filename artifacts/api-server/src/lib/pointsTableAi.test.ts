@@ -2,8 +2,8 @@
 // becomes a table the form and the scoring engine accept, or a clear error.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { scoreMotoRows } from "./motoPoints";
-import { AMA_POINTS } from "./overallOrder";
+import { scoreMotoRows } from "@workspace/race-day-engine/points";
+import { AMA_POINTS } from "@workspace/race-day-engine/overall-order";
 import {
   SUGGEST_SYSTEM_PROMPT, TWEAK_SYSTEM_PROMPT, aiReplyText, parseAiPointsTable, tweakUserMessage,
 } from "./pointsTableAi";

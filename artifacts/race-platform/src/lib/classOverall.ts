@@ -1,4 +1,4 @@
-import { compareOverall, motoStatus, olympicPenalty, overallPositions, type OverallRow } from "./overallOrder";
+import { compareOverall, motoStatus, olympicPenalty, overallPositions, type OverallRow } from "@workspace/race-day-engine/overall-order";
 
 type ResultLike = {
   riderId: number;

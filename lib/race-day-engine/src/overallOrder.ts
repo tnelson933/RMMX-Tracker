@@ -1,9 +1,6 @@
-// COPY of artifacts/api-server/src/lib/overallOrder.ts: keep the two identical
-// (checked by api-server/src/lib/overallOrder.parity.test.ts).
 /**
  * Overall order and Olympic (low-points) scoring rules, shared by the cloud
- * API, the offline server and the website (keep the copies identical; see
- * overallOrder.parity.test.ts).
+ * API, the offline server and the website.
  *
  * Olympic scoring follows the AMA amateur motocross rules (MX Sports
  * Competition Bulletin 2017-12, AMA rulebook):

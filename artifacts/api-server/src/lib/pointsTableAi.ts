@@ -8,8 +8,8 @@
  */
 // Same list as scoringTables.SCORING_METHODS (that module loads the database).
 const SCORING_METHODS = ["highest_points", "lowest_positions", "per_rider", "formula"] as const;
-import { evaluateFormula } from "./safeFormula";
-import { AMA_POINTS, OLYMPIC_DNF_MINIMUM, OLYMPIC_DNS_EXTRA } from "./overallOrder";
+import { evaluateFormula } from "@workspace/race-day-engine/safe-formula";
+import { AMA_POINTS, OLYMPIC_DNF_MINIMUM, OLYMPIC_DNS_EXTRA } from "@workspace/race-day-engine/overall-order";
 
 export type AiScoringMethod = (typeof SCORING_METHODS)[number];
 

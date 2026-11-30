@@ -6,7 +6,7 @@ import { compareStandings, computeFinishAt, everyoneFinished, finishGraceMs, fla
 import type { Response } from "express";
 import { getDb, parseJsonArr, parseJson } from "../db";
 import { rejectForeignBrowserIngest } from "../lib/request-origin";
-import { afterMotoCompleted } from "./results";
+import { afterMotoCompleted, scoreMotoPoints } from "./results";
 import { buildRaceAnalytics, normalizeLapMs, parseTimeToMs, raceTimeRemainingMs } from "../lib/leaderboard-shape";
 import { LIVE_WINDOW_MS, broadcastPracticeBoard, claimUnassignedPracticeReads, resolvePracticeRider } from "./practice";
 import { riderIdForTransponder } from "../lib/rider-transponders";
@@ -1647,6 +1647,10 @@ router.delete("/timing/crossings/:crossingId", (req, res) => {
       rescoreRider(moto, riderId ?? null, rfidNumber);
     }
   })();
+
+  // A lap removed after the race finished changes the finishing order: the
+  // points follow it, as on the cloud (a running race is scored when it finishes).
+  if (moto.status === "completed" && moto.type !== "practice") scoreMotoPoints(motoId);
 
   const snapshot = buildLeaderboard(motoId);
   if (snapshot) sseBroadcast(motoId, { ...snapshot, correction: true });

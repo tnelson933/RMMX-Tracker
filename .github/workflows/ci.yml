@@ -86,11 +86,11 @@ jobs:
           ../artifacts/api-server/src/lib/*.test.ts
           ../artifacts/api-server/src/middleware/*.test.ts
           ../artifacts/race-platform/src/lib/*.test.ts
-      - name: rider-insights, desktop sync schedule, rider-app lib (no database)
+      - name: rider-insights, pricing, race-day engine, desktop sync schedule, rider-app lib (no database)
         working-directory: scripts
         run: >-
           ./node_modules/.bin/tsx --test --test-force-exit
-          ../lib/rider-insights/src/*.test.ts ../lib/pricing/src/*.test.ts
+          ../lib/rider-insights/src/*.test.ts ../lib/pricing/src/*.test.ts ../lib/race-day-engine/src/*.test.ts
           ../artifacts/desktop/src/*.test.ts
           ../artifacts/rider-app/lib/*.test.ts
 

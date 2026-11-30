@@ -1,17 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { AMA_POINTS, compareOverall, countFinishes, olympicPenalty, overallPositions } from "./overallOrder";
-
-// The offline server and the website keep copies of the overall-order rules.
-test("the desktop and website copies of the overall-order rules match the cloud's", () => {
-  const cloud = readFileSync(new URL("./overallOrder.ts", import.meta.url), "utf8");
-  for (const path of ["../../../local-server/src/lib/overallOrder.ts", "../../../race-platform/src/lib/overallOrder.ts"]) {
-    const copy = readFileSync(new URL(path, import.meta.url), "utf8");
-    // Each copy adds a 2-line note at the top.
-    assert.equal(copy.split("\n").slice(2).join("\n"), cloud, path);
-  }
-});
 
 test("Olympic penalties follow the AMA amateur rules", () => {
   assert.equal(olympicPenalty("dnf", 12), 20);  // never less than 20

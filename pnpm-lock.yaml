@@ -757,6 +757,9 @@ importers:
       '@workspace/pricing':
         specifier: workspace:*
         version: link:../../lib/pricing
+      '@workspace/race-day-engine':
+        specifier: workspace:*
+        version: link:../../lib/race-day-engine
       '@workspace/rider-insights':
         specifier: workspace:*
         version: link:../../lib/rider-insights

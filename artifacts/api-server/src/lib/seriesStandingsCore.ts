@@ -2,8 +2,8 @@
  * Series standings per class as a pure function (no database): the cloud API
  * loads the rows and calls this, and tests run whole seasons through it.
  */
-import { calcPoints } from "./motoPoints";
-import { compareOverall, countFinishes, isLowerBetter, motoStatus, olympicPenalty, overallPositions, type OverallRow } from "./overallOrder";
+import { calcPoints } from "@workspace/race-day-engine/points";
+import { compareOverall, countFinishes, isLowerBetter, motoStatus, olympicPenalty, overallPositions, type OverallRow } from "@workspace/race-day-engine/overall-order";
 
 /** Is this finished moto's class counted for the series? */
 export function motoCounts(
