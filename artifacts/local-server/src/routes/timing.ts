@@ -608,7 +608,7 @@ export function startRaceClock(): void {
 }
 
 // ── Core crossing processor (synchronous — SQLite is single-writer) ───────────
-function processCrossing(opts: {
+export function processCrossing(opts: {
   rfidNumber: string;
   motoId: number;
   crossingTime: Date;
