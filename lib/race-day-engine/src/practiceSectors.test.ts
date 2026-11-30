@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { practiceSectors } from "./practiceSplits";
+import { practiceSectors } from "./sectors";
 
 const t = (s: number) => new Date(Date.UTC(2026, 9, 29, 10, 0, s));
 const course = { finishReaderId: 1, splits: [{ readerId: 2, sequence: 1, label: "Whoops" }] };
