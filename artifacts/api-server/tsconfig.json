@@ -17,6 +17,9 @@
       "path": "../../lib/pricing"
     },
     {
+      "path": "../../lib/race-day-engine"
+    },
+    {
       "path": "../../lib/integrations-openai-ai-server"
     },
     {

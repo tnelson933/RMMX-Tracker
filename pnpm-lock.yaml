@@ -209,6 +209,9 @@ importers:
       '@workspace/pricing':
         specifier: workspace:*
         version: link:../../lib/pricing
+      '@workspace/race-day-engine':
+        specifier: workspace:*
+        version: link:../../lib/race-day-engine
       bcryptjs:
         specifier: ^3.0.3
         version: 3.0.3
@@ -353,6 +356,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/race-day-engine':
+        specifier: workspace:*
+        version: link:../../lib/race-day-engine
       bcryptjs:
         specifier: ^3.0.3
         version: 3.0.3
@@ -1117,6 +1123,8 @@ importers:
         version: 19.2.14
 
   lib/pricing: {}
+
+  lib/race-day-engine: {}
 
   lib/rider-insights: {}
 

@@ -1,0 +1,10 @@
+{
+  "name": "@workspace/race-day-engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Race-day rules (points, timing, lineups, event status) shared by the cloud API and the desktop's offline server.",
+  "exports": {
+    "./points-fixtures": "./src/points.fixtures.ts"
+  }
+}
