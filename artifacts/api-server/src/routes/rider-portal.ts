@@ -1,4 +1,5 @@
 import { teamsForRiders, teamMotoBreakdown, teamRegistrationId } from "../lib/teams";
+import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { checkBirthDate, isEmail } from "../lib/validateInput";
 import { releaseCompCodeIfCheckoutInactive } from "./registrations";
 import { isLowerBetter } from "@workspace/race-day-engine/overall-order";
@@ -1512,6 +1513,7 @@ router.patch("/rider/profiles/:riderId", requireRiderAuth, async (req, res) => {
         return res.status(403).json({ error: TIMING_NUMBER_LOCKED });
       }
     } else if (next) {
+    { const registryProblem = await trackrFieldProblem(next); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
       patch.mylapsTransponderId = next;
     }
   }
@@ -1594,6 +1596,7 @@ router.post("/rider/profiles/:riderId/transponders", requireRiderAuth, async (re
   if (!access) return;
   const input = parseTransponderInput(req.body ?? {});
   if (!input.ok) return res.status(400).json({ error: input.error });
+  if (input.kind === "trackr") { const registryProblem = await trackrFieldProblem(input.number); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   const result = await addRiderTransponder(access.riderId, input, "rider");
   if (!result.ok) return res.status(409).json({ error: result.error });
   return res.status(result.created ? 201 : 200).json(result.transponders);
@@ -1809,6 +1812,7 @@ router.post("/rider/profiles/:riderId/bikes/:bikeId/set-default", requireRiderAu
 // POST /rider/profiles — create a new rider profile linked to this account's email
 router.post("/rider/profiles", requireRiderAuth, async (req, res) => {
   const riderAccountId = (req.session as any).riderAccountId;
+  { const registryProblem = await trackrFieldProblem(req.body?.myLapsTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   const [account] = await db.select().from(riderAccountsTable).where(eq(riderAccountsTable.id, riderAccountId));
   if (!account) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
   // A new profile takes the account's email, which makes the account its owner:

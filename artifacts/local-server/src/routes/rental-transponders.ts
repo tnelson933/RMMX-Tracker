@@ -1,4 +1,7 @@
 import { Router } from "express";
+/** Same wording as the cloud's routes/rental-transponders.ts. */
+const RENTAL_POOL_RM_ONLY =
+  "Rental RM TrackR transponders are added to your pool by Rocky Mountain ATV/MC. Contact RM to add or remove units. You can still label them and mark them missing or retired.";
 import { normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
 import { getDb } from "../db";
 import { newDesktopId } from "../lib/desktop-ids";
@@ -120,35 +123,9 @@ router.get("/rental-transponders", (req, res) => {
 
 // POST /rental-transponders — add units (one or many numbers)
 // (Return reminders, /rental-transponders/remind-all, are sent by the cloud.)
-router.post("/rental-transponders", (req, res) => {
-  const clubId = clubIdFor(req, res);
-  if (clubId == null) return;
-  const raw = req.body?.numbers;
-  const list: string[] = Array.isArray(raw) ? raw.map(String) : typeof raw === "string" ? raw.split(/[\s,;]+/) : [];
-  const label = typeof req.body?.label === "string" && req.body.label.trim() ? req.body.label.trim().slice(0, 60) : null;
-  const tokens = list.map(s => s.trim()).filter(Boolean);
-  if (tokens.length === 0) return res.status(400).json({ error: "Enter at least one transponder number" });
-  if (tokens.length > 500) return res.status(400).json({ error: "Add at most 500 units at a time" });
-
-  const invalid: string[] = [];
-  const numbers: string[] = [];
-  for (const t of tokens) {
-    const n = normalizeActiveTransponderIdentifier(t);
-    if (!n) invalid.push(t);
-    else if (!numbers.includes(n)) numbers.push(n);
-  }
-  const db = getDb();
-  let added = 0;
-  db.transaction(() => {
-    const listed = db.prepare("SELECT 1 FROM rental_transponders WHERE club_id = ? AND transponder_number = ?");
-    const insert = db.prepare("INSERT INTO rental_transponders (id, club_id, transponder_number, label, created_at) VALUES (?, ?, ?, ?, ?)");
-    for (const n of numbers) {
-      if (listed.get(clubId, n)) continue;
-      insert.run(newDesktopId(db, "rental_transponders"), clubId, n, numbers.length === 1 ? label : null, new Date().toISOString());
-      added++;
-    }
-  })();
-  return res.status(201).json({ added, alreadyListed: numbers.length - added, invalid });
+router.post("/rental-transponders", (_req, res) => {
+  // Only RM adds units to a club's pool (RM TrackR registry, on the website).
+  return res.status(403).json({ error: RENTAL_POOL_RM_ONLY });
 });
 
 const unitJson = (u: UnitRow) => ({
@@ -181,19 +158,8 @@ router.patch("/rental-transponders/:id", (req, res) => {
 });
 
 // DELETE /rental-transponders/:id — remove a unit that isn't out
-router.delete("/rental-transponders/:id", (req, res) => {
-  const clubId = clubIdFor(req, res);
-  if (clubId == null) return;
-  const id = Number(req.params.id);
-  const db = getDb();
-  const unit = db.prepare("SELECT * FROM rental_transponders WHERE id = ? AND club_id = ?").get(id, clubId) as UnitRow | undefined;
-  if (!unit) return res.status(404).json({ error: "That item couldn't be found. It may have been deleted. Refresh the page and try again." });
-  const current = rentalsOut(clubId).get(unit.transponder_number);
-  if (current) {
-    return res.status(409).json({ error: `This unit is out with ${current.riderName} (${current.eventName}). Mark it returned first, or retire it instead.` });
-  }
-  db.prepare("DELETE FROM rental_transponders WHERE id = ?").run(id);
-  return res.status(204).end();
+router.delete("/rental-transponders/:id", (_req, res) => {
+  return res.status(403).json({ error: RENTAL_POOL_RM_ONLY });
 });
 
 /**

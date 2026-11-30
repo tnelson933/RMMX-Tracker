@@ -26,6 +26,8 @@ export interface QueuedCrossing {
   receivedAtUtc?: string;
   deviceTimezone?: string | null;
   source?: string;
+  /** RM TrackR reader machine ID, sent so the cloud can check the registry. */
+  machineId?: string | null;
 }
 
 export interface CrossingSendResult {

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { gateTrackrRead } from "../lib/trackr-registry";
 import type { Response } from "express";
 import { getDb } from "../db";
 import { rejectForeignBrowserIngest } from "../lib/request-origin";
@@ -333,6 +334,10 @@ router.post("/practice/active/crossing", rejectForeignBrowserIngest, (req, res) 
     body?.rfidNumber ?? body?.transponder ?? body?.transponderId ?? body?.id;
   if (!rfidNumber) {
     return res.status(400).json({ error: "Enter a transponder or tag number." });
+  }
+  {
+    const gate = gateTrackrRead(getDb(), { tag: String(rfidNumber), source: body?.source, machineId: body?.machineId, where: body?.readerName ?? null });
+    if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, error: gate.message, message: gate.message });
   }
 
   const rawTime: string | undefined =

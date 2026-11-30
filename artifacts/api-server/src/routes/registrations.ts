@@ -1,4 +1,5 @@
 import { eventToday } from "@workspace/api-zod";
+import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { rentalsOut } from "./rental-transponders";
 import { releaseRentalLink, rentalExpiry } from "../lib/rentalTransponders";
 import { checkMoney, checkOneOf } from "../lib/validateInput";
@@ -476,6 +477,7 @@ router.post("/events/:eventId/registrations", async (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = await trackrFieldProblem(normalizedTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   if (!isRegistrationTransponderRequirementSatisfied(
     eventData,
     {
@@ -1588,6 +1590,7 @@ router.post("/public/events/:eventId/register", async (req, res) => {
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = await trackrFieldProblem(normalizedTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   if (!events[0].groupRace && !isRegistrationTransponderRequirementSatisfied(
     events[0],
     {
@@ -1680,6 +1683,12 @@ router.post("/public/events/:eventId/register", async (req, res) => {
         { rental: !!events[0].transponderRentalEnabled, trackr: teamTrackrPrice != null, rfidTag: !!(events[0].rfidStickerFee && Number(events[0].rfidStickerFee) > 0) })
     : null;
   if (teamGear && "error" in teamGear) return res.status(400).json({ error: teamGear.error });
+  if (teamGear) {
+    for (const g of teamGear) {
+      const registryProblem = await trackrFieldProblem(g.trackrNumber);
+      if (registryProblem) return res.status(422).json({ error: registryProblem });
+    }
+  }
   if (teamGear && events[0].requireTransponder && teamGear.some(g => !g.trackrChoice)) {
     const missing = teamGear.findIndex(g => !g.trackrChoice);
     return res.status(400).json({ error: `Every rider needs a transponder for this event. Enter rider ${missing + 1}'s RM TrackR number, or choose to rent or buy one.` });
@@ -2420,6 +2429,7 @@ router.post("/events/:eventId/registrations/:regId/assign-rental-transponder", a
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = await trackrFieldProblem(tag); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   const [reg] = await db.select({
     id: registrationsTable.id,

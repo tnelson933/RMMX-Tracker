@@ -181,6 +181,7 @@ export class CloudLink extends EventEmitter {
     receivedAtUtc?: Date;
     deviceTimezone?: string | null;
     source?: string;
+    machineId?: string | null;
   }): Promise<{ ok: boolean; message?: string; status?: number }> {
     if (!this.cloudUrl || !this.readerToken) {
       return { ok: false, message: "Cloud link not configured" };
@@ -197,6 +198,8 @@ export class CloudLink extends EventEmitter {
       ...(input.source ? { source: input.source, timeSource: input.source } : {}),
       ...(input.antennaId != null ? { antennaId: input.antennaId } : {}),
       ...(input.eventId != null ? { eventId: input.eventId } : {}),
+      // RM TrackR registry: the cloud only times registered readers.
+      ...(input.machineId ? { machineId: input.machineId } : {}),
     });
     const headers = { "Content-Type": "application/json" };
 

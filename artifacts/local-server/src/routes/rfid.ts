@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { trackrFieldProblem } from "../lib/trackr-registry";
 import { normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
 import { getDb, parseJsonArr } from "../db";
 import { formatLapTime } from "./timing";
@@ -117,6 +118,7 @@ router.post("/rfid", (req, res) => {
         error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
       });
     }
+    { const registryProblem = trackrFieldProblem(getDb(), activeTransponderNumber); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
     if (numEventId) {
       const conflict = db

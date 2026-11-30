@@ -361,6 +361,7 @@ export class ReaderSession extends EventEmitter {
       receivedAtUtc: crossing.receivedAtUtc ? new Date(crossing.receivedAtUtc) : undefined,
       deviceTimezone: crossing.deviceTimezone,
       source: crossing.source,
+      machineId: crossing.machineId,
     });
   }
 
@@ -387,6 +388,7 @@ export class ReaderSession extends EventEmitter {
       receivedAtUtc: receipt?.receivedAt?.toISOString(),
       deviceTimezone: receipt?.deviceTimezone,
       source: receipt?.source,
+      machineId: receipt?.machineId ?? null,
     };
 
     // While earlier crossings are still waiting for the cloud, queue behind

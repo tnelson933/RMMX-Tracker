@@ -1,4 +1,5 @@
 import { normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
+import { trackrFieldProblem } from "./trackr-registry";
 import { getDb } from "../db";
 
 /**
@@ -93,6 +94,10 @@ export function saveTeamTags(eventId: number, registrationId: number, captainRid
       const typed = norm(u.trackrNumber);
       trackrNumber = typed ? normalizeActiveTransponderIdentifier(typed) : null;
       if (typed && !trackrNumber) return { error: `${m.firstName} ${m.lastName}'s RM TrackR number isn't valid. Enter the ID printed on it (up to 9 numbers or letters A–F).` };
+      if (trackrNumber && trackrNumber !== m.trackrNumber) {
+        const registryProblem = trackrFieldProblem(getDb(), trackrNumber);
+        if (registryProblem) return { error: `${m.firstName} ${m.lastName}: ${registryProblem}` };
+      }
     }
     planned.set(m.id, { rfidNumber: u.rfidNumber !== undefined ? norm(u.rfidNumber) : m.rfidNumber, trackrNumber });
   }

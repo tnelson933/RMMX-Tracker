@@ -1,4 +1,5 @@
 import { listTeamMembers, saveTeamTags, teamRegistrationId } from "../lib/group-teams";
+import { trackrFieldProblem } from "../lib/trackr-registry";
 import { Router } from "express";
 import { normalizeActiveTransponderIdentifier, parseCashTendered } from "@workspace/api-zod";
 import type { AddonItem } from "@workspace/api-zod";
@@ -334,6 +335,7 @@ router.post("/events/:eventId/registrations/:regId/assign-rental-transponder", (
       error: "Enter the ID printed on the transponder (up to 9 numbers or letters A–F).",
     });
   }
+  { const registryProblem = trackrFieldProblem(getDb(), tag); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
 
   const db = getDb();
   const reg = db.prepare("SELECT id, rider_id, transponder_rental FROM registrations WHERE id = ? AND event_id = ?")

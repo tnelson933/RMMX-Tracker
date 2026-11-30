@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { db } from "@workspace/db";
 import { ridersTable, raceResultsTable, motosTable, eventsTable, registrationsTable } from "@workspace/db";
 import { eq, ilike, or, desc, and, inArray, sql } from "drizzle-orm";
@@ -119,6 +120,7 @@ async function profileNumberTaken(riderId: number | null, number: string | null 
 router.post("/riders", async (req, res) => {
   const { firstName, lastName, email, phone, bibNumber, dateOfBirth, emergencyContact, emergencyPhone, rfidNumber, bikeManufacturer, bikeModel, bikeYear, sponsors, amaNumber, mylapsTransponderId, streetAddress, city, homeState, zip } = req.body;
   if (!firstName || !lastName) return res.status(400).json({ error: "Enter the rider's first and last name." });
+  { const registryProblem = await trackrFieldProblem(mylapsTransponderId); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   const normalizedTransponderId =
     normalizeActiveTransponderIdentifier(mylapsTransponderId);
   const hasNonblankTransponder =
@@ -271,6 +273,7 @@ router.patch("/riders/:riderId", async (req, res) => {
       });
     }
     updates.mylapsTransponderId = normalizedTransponderId;
+    { const registryProblem = await trackrFieldProblem(normalizedTransponderId); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
     const taken = await profileNumberTaken(id, normalizedTransponderId, "trackr");
     if (taken) return res.status(409).json({ error: taken });
   }
@@ -314,6 +317,7 @@ router.post("/riders/:riderId/transponders", async (req, res) => {
   if (!await organizerCanEditRider(res, id)) return;
   const input = parseTransponderInput(req.body ?? {});
   if (!input.ok) return res.status(400).json({ error: input.error });
+  if (input.kind === "trackr") { const registryProblem = await trackrFieldProblem(input.number); if (registryProblem) return res.status(422).json({ error: registryProblem }); }
   const result = await addRiderTransponder(id, input, "organizer");
   if (!result.ok) return res.status(409).json({ error: result.error, ownerRiderId: result.ownerRiderId });
   return res.status(result.created ? 201 : 200).json(result.transponders);

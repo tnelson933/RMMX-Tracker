@@ -1,5 +1,6 @@
 import { tagEquals } from "./tagMatch";
 import { db, teamMembersTable, registrationsTable, rfidAssignmentsTable, ridersTable, lapCrossingsTable } from "@workspace/db";
+import { trackrFieldProblem } from "./trackrRegistry";
 import { and, asc, eq, ilike, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { addRiderTransponderIfFree } from "./riderTransponders";
 import { MIN_RIDERS_PER_GROUP } from "./groupRaceSettings";
@@ -278,6 +279,10 @@ export async function saveTeamTags(eventId: number, registrationId: number, capt
       const typed = norm(u.trackrNumber);
       trackrNumber = typed ? normalizeActiveTransponderIdentifier(typed) : null;
       if (typed && !trackrNumber) return { error: `${firstName} ${lastName}'s RM TrackR number isn't valid. Enter the ID printed on it (up to 9 numbers or letters A–F).` };
+      if (trackrNumber && trackrNumber !== m.trackrNumber) {
+        const registryProblem = await trackrFieldProblem(trackrNumber);
+        if (registryProblem) return { error: `${firstName} ${lastName}: ${registryProblem}` };
+      }
     }
     planned.set(m.id, {
       rfidNumber: u.rfidNumber !== undefined ? norm(u.rfidNumber) : m.rfidNumber,

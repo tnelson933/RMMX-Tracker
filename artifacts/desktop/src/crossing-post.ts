@@ -18,10 +18,12 @@ export interface LocalCrossing {
   readerAddress?: string;
   /** RFID antenna port that saw the tag (enduro gates and time checks match on it). */
   antennaId?: number | null;
+  /** RM TrackR reader machine ID (the registry only times registered readers). */
+  machineId?: string;
 }
 
 export function buildLocalCrossingPayload(opts: LocalCrossing): Record<string, string> {
-  const { tag, fieldName = "rfidNumber", crossingTime, receivedAtUtc, deviceTimezone, source, timeSource, readerId, readerName, readerAddress, antennaId } = opts;
+  const { tag, fieldName = "rfidNumber", crossingTime, receivedAtUtc, deviceTimezone, source, timeSource, readerId, readerName, readerAddress, antennaId, machineId } = opts;
   const payload: Record<string, string> = {
     [fieldName]: tag,
     crossingTime: (crossingTime ?? new Date()).toISOString(),
@@ -34,6 +36,8 @@ export function buildLocalCrossingPayload(opts: LocalCrossing): Record<string, s
   if (readerId) payload.readerId = readerId;
   if (readerName) payload.readerName = readerName;
   if (readerAddress) payload.readerAddress = readerAddress;
+  // RM TrackR registry: the server only times registered readers.
+  if (machineId) payload.machineId = machineId;
   if (antennaId != null && Number.isFinite(antennaId)) payload.antennaId = String(antennaId);
   return payload;
 }

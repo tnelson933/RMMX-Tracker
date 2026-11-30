@@ -1,4 +1,5 @@
 import { teamTagRider, teamNamesByRider } from "../lib/teams";
+import { gateTrackrRead } from "../lib/trackrRegistry";
 import { riderIdForTransponder } from "../lib/riderTransponders";
 import { Router } from "express";
 import { activePracticeForClub, liveMotoForClub } from "../lib/liveSession";
@@ -955,6 +956,11 @@ router.post("/timing/crossing", async (req, res) => {
 
   // Reader token or session must belong to the moto's club (see lib/ingestAuth).
   if (!(await authorizeIngest(req, res, await clubIdForMoto(motoId), "crossing", { motoId }))) return;
+  {
+    const gateClubId = await clubIdForMoto(motoId);
+    const gate = gateClubId ? await gateTrackrRead(gateClubId, { tag: String(rfidNumber), source: req.body?.source, machineId: req.body?.machineId, where: req.body?.readerName ?? null }) : { ok: true as const };
+    if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, error: gate.message, message: gate.message });
+  }
 
   try {
     const result = await processCrossing({ rfidNumber, motoId: Number(motoId), crossingTime: time, readerId, antennaId: antenna });
@@ -1178,6 +1184,15 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
     body?.crossingTime ?? body?.passingTime ?? body?.timestamp ?? body?.passTime;
   const crossingTime = ingestDirectActiveCrossingTime(rawTime, body, "active_ingest_generic");
   recordTagSeen(clubId, String(rfidNumber).toUpperCase());
+
+  // RM TrackR registry: an RM TrackR read needs a registered reader and
+  // transponder. Checked before any rider lookup; refused reads aren't stored.
+  const ingestReader = res.locals.ingestReader as { type?: "rfid" | "active_transponder"; name?: string } | undefined;
+  const gate = await gateTrackrRead(clubId, {
+    tag: String(rfidNumber), source: body?.source, machineId: body?.machineId,
+    readerType: ingestReader?.type ?? null, where: ingestReader?.name ?? body?.readerName ?? null,
+  });
+  if (!gate.ok) return res.status(gate.status).json({ ok: false, registry: true, error: gate.message, message: gate.message });
 
   const moto = await getActiveMotoForClub(clubId);
   if (!moto) {
