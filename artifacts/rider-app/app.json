@@ -90,7 +90,15 @@
           "disableSPM": true
         }
       ],
-      "./plugins/withoutReleaseLintVital"
+      "./plugins/withoutReleaseLintVital",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# Stripe push provisioning (Tap to Add cards) is compile-only and unused here.\n-dontwarn com.stripe.android.pushProvisioning.**"
+          }
+        }
+      ]
     ],
     "extra": {
       "eas": {

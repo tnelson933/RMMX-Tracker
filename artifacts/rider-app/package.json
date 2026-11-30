@@ -60,6 +60,7 @@
   "dependencies": {
     "@stripe/stripe-react-native": "0.81.0",
     "expo": "~58.1.0",
+    "expo-build-properties": "~58.0.12",
     "expo-dev-client": "~58.0.22",
     "expo-device": "^58.0.5",
     "expo-image-manipulator": "~58.0.16",
