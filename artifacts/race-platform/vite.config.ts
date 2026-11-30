@@ -189,7 +189,10 @@ export default defineConfig(async ({ command }) => {
       "@": path.resolve(import.meta.dirname, "src"),
       "@assets": path.resolve(import.meta.dirname, "..", "..", "attached_assets"),
     },
-    dedupe: ["react", "react-dom"],
+    // One copy of each, resolved from this app: the shared lib/api-client-react
+    // also serves the rider app (newer React), and its own @tanstack/react-query
+    // copy would leave every page with "No QueryClient set" (2026-11-30 outage).
+    dedupe: ["react", "react-dom", "@tanstack/react-query"],
   },
   root: path.resolve(import.meta.dirname),
   build: {
