@@ -18,8 +18,8 @@ function TabIcon({ focused, color, sf, feather }: { focused: boolean; color: Col
     <View style={{ alignItems: "center" }}>
       <View style={{ position: "absolute", top: -9, width: 22, height: 3, borderRadius: 2, backgroundColor: focused ? colors.primary : "transparent" }} />
       {Platform.OS === "ios"
-        ? <SymbolView name={sf as any} tintColor={color} size={22} />
-        : <Feather name={feather} size={22} color={color} />}
+        ? <SymbolView name={sf as any} tintColor={typeof color === "string" ? color : undefined} size={22} />
+        : <Feather name={feather} size={22} color={typeof color === "string" ? color : undefined} />}
     </View>
   );
 }

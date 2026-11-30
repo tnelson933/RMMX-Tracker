@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,11 +21,12 @@ export default function GoLiveScreen() {
   const riderId = Number(raw);
   const { riderFetch } = useRiderAuth();
   const router = useRouter();
-  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [uri, setUri] = useState<string | null>(null);
   const [error, setError] = useState("");
   const liveRef = useRef(false);
+  // Mirrors liveRef so the leave guard below turns on and off with the stream.
+  const [isLive, setIsLive] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,20 +47,19 @@ export default function GoLiveScreen() {
   }, [riderId, riderFetch]);
 
   // Leaving while live ends the stream: ask first.
-  useEffect(() => navigation.addListener("beforeRemove", (e: any) => {
-    if (!liveRef.current) return;
-    e.preventDefault();
+  usePreventRemove(isLive, ({ repeat }) => {
     Alert.alert("End live video?", "Your followers will stop seeing the video.", [
       { text: "Keep streaming", style: "cancel" },
-      { text: "End", style: "destructive", onPress: () => { liveRef.current = false; navigation.dispatch(e.data.action); } },
+      { text: "End", style: "destructive", onPress: () => { liveRef.current = false; setIsLive(false); repeat(); } },
     ]);
-  }), [navigation]);
+  });
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(e.nativeEvent.data) as { type?: string; state?: string };
       if (msg.type !== "live-state") return;
       liveRef.current = msg.state === "live" || msg.state === "reconnecting" || msg.state === "starting";
+      setIsLive(liveRef.current);
       if (msg.state === "stopped") goBack(router);
     } catch { /* not ours */ }
   };

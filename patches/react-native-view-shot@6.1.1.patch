@@ -1,0 +1,13 @@
+diff --git a/src/index.tsx b/src/index.tsx
+index 584c073d575e365de1694a6a8a749c51874ded64..d1b7bd839d69ec9371de03c821691d2edf319b7b 100644
+--- a/src/index.tsx
++++ b/src/index.tsx
+@@ -380,7 +380,7 @@ const ViewShotComponent = forwardRef<ViewShotRef, ViewShotProperties>(
+     const setRootRef = useCallback(
+       (node: React.ComponentRef<typeof View> | null): void => {
+         rootRef.current = node;
+-        if (node) (node as ViewShotRef).capture = capture;
++        if (node) (node as unknown as { capture: typeof capture }).capture = capture;
+         if (typeof ref === "function") {
+           ref(node as ViewShotRef | null);
+         } else if (ref) {

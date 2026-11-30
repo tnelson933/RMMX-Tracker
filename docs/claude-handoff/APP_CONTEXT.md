@@ -39,7 +39,7 @@ part of the application, not incidental editor files.
 | Offline API | Express, better-sqlite3, local schema/init and sync |
 | Desktop | Electron, esbuild, electron-builder, native serial/USB support, encrypted credential storage |
 | Timing bridge | Separate Electron tray app; TCP/serial hardware adapters and cloud connection |
-| Mobile | Expo SDK 54 / React Native 0.81, Expo Router, secure storage/biometrics, notifications |
+| Mobile | Expo SDK 58 / React Native 0.88, Expo Router, secure storage/biometrics, notifications |
 | Email | Resend via server-side API key |
 | Payments | Stripe Checkout and club-scoped Stripe Connect Express |
 | AI | Rocky organizer assistant and rider AI capabilities; Anthropic/OpenAI integration code |

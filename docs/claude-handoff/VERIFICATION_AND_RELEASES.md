@@ -142,8 +142,8 @@ handoff or without the owner's authorization**.
 - Preserve Expo project ID, iOS bundle ID, Android package, signing and push identity.
 - Read the existing app version, Android versionCode, and EAS auto-increment config;
   do not reset them.
-- Production SDK 54 builds pin Node 20.19.4, Android SDK 54 image and the current
-  configured Xcode 26 image for compatibility.
+- Production SDK 58 builds pin Node 22.23.3 and the `sdk-58` image on both
+  platforms (Xcode 27.1, required for App Store uploads from April 2027).
 - Included EAS workflow handles config visibility for root-resolving submit jobs;
   review `.agents/memory/eas-monorepo-submit.md`.
 - Store submission credentials/private keys are not in the ZIP.

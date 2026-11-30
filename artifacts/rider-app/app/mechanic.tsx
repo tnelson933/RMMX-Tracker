@@ -425,7 +425,7 @@ export default function MechanicScreen() {
               ))}
             </View>
           </View>
-        ) : null}
+        ) : undefined}
         contentContainerStyle={{ paddingTop: 16, paddingBottom: 12 }}
         showsVerticalScrollIndicator={false}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}

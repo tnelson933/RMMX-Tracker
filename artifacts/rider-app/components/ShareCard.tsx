@@ -46,7 +46,7 @@ export function formatLap(ms: number): string {
 
 /** Ref + share() for any capturable view. */
 export function useShareCapture() {
-  const ref = useRef<View>(null);
+  const ref = useRef<React.ComponentRef<typeof View>>(null);
   const [sharing, setSharing] = useState(false);
   const share = useCallback(async (dialogTitle: string) => {
     if (!ref.current) return;
@@ -68,7 +68,7 @@ export function useShareCapture() {
 }
 
 function CardFrame({ eyebrow, name, sub, children, cardRef, coverUrl }: {
-  eyebrow: string; name: string; sub?: string; children: React.ReactNode; cardRef: React.RefObject<View | null>; coverUrl?: string | null;
+  eyebrow: string; name: string; sub?: string; children: React.ReactNode; cardRef: React.RefObject<React.ComponentRef<typeof View> | null>; coverUrl?: string | null;
 }) {
   return (
     <View ref={cardRef} collapsable={false} style={c.card}>
@@ -89,7 +89,7 @@ function CardFrame({ eyebrow, name, sub, children, cardRef, coverUrl }: {
   );
 }
 
-export function StatsShareCard({ name, stats, cardRef, coverUrl }: { name: string; stats: CareerStats; cardRef: React.RefObject<View | null>; coverUrl?: string | null }) {
+export function StatsShareCard({ name, stats, cardRef, coverUrl }: { name: string; stats: CareerStats; cardRef: React.RefObject<React.ComponentRef<typeof View> | null>; coverUrl?: string | null }) {
   const tiles: Array<[string, string]> = [
     ["Wins", String(stats.wins)],
     ["Podiums", String(stats.podiums)],
@@ -119,7 +119,7 @@ export function ResultShareCard({ name, eventName, raceClass, bestPosition, moto
   raceClass: string;
   bestPosition: number | null;
   motos: Array<{ motoName: string; position: number | null; dnf?: boolean; dns?: boolean }>;
-  cardRef: React.RefObject<View | null>;
+  cardRef: React.RefObject<React.ComponentRef<typeof View> | null>;
 }) {
   const metal = podiumColor(bestPosition);
   return (
