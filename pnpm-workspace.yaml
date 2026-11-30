@@ -30,6 +30,10 @@ catalog:
   wouter: ^3.3.5
   zod: ^3.25.76
 
+# SECURITY: npm packages must be published for at least a day (1440 minutes)
+# before pnpm installs them: the main defense against supply-chain attacks.
+# DO NOT DISABLE OR LOWER THIS. For an urgent fix from a trusted publisher, add
+# that package to minimumReleaseAgeExclude and remove it once the day has passed.
 minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
@@ -47,6 +51,7 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # drizzle-kit uses esbuild internally on an older, vulnerable version: this overrides it.
   '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
   '@expo/eas-build-job>zod': ^4.6.7
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64': '-'
@@ -94,6 +99,8 @@ overrides:
   esbuild>@esbuild/sunos-x64: '-'
   esbuild>@esbuild/win32-arm64: '-'
   esbuild>@esbuild/win32-ia32: '-'
+  # Security (2026-11-23): patched versions for transitive deps no direct bump reaches
+  # (zod 4.x via eas-cli, GHSA-mrhx-c7xc-m3w5; js-yaml via electron-updater).
   js-yaml@>=4.0.0 <4.3.2: ^4.3.2
   lightningcss>lightningcss-android-arm64: '-'
   lightningcss>lightningcss-darwin-arm64: '-'
@@ -127,6 +134,7 @@ overrides:
   rollup>@rollup/rollup-win32-arm64-msvc: '-'
   rollup>@rollup/rollup-win32-ia32-msvc: '-'
   rollup>@rollup/rollup-win32-x64-gnu: '-'
+  # stripe@17 pins an older qs 6.x (moderate DoS advisories); same major.
   stripe>qs: ^6.17.1
 
 packageExtensions:
