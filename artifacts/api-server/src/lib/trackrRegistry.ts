@@ -130,7 +130,8 @@ export async function gateTrackrRead(clubId: number, origin: ReadOrigin, opts: {
   const decision = classifyRead(origin, keys, { reader, transponder, paired: opts.paired });
   if (!decision.ok) {
     recordRegistryAlert(clubId, { ...decision.alert, message: decision.message });
-    if (decision.status === 403 && keys.machineId) void noteUnregisteredReader(clubId, keys.machineId, origin.where ?? null);
+    // Only readers RM has never registered go on the review list (a retired one was retired on purpose).
+    if (decision.status === 403 && keys.machineId && reader === "unregistered") void noteUnregisteredReader(clubId, keys.machineId, origin.where ?? null);
     if (decision.status !== 409) logger.warn({ clubId, machineId: keys.machineId, where: origin.where ?? null }, "trackr registry: read from an unregistered reader refused");
     return { ok: false, status: decision.status, message: decision.message };
   }

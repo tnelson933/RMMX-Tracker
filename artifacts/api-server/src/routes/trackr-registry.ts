@@ -375,7 +375,7 @@ router.post("/timing/trackr-reader-check", async (req, res) => {
   if (!machineId) return res.status(400).json({ error: "Missing the reader's machine ID." });
   const clubId = alertClubId(req, res);
   const state = await readerState(machineId);
-  if (state !== "registered") await noteUnregisteredReader(clubId, machineId, cleanText(req.body?.where, 80));
+  if (state === "unregistered") await noteUnregisteredReader(clubId, machineId, cleanText(req.body?.where, 80));
   return res.json({ machineId, state });
 });
 

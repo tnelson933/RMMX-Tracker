@@ -19,7 +19,7 @@ const SIGHTED = "TEST-REGISTRY-SIGHTED";
 async function cleanup() {
   await db.delete(trackrTranspondersTable).where(inArray(trackrTranspondersTable.transponderNumber, [OK, RETIRED, UNKNOWN]));
   await db.delete(trackrReadersTable).where(inArray(trackrReadersTable.machineId, [READER, RETIRED_READER]));
-  await db.delete(trackrReaderSightingsTable).where(inArray(trackrReaderSightingsTable.machineId, [SIGHTED, "NOT-ON-THE-LIST"]));
+  await db.delete(trackrReaderSightingsTable).where(inArray(trackrReaderSightingsTable.machineId, [SIGHTED, "NOT-ON-THE-LIST", READER, RETIRED_READER]));
   clearRegistryCache();
 }
 
@@ -65,6 +65,12 @@ test("crossing gate: registered reader and transponder are timed; anything else 
     assert.equal(r.ok, false, `reader ${machineId}`);
     assert.equal(!r.ok && r.status, 403);
   }
+
+  // A retired reader stays off RM's review list; a never-registered one goes on it.
+  await new Promise((r) => setTimeout(r, 200));
+  const listed = await db.select({ m: trackrReaderSightingsTable.machineId }).from(trackrReaderSightingsTable)
+    .where(inArray(trackrReaderSightingsTable.machineId, ["NOT-ON-THE-LIST", RETIRED_READER]));
+  assert.deepEqual(listed.map((r) => r.m), ["NOT-ON-THE-LIST"]);
 
   // The organizer sees one alert per unit, newest first, with repeat counts.
   await gateTrackrRead(clubId, { tag: UNKNOWN, machineId: READER, where: "Finish" }, PAIRED);
