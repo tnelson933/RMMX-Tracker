@@ -1,6 +1,7 @@
 /**
- * RM TrackR registry lookups for the cloud API (rules: @workspace/api-zod
- * trackrRegistry.ts; offline copy: local-server/src/lib/trackr-registry.ts).
+ * RM TrackR registry lookups for the cloud API. The rules are written once in
+ * lib/race-day-engine/src/trackrRegistry.ts; the desktop's offline server does
+ * its own lookups in local-server/src/lib/trackr-registry.ts.
  *
  * Two uses:
  *  - entry points (rider/organizer/rental number fields): trackrNumberProblem()
@@ -12,15 +13,13 @@
 import { db, trackrReadersTable, trackrTranspondersTable } from "@workspace/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
-  isTrackrRead,
-  normalizeActiveTransponderIdentifier,
-  normalizeReaderMachineId,
+  classifyRead,
+  normalizeTrackrNumber as normalizeActiveTransponderIdentifier,
+  registryKeys,
   trackrNumberMessage,
-  unregisteredReaderAlert,
-  unregisteredTransponderAlert,
   type ReadOrigin,
   type TrackrUnitState,
-} from "@workspace/api-zod";
+} from "@workspace/race-day-engine/trackr-registry";
 import { recordRegistryAlert } from "./registryAlerts";
 import { logger } from "./logger";
 
@@ -118,26 +117,19 @@ export type GateResult = { ok: true; trackr: boolean } | { ok: false; status: 40
  * transponder; otherwise it's refused and the organizer is alerted.
  * 403 = the reader is the problem, 409 = the transponder is (the reader works).
  */
-export async function gateTrackrRead(clubId: number, origin: ReadOrigin & { where?: string | null }): Promise<GateResult> {
-  if (!isTrackrRead(origin)) return { ok: true, trackr: false };
-  const where = origin.where ?? null;
-  const machineId = normalizeReaderMachineId(origin.machineId);
-  const readerOk = machineId ? (await readerState(machineId)) === "registered" : false;
-  if (!readerOk) {
-    const message = unregisteredReaderAlert(machineId, where);
-    recordRegistryAlert(clubId, { kind: "reader", key: machineId ?? `unidentified:${where ?? ""}`, message });
-    logger.warn({ clubId, machineId, where }, "trackr registry: read from an unregistered reader refused");
-    return { ok: false, status: 403, message };
+export async function gateTrackrRead(clubId: number, origin: ReadOrigin): Promise<GateResult> {
+  const keys = registryKeys(origin);
+  if (!keys) return { ok: true, trackr: false };
+  const reader = keys.machineId ? await readerState(keys.machineId) : null;
+  const transponder = reader === "registered" && keys.tag ? await transponderState(keys.tag) : null;
+  const decision = classifyRead(origin, keys, { reader, transponder });
+  if (!decision.ok) {
+    recordRegistryAlert(clubId, { ...decision.alert, message: decision.message });
+    if (decision.status === 403) logger.warn({ clubId, machineId: keys.machineId, where: origin.where ?? null }, "trackr registry: read from an unregistered reader refused");
+    return { ok: false, status: decision.status, message: decision.message };
   }
-  noteReaderSeen(machineId!, clubId);
-  const tag = normalizeActiveTransponderIdentifier(origin.tag);
-  const state: TrackrUnitState = tag ? await transponderState(tag) : "unregistered";
-  if (state !== "registered") {
-    const message = unregisteredTransponderAlert(String(origin.tag).trim(), where, state);
-    recordRegistryAlert(clubId, { kind: "transponder", key: String(origin.tag).trim().toLowerCase(), message });
-    return { ok: false, status: 409, message };
-  }
-  return { ok: true, trackr: true };
+  noteReaderSeen(keys.machineId!, clubId);
+  return decision;
 }
 
 /** The registry for the desktop app (sync-pull): every usable unit. */

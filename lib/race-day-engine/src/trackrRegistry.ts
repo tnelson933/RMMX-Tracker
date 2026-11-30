@@ -1,12 +1,26 @@
-import { normalizeActiveTransponderIdentifier } from "./activeTransponder";
-
 /**
- * RM TrackR registry rules shared by the cloud API, the offline server and the
- * website. No database access: each server looks the numbers up itself.
+ * RM TrackR registry rules, written once for the cloud API, the desktop's
+ * offline server and the website. Pure: each server looks the numbers up in its
+ * own database (cloud: api-server/src/lib/trackrRegistry.ts, offline:
+ * local-server/src/lib/trackr-registry.ts) and keeps its own alert list.
  *
  * RM Roost only times RM TrackR transponders and readers RM sold (owner,
  * 2026-11-30). Passive RFID stickers and passive (LLRP) readers stay open.
+ *
+ * Use: `const keys = registryKeys(origin)`; null means not an RM TrackR read
+ * (time it as before). Otherwise look up keys.machineId and keys.tag, then
+ * `classifyRead(origin, keys, found)` says whether to time it, and if not, the
+ * status, the organizer alert and its key.
  */
+
+const ACTIVE_ID = /^[0-9a-f]{1,9}$/;
+
+/** RM TrackR transponder IDs: 1-9 hex characters, compared trimmed and lower-case. */
+export function normalizeTrackrNumber(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim().toLowerCase();
+  return ACTIVE_ID.test(v) ? v : null;
+}
 
 /** Crossing sources that only an RM TrackR (F2000) reader produces. */
 export const TRACKR_READ_SOURCES: ReadonlySet<string> = new Set([
@@ -31,6 +45,8 @@ export interface ReadOrigin {
   machineId?: unknown;
   /** The reader row's type when the read came in on a reader token. */
   readerType?: "rfid" | "active_transponder" | null;
+  /** Where it was seen, for the alert ("Finish loop"); defaults to "the loop". */
+  where?: string | null;
 }
 
 /**
@@ -45,10 +61,66 @@ export function isTrackrRead(origin: ReadOrigin): boolean {
   if (typeof origin.source === "string" && TRACKR_READ_SOURCES.has(origin.source)) return true;
   if (origin.readerType === "active_transponder") return true;
   if (origin.readerType === "rfid") return false;
-  return normalizeActiveTransponderIdentifier(origin.tag) !== null;
+  return normalizeTrackrNumber(origin.tag) !== null;
 }
 
 export type TrackrUnitState = "registered" | "retired" | "unregistered";
+
+export interface RegistryKeys {
+  /** Normalized machine ID to look up, or null when the reader sent none. */
+  machineId: string | null;
+  /** Normalized transponder number to look up, or null when the tag isn't one. */
+  tag: string | null;
+}
+
+/** What to look up for this read, or null when it isn't an RM TrackR read. */
+export function registryKeys(origin: ReadOrigin): RegistryKeys | null {
+  if (!isTrackrRead(origin)) return null;
+  return { machineId: normalizeReaderMachineId(origin.machineId), tag: normalizeTrackrNumber(origin.tag) };
+}
+
+export type RegistryDecision =
+  | { ok: true; trackr: boolean }
+  | {
+      ok: false;
+      /** 403: the reader is the problem. 409: the transponder is (the reader works). */
+      status: 403 | 409;
+      message: string;
+      alert: { kind: "transponder" | "reader"; key: string };
+    };
+
+/**
+ * May this RM TrackR read be timed? `found` holds the servers' lookups of
+ * keys.machineId and keys.tag (anything missing counts as unregistered). It
+ * needs a registered, active reader, then a registered, not retired transponder.
+ */
+export function classifyRead(
+  origin: ReadOrigin,
+  keys: RegistryKeys | null,
+  found: { reader?: TrackrUnitState | null; transponder?: TrackrUnitState | null },
+): RegistryDecision {
+  if (!keys) return { ok: true, trackr: false };
+  const where = origin.where ?? null;
+  if (!keys.machineId || found.reader !== "registered") {
+    return {
+      ok: false,
+      status: 403,
+      message: unregisteredReaderAlert(keys.machineId, where),
+      alert: { kind: "reader", key: keys.machineId ?? `unidentified:${where ?? ""}` },
+    };
+  }
+  const state: TrackrUnitState = keys.tag ? found.transponder ?? "unregistered" : "unregistered";
+  if (state !== "registered") {
+    const tag = String(origin.tag).trim();
+    return {
+      ok: false,
+      status: 409,
+      message: unregisteredTransponderAlert(tag, where, state),
+      alert: { kind: "transponder", key: tag.toLowerCase() },
+    };
+  }
+  return { ok: true, trackr: true };
+}
 
 /** What a person is told when they enter a number that isn't a usable RM TrackR. */
 export function trackrNumberMessage(number: string, state: TrackrUnitState): string | null {
@@ -93,7 +165,7 @@ export function parsePackingList(text: string): PackingList {
   for (const raw of String(text ?? "").split(/[\s,;|"']+/)) {
     const token = raw.trim();
     if (!token) continue;
-    const n = normalizeActiveTransponderIdentifier(token.replace(/^0x/i, ""));
+    const n = normalizeTrackrNumber(token.replace(/^0x/i, ""));
     if (!n) { if (invalid.length < 200) invalid.push(token); continue; }
     if (seen.has(n)) continue;
     seen.add(n);

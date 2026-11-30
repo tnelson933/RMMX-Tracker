@@ -42,7 +42,7 @@ RM TrackR readers (by machine ID) that RM sold. RM Roost only times units on it,
 units bought straight from the factory don't work. Kept by the super admin only
 (Admin → RM TrackR Registry: paste or upload a packing list, set In stock / Sold /
 Retired, assign units to a club's rental pool, register readers). Rules in
-`lib/api-zod/src/trackrRegistry.ts`; the cloud checks it in
+`lib/race-day-engine/src/trackrRegistry.ts`; the cloud checks it in
 `api-server/src/lib/trackrRegistry.ts`, the desktop in
 `local-server/src/lib/trackr-registry.ts` (downloaded in sync-pull). An unregistered
 read is refused before rider lookup and shown to the organizer as an alert.

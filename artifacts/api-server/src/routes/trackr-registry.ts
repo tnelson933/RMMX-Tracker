@@ -5,7 +5,7 @@ import {
   TRACKR_TRANSPONDER_STATUSES, TRACKR_READER_STATUSES,
 } from "@workspace/db";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
-import { normalizeReaderMachineId, parsePackingList } from "@workspace/api-zod";
+import { normalizeReaderMachineId, parsePackingList } from "@workspace/race-day-engine/trackr-registry";
 import { clearRegistryCache } from "../lib/trackrRegistry";
 import { clearRegistryAlerts, registryAlerts } from "../lib/registryAlerts";
 import { rentalsOut } from "./rental-transponders";

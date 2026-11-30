@@ -1,17 +1,18 @@
 import type Database from "better-sqlite3";
 import {
-  isTrackrRead,
-  normalizeActiveTransponderIdentifier,
+  classifyRead,
   normalizeReaderMachineId,
+  normalizeTrackrNumber as normalizeActiveTransponderIdentifier,
+  registryKeys,
   trackrNumberMessage,
-  unregisteredReaderAlert,
-  unregisteredTransponderAlert,
   type ReadOrigin,
   type TrackrUnitState,
-} from "@workspace/api-zod";
+} from "@workspace/race-day-engine/trackr-registry";
 
 /**
- * Offline copy of the RM TrackR registry (cloud: api-server/src/lib/trackrRegistry.ts).
+ * The RM TrackR registry offline: lookups and alerts for the desktop's local
+ * server (rules: lib/race-day-engine/src/trackrRegistry.ts, cloud lookups:
+ * api-server/src/lib/trackrRegistry.ts).
  * The desktop downloads the whole usable registry in sync-pull (`trackrRegistry`:
  * transponder numbers and reader machine IDs) and keeps it here, so the same
  * rules hold with no internet: only registered RM TrackR transponders and
@@ -138,24 +139,20 @@ export type GateResult = { ok: true; trackr: boolean } | { ok: false; status: 40
  * TrackR pass; an RM TrackR read needs a registered reader (machine ID) and a
  * registered transponder. 403 = the reader, 409 = the transponder.
  */
-export function gateTrackrRead(db: Database.Database, origin: ReadOrigin & { where?: string | null }): GateResult {
-  if (!isTrackrRead(origin)) return { ok: true, trackr: false };
-  const where = origin.where ?? null;
+export function gateTrackrRead(db: Database.Database, origin: ReadOrigin): GateResult {
+  const keys = registryKeys(origin);
+  if (!keys) return { ok: true, trackr: false };
   if (!registryDownloaded(db)) {
     recordRegistryAlert({ kind: "reader", key: "registry-missing", message: REGISTRY_NOT_DOWNLOADED });
     return { ok: false, status: 403, message: REGISTRY_NOT_DOWNLOADED };
   }
-  const machineId = normalizeReaderMachineId(origin.machineId);
-  if (!machineId || !has(db, "reader", machineId)) {
-    const message = unregisteredReaderAlert(machineId, where);
-    recordRegistryAlert({ kind: "reader", key: machineId ?? `unidentified:${where ?? ""}`, message });
-    return { ok: false, status: 403, message };
+  // Offline the registry holds usable units only: present = registered.
+  const reader = keys.machineId && has(db, "reader", keys.machineId) ? "registered" : "unregistered";
+  const transponder = keys.tag && has(db, "transponder", keys.tag) ? "registered" : "unregistered";
+  const decision = classifyRead(origin, keys, { reader, transponder });
+  if (!decision.ok) {
+    recordRegistryAlert({ ...decision.alert, message: decision.message });
+    return { ok: false, status: decision.status, message: decision.message };
   }
-  const tag = normalizeActiveTransponderIdentifier(origin.tag);
-  if (!tag || !has(db, "transponder", tag)) {
-    const message = unregisteredTransponderAlert(String(origin.tag).trim(), where);
-    recordRegistryAlert({ kind: "transponder", key: String(origin.tag).trim().toLowerCase(), message });
-    return { ok: false, status: 409, message };
-  }
-  return { ok: true, trackr: true };
+  return decision;
 }
