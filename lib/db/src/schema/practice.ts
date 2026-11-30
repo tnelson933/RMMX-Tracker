@@ -13,6 +13,8 @@ export const practiceSessionsTable = pgTable("practice_sessions", {
   course: jsonb("course").$type<PracticeCourse | null>(),
   status: text("status").notNull().default("idle"), // idle | active | ended
   debounceMs: integer("debounce_ms").notNull().default(10000),
+  /** Countdown length; the race clock ends the session at startedAt + durationMs. NULL = no timer. */
+  durationMs: integer("duration_ms"),
   startedAt: timestamp("started_at", { withTimezone: true }),
   endedAt: timestamp("ended_at", { withTimezone: true }),
   createdAt: timestamp("created_at").defaultNow().notNull(),

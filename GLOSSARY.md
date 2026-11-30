@@ -51,4 +51,6 @@ registry access (permission `trackr_registry`). A reader that sends reads but is
 registered goes on the **readers waiting for review** list (`trackr_reader_sightings`)
 and the registry managers are emailed. Online RM TrackR reads also need a paired
 sender's key (RM Connect sends it); the desktop checks a new reader once while
-online and then remembers it.
+online and then remembers it. With no packing list, photos of the units
+or a PDF can be uploaded: Claude reads the printed IDs (`api-server/src/lib/trackrPhotoReader.ts`)
+and a person ticks them into the list before anything is added.

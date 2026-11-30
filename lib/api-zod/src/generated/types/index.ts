@@ -119,6 +119,7 @@ export * from './lineupGenerateInput';
 export * from './lineupGenerateInputGatePickMethod';
 export * from './lineupGenerateInputGateSeedingMethod';
 export * from './lineupGenerateInputRaceFormat';
+export * from './lineupGenerateInputRaceType';
 export * from './listDiscountCodesParams';
 export * from './listEventCancellations200';
 export * from './listEventsParams';

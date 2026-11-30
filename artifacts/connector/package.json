@@ -2,7 +2,7 @@
   "name": "@workspace/connector",
   "version": "1.0.26",
   "private": true,
-  "description": "RM Connect \u2014 lightweight tray app that bridges timing hardware to the cloud",
+  "description": "RM Connect — lightweight tray app that bridges timing hardware to the cloud",
   "main": "dist/main.js",
   "scripts": {
     "build": "node build.mjs",
@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "electron-updater": "^6.8.9",
     "ws": "^8.21.0"
   },
   "devDependencies": {

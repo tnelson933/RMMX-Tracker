@@ -38,11 +38,19 @@ export interface PracticeSession {
   startedAt?: string | null;
   endedAt?: string | null;
   createdAt: string;
+  /** Countdown length; the server ends the session at startedAt + durationMs. Null = no timer. */
+  durationMs?: number | null;
+  /** When the countdown ends (null without a timer). */
+  endsAt?: string | null;
+  /** Time left when this was sent (running timed sessions only). */
+  timeRemainingMs?: number | null;
 }
 
 export interface CreatePracticeSessionInput {
   name: string;
   debounceMs?: number;
+  /** Optional practice length, 1 to 240 minutes; blank or 0 for no timer. */
+  durationMinutes?: number;
 }
 
 export type UpdatePracticeSessionInputStatus = typeof UpdatePracticeSessionInputStatus[keyof typeof UpdatePracticeSessionInputStatus];
@@ -55,6 +63,8 @@ export const UpdatePracticeSessionInputStatus = {
 } as const;
 
 export interface UpdatePracticeSessionInput {
+  /** New practice length (counted from the session's start), 1 to 240 minutes; null or 0 removes the timer. */
+  durationMinutes?: number | null;
   name?: string;
   status?: UpdatePracticeSessionInputStatus;
   debounceMs?: number;
@@ -1456,7 +1466,7 @@ export const LineupGenerateInputGateSeedingMethod = {
 } as const;
 
 /**
- * Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by prior round finish position, best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick. Supersedes gateSeedingMethod when both are present.
+ * Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by the latest finished round's finish (or seedEventId's overall finish), best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick; series_points = series leaders first (seriesId, else the event's series), riders without points after them in random order. Supersedes gateSeedingMethod when both are present.
 
  */
 export type LineupGenerateInputGatePickMethod = typeof LineupGenerateInputGatePickMethod[keyof typeof LineupGenerateInputGatePickMethod];
@@ -1467,6 +1477,18 @@ export const LineupGenerateInputGatePickMethod = {
   practice: 'practice',
   prior_round_finish: 'prior_round_finish',
   first_registered: 'first_registered',
+  series_points: 'series_points',
+} as const;
+
+/**
+ * Enduro events only, the organizer's pick of motos or special tests. Supercross events always get heats and a Main; other events get motos.
+ */
+export type LineupGenerateInputRaceType = typeof LineupGenerateInputRaceType[keyof typeof LineupGenerateInputRaceType];
+
+
+export const LineupGenerateInputRaceType = {
+  moto: 'moto',
+  enduro_test: 'enduro_test',
 } as const;
 
 export interface LineupGenerateInput {
@@ -1481,7 +1503,7 @@ export interface LineupGenerateInput {
   /** If provided, only generate motos for these round numbers (1-indexed). Omit or leave empty to regenerate all rounds. Motos from unspecified rounds are left untouched.
    */
   rounds?: number[];
-  /** Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by prior round finish position, best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick. Supersedes gateSeedingMethod when both are present.
+  /** Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by the latest finished round's finish (or seedEventId's overall finish), best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick; series_points = series leaders first (seriesId, else the event's series), riders without points after them in random order. Supersedes gateSeedingMethod when both are present.
    */
   gatePickMethod?: LineupGenerateInputGatePickMethod;
   /** Race time limit in milliseconds. When set, the race runs until this duration expires, then plusLaps additional laps are counted before the moto ends. Mutually exclusive with lapCount (time-based vs laps-based).
@@ -1503,10 +1525,16 @@ export interface LineupGenerateInput {
   /** When true, generate lineup slots for all registered riders (not only those who have checked in). Riders who have not yet checked in appear in the lineup with checkedIn: false. When a rider later checks in, their slot is automatically updated to checkedIn: true.
    */
   useRegistrations?: boolean;
+  /** With prior_round_finish, an earlier event of the club whose overall class finish orders the gate picks (default this event's latest finished round). */
+  seedEventId?: number;
+  /** With series_points, the club series whose points order the gate picks (default the series this event belongs to). */
+  seriesId?: number;
+  /** Enduro events only, the organizer's pick of motos or special tests. Supercross events always get heats and a Main; other events get motos. */
+  raceType?: LineupGenerateInputRaceType;
 }
 
 /**
- * Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position; first_registered = earliest registered rider gets first gate pick.
+ * Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position (or seedEventId's overall finish); first_registered = earliest registered rider gets first gate pick; series_points = series leaders first.
 
  */
 export type GenerateMotoLineupInputGatePickMethod = typeof GenerateMotoLineupInputGatePickMethod[keyof typeof GenerateMotoLineupInputGatePickMethod];
@@ -1517,12 +1545,19 @@ export const GenerateMotoLineupInputGatePickMethod = {
   practice: 'practice',
   prior_round_finish: 'prior_round_finish',
   first_registered: 'first_registered',
+  series_points: 'series_points',
 } as const;
 
 export interface GenerateMotoLineupInput {
-  /** Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position; first_registered = earliest registered rider gets first gate pick.
+  /** Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position (or seedEventId's overall finish); first_registered = earliest registered rider gets first gate pick; series_points = series leaders first.
    */
   gatePickMethod?: GenerateMotoLineupInputGatePickMethod;
+  /** When true, every registered rider in the class goes in, not only those checked in. */
+  useRegistrations?: boolean;
+  /** With prior_round_finish, an earlier event of the club whose overall class finish orders the gate picks (default this event's latest finished round). */
+  seedEventId?: number;
+  /** With series_points, the club series whose points order the gate picks (default the series this event belongs to). */
+  seriesId?: number;
 }
 
 export interface RaceResult {

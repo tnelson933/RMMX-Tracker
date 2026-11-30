@@ -157,7 +157,7 @@ export default function WatchLive() {
     : [];
 
   const motoTypeLabel = (t: string) =>
-    t === "main" ? "Main Event" : t === "lcq" ? "LCQ" : t === "heat" ? "Heat" : "Practice";
+    t === "main" ? "Main Event" : t === "lcq" ? "LCQ" : t === "heat" ? "Heat" : t === "moto" ? "Moto" : t === "enduro_test" ? "Test" : "Practice";
   // Neutral like the rider app's moto-type badges; red is kept for "live" only.
   // White on the dark panel stays well above 4.5:1; the Main Event is the filled one.
   const motoTypeColor = (t: string) =>

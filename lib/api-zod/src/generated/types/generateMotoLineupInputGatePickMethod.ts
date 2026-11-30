@@ -7,7 +7,7 @@
  */
 
 /**
- * Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position; first_registered = earliest registered rider gets first gate pick.
+ * Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position (or seedEventId's overall finish); first_registered = earliest registered rider gets first gate pick; series_points = series leaders first.
 
  */
 export type GenerateMotoLineupInputGatePickMethod = typeof GenerateMotoLineupInputGatePickMethod[keyof typeof GenerateMotoLineupInputGatePickMethod];
@@ -18,4 +18,5 @@ export const GenerateMotoLineupInputGatePickMethod = {
   practice: 'practice',
   prior_round_finish: 'prior_round_finish',
   first_registered: 'first_registered',
+  series_points: 'series_points',
 } as const;

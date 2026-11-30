@@ -1,5 +1,6 @@
 // Defines the background task for the Quick Check-In arrival alert at startup.
 import { useOtaUpdates } from "@/hooks/useOtaUpdates";
+import { StoreUpdatePrompt } from "@/components/StoreUpdatePrompt";
 import "@/lib/quickCheckinGeofence";
 import { API_BASE_URL } from "@/lib/apiBase";
 import { useFonts } from "expo-font";
@@ -222,6 +223,8 @@ function RootLayoutNav() {
       <Stack.Screen name="racer/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="racer/history/[id]" options={{ headerShown: false }} />
     </Stack>
+    {/* New App Store / Google Play version: "Update available" with a store link. */}
+    {!isLoading && <StoreUpdatePrompt />}
     {/* Rocky, minimized, on every signed-in screen */}
     {isAuthenticated && !isLoading && <RockyLauncher />}
     {/* A slow restore (no remembered account, weak signal): a quiet loading cover, not the signed-out screen. */}

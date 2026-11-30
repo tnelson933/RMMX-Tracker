@@ -8,7 +8,13 @@
 import type { GenerateMotoLineupInputGatePickMethod } from './generateMotoLineupInputGatePickMethod';
 
 export interface GenerateMotoLineupInput {
-  /** Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position; first_registered = earliest registered rider gets first gate pick.
+  /** Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position (or seedEventId's overall finish); first_registered = earliest registered rider gets first gate pick; series_points = series leaders first.
    */
   gatePickMethod?: GenerateMotoLineupInputGatePickMethod;
+  /** When true, every registered rider in the class goes in, not only those checked in. */
+  useRegistrations?: boolean;
+  /** With prior_round_finish, an earlier event of the club whose overall class finish orders the gate picks (default this event's latest finished round). */
+  seedEventId?: number;
+  /** With series_points, the club series whose points order the gate picks (default the series this event belongs to). */
+  seriesId?: number;
 }

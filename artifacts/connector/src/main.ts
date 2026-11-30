@@ -43,6 +43,8 @@ import {
 import { DEFAULT_ACTIVE_TIMING } from "./settings-migrations";
 import { builtInCloudUrl, normalizeCloudUrl } from "./cloud-url";
 import { ICON_GREEN, ICON_RED, ICON_GRAY } from "./tray-icons";
+import { installNow, startAutoUpdates, updateReadyVersion } from "./auto-update";
+import { isIdleForUpdate } from "./update-policy";
 import type { AppStatus, AddReaderInput, ActionResult, CloudReaderSummary, LoginResult, ScanReply } from "./ipc-types";
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -140,10 +142,49 @@ function updateTray(): void {
       { label: trayStatusLabel(), enabled: false },
       { type: "separator" },
       { label: "Open RM Connect", click: () => openSettingsWindow() },
+      ...updateTrayItems(),
       { type: "separator" },
       { label: "Quit RM Connect", click: () => { app.quit(); } },
     ]),
   );
+}
+
+// ── Updates ───────────────────────────────────────────────────────────────────
+
+let macUpdate: { version: string; downloadUrl: string | null } | null = null;
+
+function updateTrayItems(): Electron.MenuItemConstructorOptions[] {
+  const ready = updateReadyVersion();
+  if (ready) return [{ label: `Restart to update (${ready})`, click: () => installNow() }];
+  if (macUpdate?.downloadUrl) {
+    const url = macUpdate.downloadUrl;
+    return [{ label: `Download RM Connect ${macUpdate.version}`, click: () => void shell.openExternal(url) }];
+  }
+  return [];
+}
+
+/**
+ * Windows: the new version downloads in the background. RM Connect lives in
+ * the tray and is rarely quit, so once nothing is being timed (no moto running,
+ * no crossings waiting, no read for 30 minutes) it restarts itself to install,
+ * then reconnects its readers. The tray item installs it sooner.
+ * macOS: unsigned builds can't install themselves; the tray offers the download.
+ */
+function setupAutoUpdates(): void {
+  startAutoUpdates({
+    feedApp: "connector",
+    cloudUrl: () => settings.cloudUrl || builtInCloudUrl(),
+    onDownloaded: () => {
+      updateTray();
+      setInterval(() => {
+        if (isIdleForUpdate(getAppStatus().readers, Date.now())) installNow();
+      }, 60_000);
+    },
+    onMacUpdate: (version, downloadUrl) => {
+      macUpdate = { version, downloadUrl };
+      updateTray();
+    },
+  });
 }
 
 // ── Settings window ───────────────────────────────────────────────────────────
@@ -590,6 +631,8 @@ if (!gotLock) {
     } else {
       openSettingsWindow();
     }
+
+    setupAutoUpdates();
   });
 
   // Keep running when all windows are closed — we live in the tray

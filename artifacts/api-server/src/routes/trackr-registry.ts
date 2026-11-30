@@ -1,4 +1,5 @@
-import { Router } from "express";
+import express, { Router } from "express";
+import { PHOTO_READER_TYPES, PhotoReadError, readTransponderPhoto } from "../lib/trackrPhotoReader";
 import {
   db, clubsTable, rentalTranspondersTable, riderTranspondersTable, ridersTable,
   trackrReadersTable, trackrReaderSightingsTable, trackrTranspondersTable, usersTable,
@@ -123,6 +124,31 @@ router.post("/admin/trackr-registry/transponders/import", async (req, res) => {
   clearRegistryCache();
   return res.status(201).json({ added, alreadyRegistered: numbers.length - added, invalid });
 });
+
+// POST /admin/trackr-registry/transponders/read-file — one photo of the units or a
+// PDF listing them, as the raw body (Content-Type = the file's type). The AI reads
+// the numbers; nothing is added: the page shows them for a person to check.
+router.post(
+  "/admin/trackr-registry/transponders/read-file",
+  express.raw({ type: Object.keys(PHOTO_READER_TYPES), limit: "20mb" }),
+  async (req, res) => {
+    if (!await requireRegistryAccess(req, res)) return;
+    const mediaType = String(req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+    if (!PHOTO_READER_TYPES[mediaType]) return res.status(415).json({ error: "Use a photo (JPEG, PNG, WebP, GIF) or a PDF. Spreadsheets and text files are read on the page instead." });
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: "No file was received. Choose the file again." });
+    try {
+      const read = await readTransponderPhoto(req.body, mediaType);
+      const numbers = read.found.map((f) => f.number);
+      const existing = numbers.length === 0 ? [] : await db.select({ n: trackrTranspondersTable.transponderNumber }).from(trackrTranspondersTable)
+        .where(inArray(trackrTranspondersTable.transponderNumber, numbers));
+      const registered = new Set(existing.map((e) => e.n));
+      return res.json({ ...read, found: read.found.map((f) => ({ ...f, alreadyRegistered: registered.has(f.number) })) });
+    } catch (err) {
+      if (err instanceof PhotoReadError) return res.status(422).json({ error: err.message });
+      throw err;
+    }
+  },
+);
 
 router.patch("/admin/trackr-registry/transponders/:id", async (req, res) => {
   if (!await requireRegistryAccess(req, res)) return;

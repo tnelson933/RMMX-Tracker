@@ -2357,6 +2357,7 @@ async function processSharedAnnouncer(snapshot: LeaderboardSnapshot): Promise<vo
   }
   const typeLabel =
     snapshot.motoType === "heat" ? "heat race" :
+    snapshot.motoType === "moto" ? "moto" :
     snapshot.motoType === "main" ? "main event" :
     snapshot.motoType === "lcq" ? "last chance qualifier" :
     "race";
@@ -2573,6 +2574,7 @@ router.post("/timing/announce-moto-start", async (req, res) => {
 
     const typeLabel =
       motoType === "heat" ? "heat race" :
+      motoType === "moto" ? "moto" :
       motoType === "main" ? "main event" :
       motoType === "practice" ? "practice session" :
       motoType === "lcq" ? "last chance qualifier" :

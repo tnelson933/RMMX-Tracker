@@ -1540,6 +1540,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
         if (s.name        != null) updateSet.name        = String(s.name);
         if (s.venue_name  != null) updateSet.venueName   = String(s.venue_name).trim() || null;
         if (s.debounce_ms != null) updateSet.debounceMs  = Number(s.debounce_ms);
+        if ("duration_ms" in s)    updateSet.durationMs  = s.duration_ms != null ? Number(s.duration_ms) : null;
         if (s.started_at  != null) updateSet.startedAt   = toDate(s.started_at);
         if (s.ended_at    != null) updateSet.endedAt     = toDate(s.ended_at);
         if (Object.keys(updateSet).length === 0) continue;
@@ -1559,6 +1560,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
           venueName:  s.venue_name  != null ? String(s.venue_name).trim() || null : null,
           status:     s.status      != null ? String(s.status)      : "idle",
           debounceMs: s.debounce_ms != null ? Number(s.debounce_ms) : 10000,
+          durationMs: s.duration_ms != null ? Number(s.duration_ms) : null,
           startedAt:  toDate(s.started_at),
           endedAt:    toDate(s.ended_at),
         };

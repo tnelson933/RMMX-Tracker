@@ -5778,7 +5778,7 @@ export const getGenerateLineupsUrl = (eventId: number,) => {
 }
 
 /**
- * @summary Auto-generate heat lineups from checked-in riders
+ * @summary Auto-generate race lineups from checked-in (or all registered) riders
  */
 export const generateLineups = async (eventId: number,
     lineupGenerateInput: LineupGenerateInput, options?: RequestInit): Promise<Moto[]> => {
@@ -5828,7 +5828,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GenerateLineupsMutationError = ErrorType<unknown>
 
     /**
- * @summary Auto-generate heat lineups from checked-in riders
+ * @summary Auto-generate race lineups from checked-in (or all registered) riders
  */
 export const useGenerateLineups = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateLineups>>, TError,{eventId: number;data: BodyType<LineupGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

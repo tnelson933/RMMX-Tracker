@@ -18,4 +18,10 @@ export interface PracticeSession {
   startedAt?: string | null;
   endedAt?: string | null;
   createdAt: string;
+  /** Countdown length; the server ends the session at startedAt + durationMs. Null = no timer. */
+  durationMs?: number | null;
+  /** When the countdown ends (null without a timer). */
+  endsAt?: string | null;
+  /** Time left when this was sent (running timed sessions only). */
+  timeRemainingMs?: number | null;
 }

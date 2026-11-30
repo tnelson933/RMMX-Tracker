@@ -1557,6 +1557,8 @@ function motoStatusBadge(status: string) {
 
 function motoTypeLabel(type: string) {
   if (type === "heat") return "Heat";
+  if (type === "moto") return "Moto";
+  if (type === "enduro_test") return "Test";
   if (type === "main") return "Main Event";
   if (type === "lcq") return "LCQ";
   if (type === "practice") return "Practice";

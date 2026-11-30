@@ -7,7 +7,7 @@
  */
 
 /**
- * Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by prior round finish position, best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick. Supersedes gateSeedingMethod when both are present.
+ * Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by the latest finished round's finish (or seedEventId's overall finish), best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick; series_points = series leaders first (seriesId, else the event's series), riders without points after them in random order. Supersedes gateSeedingMethod when both are present.
 
  */
 export type LineupGenerateInputGatePickMethod = typeof LineupGenerateInputGatePickMethod[keyof typeof LineupGenerateInputGatePickMethod];
@@ -18,4 +18,5 @@ export const LineupGenerateInputGatePickMethod = {
   practice: 'practice',
   prior_round_finish: 'prior_round_finish',
   first_registered: 'first_registered',
+  series_points: 'series_points',
 } as const;

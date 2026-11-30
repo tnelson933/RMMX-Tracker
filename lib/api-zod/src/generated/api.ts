@@ -2084,7 +2084,7 @@ export const ReorderMotosResponse = zod.array(ReorderMotosResponseItem)
 
 
 /**
- * @summary Auto-generate heat lineups from checked-in riders
+ * @summary Auto-generate race lineups from checked-in (or all registered) riders
  */
 export const GenerateLineupsParams = zod.object({
   "eventId": zod.coerce.number()
@@ -2101,12 +2101,15 @@ export const GenerateLineupsBody = zod.object({
   "usePracticeSeeding": zod.boolean().optional().describe('Deprecated: use gateSeedingMethod instead. Still accepted for backward compatibility.'),
   "gateSeedingMethod": zod.enum(['random', 'practice_fastest_lap', 'previous_round']).optional().describe('Controls how riders are ordered into gate positions. random = shuffle randomly (default); practice_fastest_lap = sort by best practice lap time (fastest gets best pick); previous_round = sort by finish position in the most recently completed round, tiebroken by fastest lap time in that round. When omitted, defaults to random (preserving backward compatibility).\n'),
   "rounds": zod.array(zod.number()).optional().describe('If provided, only generate motos for these round numbers (1-indexed). Omit or leave empty to regenerate all rounds. Motos from unspecified rounds are left untouched.\n'),
-  "gatePickMethod": zod.enum(['random', 'practice', 'prior_round_finish', 'first_registered']).optional().describe('Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by prior round finish position, best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick. Supersedes gateSeedingMethod when both are present.\n'),
+  "gatePickMethod": zod.enum(['random', 'practice', 'prior_round_finish', 'first_registered', 'series_points']).optional().describe('Controls gate number assignment. random = riders shuffled randomly, gates assigned in configured priority order; practice = sort by best practice lap time (fastest gets first gate pick); prior_round_finish = sort by the latest finished round\'s finish (or seedEventId\'s overall finish), best finisher picks first; first_registered = sort by registration timestamp, earliest registered gets first gate pick; series_points = series leaders first (seriesId, else the event\'s series), riders without points after them in random order. Supersedes gateSeedingMethod when both are present.\n'),
   "timeLimitMs": zod.number().optional().describe('Race time limit in milliseconds. When set, the race runs until this duration expires, then plusLaps additional laps are counted before the moto ends. Mutually exclusive with lapCount (time-based vs laps-based).\n'),
   "plusLaps": zod.number().optional().describe('Number of additional laps riders complete after the time limit expires. Defaults to 1 (classic \"time + 1 lap\" motocross format). Only meaningful when timeLimitMs is also set.\n'),
   "lapCount": zod.number().optional().describe('Number of laps for each generated moto. When set, indicates this is a laps-based race (first to reach this many laps wins) and the value is stored on every created moto for display and timing purposes.\n'),
   "minRacesBetween": zod.number().min(1).max(generateLineupsBodyMinRacesBetweenMax).optional().describe('Minimum number of races that must separate a rider\'s consecutive motos when they are entered in multiple classes. The scheduler will try to reorder classes in the run order to satisfy this constraint. If it cannot fully satisfy the constraint, motos are still created and the remaining conflicts are surfaced in the response header.\n'),
-  "useRegistrations": zod.boolean().optional().describe('When true, generate lineup slots for all registered riders (not only those who have checked in). Riders who have not yet checked in appear in the lineup with checkedIn: false. When a rider later checks in, their slot is automatically updated to checkedIn: true.\n')
+  "useRegistrations": zod.boolean().optional().describe('When true, generate lineup slots for all registered riders (not only those who have checked in). Riders who have not yet checked in appear in the lineup with checkedIn: false. When a rider later checks in, their slot is automatically updated to checkedIn: true.\n'),
+  "seedEventId": zod.number().optional().describe('With prior_round_finish, an earlier event of the club whose overall class finish orders the gate picks (default this event\'s latest finished round).'),
+  "seriesId": zod.number().optional().describe('With series_points, the club series whose points order the gate picks (default the series this event belongs to).'),
+  "raceType": zod.enum(['moto', 'enduro_test']).optional().describe('Enduro events only, the organizer\'s pick of motos or special tests. Supercross events always get heats and a Main; other events get motos.')
 })
 
 
@@ -2160,7 +2163,10 @@ export const GenerateMotoLineupParams = zod.object({
 })
 
 export const GenerateMotoLineupBody = zod.object({
-  "gatePickMethod": zod.enum(['random', 'practice', 'prior_round_finish', 'first_registered']).optional().describe('Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position; first_registered = earliest registered rider gets first gate pick.\n')
+  "gatePickMethod": zod.enum(['random', 'practice', 'prior_round_finish', 'first_registered', 'series_points']).optional().describe('Gate pick method for this specific moto. random = random gate draw; practice = by practice lap time; prior_round_finish = by prior round finish position (or seedEventId\'s overall finish); first_registered = earliest registered rider gets first gate pick; series_points = series leaders first.\n'),
+  "useRegistrations": zod.boolean().optional().describe('When true, every registered rider in the class goes in, not only those checked in.'),
+  "seedEventId": zod.number().optional().describe('With prior_round_finish, an earlier event of the club whose overall class finish orders the gate picks (default this event\'s latest finished round).'),
+  "seriesId": zod.number().optional().describe('With series_points, the club series whose points order the gate picks (default the series this event belongs to).')
 })
 
 
@@ -2580,7 +2586,10 @@ export const ListPracticeSessionsResponseItem = zod.object({
   "venueName": zod.string().nullish().describe('Track\/venue name snapshotted from club settings at session creation time'),
   "startedAt": zod.string().nullish(),
   "endedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "durationMs": zod.number().nullish().describe('Countdown length; the server ends the session at startedAt + durationMs. Null = no timer.'),
+  "endsAt": zod.string().nullish().describe('When the countdown ends (null without a timer).'),
+  "timeRemainingMs": zod.number().nullish().describe('Time left when this was sent (running timed sessions only).')
 })
 export const ListPracticeSessionsResponse = zod.array(ListPracticeSessionsResponseItem)
 
@@ -2590,7 +2599,8 @@ export const ListPracticeSessionsResponse = zod.array(ListPracticeSessionsRespon
  */
 export const CreatePracticeSessionBody = zod.object({
   "name": zod.string(),
-  "debounceMs": zod.number().optional()
+  "debounceMs": zod.number().optional(),
+  "durationMinutes": zod.number().optional().describe('Optional practice length, 1 to 240 minutes; blank or 0 for no timer.')
 })
 
 
@@ -2610,7 +2620,10 @@ export const GetPracticeSessionResponse = zod.object({
   "venueName": zod.string().nullish().describe('Track\/venue name snapshotted from club settings at session creation time'),
   "startedAt": zod.string().nullish(),
   "endedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "durationMs": zod.number().nullish().describe('Countdown length; the server ends the session at startedAt + durationMs. Null = no timer.'),
+  "endsAt": zod.string().nullish().describe('When the countdown ends (null without a timer).'),
+  "timeRemainingMs": zod.number().nullish().describe('Time left when this was sent (running timed sessions only).')
 })
 
 
@@ -2622,6 +2635,7 @@ export const UpdatePracticeSessionParams = zod.object({
 })
 
 export const UpdatePracticeSessionBody = zod.object({
+  "durationMinutes": zod.number().nullish().describe('New practice length (counted from the session\'s start), 1 to 240 minutes; null or 0 removes the timer.'),
   "name": zod.string().optional(),
   "status": zod.enum(['idle', 'active', 'ended']).optional(),
   "debounceMs": zod.number().optional()
@@ -2636,7 +2650,10 @@ export const UpdatePracticeSessionResponse = zod.object({
   "venueName": zod.string().nullish().describe('Track\/venue name snapshotted from club settings at session creation time'),
   "startedAt": zod.string().nullish(),
   "endedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "durationMs": zod.number().nullish().describe('Countdown length; the server ends the session at startedAt + durationMs. Null = no timer.'),
+  "endsAt": zod.string().nullish().describe('When the countdown ends (null without a timer).'),
+  "timeRemainingMs": zod.number().nullish().describe('Time left when this was sent (running timed sessions only).')
 })
 
 

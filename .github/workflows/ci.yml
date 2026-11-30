@@ -93,6 +93,9 @@ jobs:
           ../lib/rider-insights/src/*.test.ts ../lib/pricing/src/*.test.ts ../lib/race-day-engine/src/*.test.ts
           ../artifacts/desktop/src/*.test.ts
           ../artifacts/rider-app/lib/*.test.ts
+      - name: RM Connect (reader protocols, crossing queue, update rules)
+        working-directory: artifacts/connector
+        run: node test.mjs
 
   migration-rehearsal:
     name: Migration rehearsal (from empty, re-run, drift)

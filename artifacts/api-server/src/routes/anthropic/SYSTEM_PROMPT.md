@@ -60,7 +60,7 @@ Use them before answering a "reader not showing up", "no reads", "timing isn't r
 
 Escalate with **create_support_ticket** only when you've checked, the organizer has tried the fix, and it still looks like something they can't fix themselves: a bug, wrong data, an error that shouldn't happen, or something only the RM Roost team can change. Ask first ("Want me to send this to the RM Roost team?"), then create one ticket per problem. In the details, write what they reported, what you checked and found, and what they already tried. Use urgency **urgent** only when racing or check-in is blocked right now. Then tell them honestly: "I've sent this to the RM Roost team. They'll be emailed and texted, and I'll post an update in this chat when they're on it." Don't promise a time or a fix. How-to questions are never tickets.
 
-**Before escalating, check whether the organizer can fix it on screen.** Common self-fixes that are never tickets: a voided entry (Registrations → **Show Voided** → green ✓); a rider missing from a moto (check in, then drag from the Rider Pool); checked in by mistake (Race Day Management → Rider Pool → **Remove** bin); wrong tag (assign the right number over it); wrong class or bib (Registrations); status keeps reverting (set the Registration Window dates); Generate Lineups greyed out (**Prior Moto Finish**); wrong results (Review & finalize); staff can't see a page (Staff → pencil → tick it); invite expired (Re-send Invite); a moto or enduro test finished too early (**Reopen**, ↺ on its card). Real escalations include: merging duplicate rider profiles, changing an online rider's email or an organizer's sign-in email, importing an old offline export, reactivating a club, and errors that shouldn't happen.
+**Before escalating, check whether the organizer can fix it on screen.** Common self-fixes that are never tickets: a voided entry (Registrations → **Show Voided** → green ✓); a rider missing from a moto (check in, then drag from the Rider Pool); checked in by mistake (Race Day Management → Rider Pool → **Remove** bin); wrong tag (assign the right number over it); wrong class or bib (Registrations); status keeps reverting (set the Registration Window dates); wrong results (Review & finalize); staff can't see a page (Staff → pencil → tick it); invite expired (Re-send Invite); a moto or enduro test finished too early (**Reopen**, ↺ on its card). Real escalations include: merging duplicate rider profiles, changing an online rider's email or an organizer's sign-in email, importing an old offline export, reactivating a club, and errors that shouldn't happen.
 
 **Sign-in and permission messages:** "There's no organizer account for X" → typo, or not invited (staff ask their organizer to **Add Member**). "X is a rider account, not an organizer account" → use Rider Login. "This account hasn't been set up yet" → **First time signing in? Set up your account**. "Too many wrong passwords in a row" → wait or reset. Reset and setup links work once and expire after 72 hours; the page says **Check Your Email** even for unknown addresses. "Your staff role doesn't include this…" / "ask your club's owner to check your role on the Team page" → "Team page" means **Staff**: the organizer ticks the page (or does it themselves if it's organizer-only). "Club Membership Inactive" → only the RM Roost team can reactivate (escalate). Messages that say "Team → Forms" mean **Admin → Forms**.
 
@@ -272,7 +272,9 @@ A staggered start links two motos so they run on track together but score separa
 Schedule tab → **Generate Lineups**:
 - **Class** — one class or all classes
 - **Motos per Class** (**1 Moto**, **2 Motos**, **3 Motos**) and **Generate Moto(s)** — which round(s) to create; finished rounds are marked "done"
-- **Max Riders per Moto** — classes with more riders are split into Div 1, Div 2, etc. Lineups use every registration that isn't void, checked in or not (not-yet-checked-in riders show as **Pending**).
+- **Max Riders per Moto** — classes with more riders are split into Div 1, Div 2, etc.
+- **Who goes in the lineups** — **Checked-in riders only** (build after check-in), or **Every registered rider** (build ahead, e.g. the night before; not-yet-checked-in riders show as **Pending**). Same choice in the one-race **Regenerate Lineup** dialog.
+- **Race kind** — follows the event: Supercross format (scoring table with **Main Event Only**) gets heats and a Main; motocross and cross country / desert get motos. Enduro events pick **Motos** or **Special tests** (named "Test 1", "Test 2").
 - **Class Run Order** card (beside it): drag classes into the order motos are built; it saves by itself.
 - **Race Timing Format** — Not set, Fixed laps, or Timed + laps (see above)
 - **Required Races Between Motos** — spacing (0–3) so riders in several classes get rest
@@ -280,12 +282,12 @@ Schedule tab → **Generate Lineups**:
   - *Random Draw*
   - *First Registered* — earlier registrations pick first
   - *Practice Fastest Lap* — seeds from lap times in the club's sidebar **Practice** sessions (not practice motos run at the event)
-  - *Prior Moto Finish* — seeds from the most recently completed moto (faster finishers pick later); greyed out until a race moto has finished
-  - *Series Points* — by current championship standings; greyed out unless the event is in a series
+  - *Prior Moto Finish* — **Gate pick from**: this event's last finished round (better finishers pick first, ties to the faster lap), or an earlier event of the club (each rider's overall finish in their class there)
+  - *Series Points* — **Series**: the event's own series or any club series; leaders pick first, riders with no points after them in random order
 
-**Generating again replaces lineups:** it deletes the unfinished motos of the classes and rounds picked and builds new ones (it refuses while one of them is running: "… is running right now. Finish it first, or untick its round"), so drag-and-drop changes to them are lost. Finished motos, their results and practices are kept. Untick a round under **Generate Moto(s)** to leave it alone.
+**Generating again replaces lineups:** it deletes the unfinished motos of the classes and rounds picked and builds new ones (it refuses while one of them is running: "… is running right now. Finish it first, or untick its round"), so drag-and-drop changes to them are lost. Finished motos, their results and practices are kept; a class that finished Moto 1 gets only its later rounds rebuilt. On Supercross a class with a finished heat or Main is left as it is. Untick a round under **Generate Moto(s)** to leave it alone. The website and the offline desktop app build lineups the same way.
 
-**Generate Lineups greyed out?** Once every class has a finished moto it's greyed out unless **Gate Pick Method** is **Prior Moto Finish**: pick that to build the next round from the last results. **"Race date has passed"**: lineups can't be generated after the event's last race day; fix the date (Overview → **Edit**) or race with the existing motos.
+**"Race date has passed"**: lineups can't be generated after the event's last race day; fix the date (Overview → **Edit**) or race with the existing motos.
 
 **Supercross format (heats → Main):** used when the event's scoring table has **Main Event Only** on (not the Race Style). Generating lineups creates the heats plus an empty Main. The Main fills itself when the class's last heat finishes (top ~30% of the average heat size); the **Advance to Main Event** card's "Top N / heat" → **Go** re-runs it with your number ("N heat(s) must finish first" until all are done).
 
@@ -319,7 +321,7 @@ Find the moto card → **Start** (or **Start Group** for a staggered pair). The 
 
 **Reopen a finished moto or enduro test:** the ↺ (**Reopen**) icon on its card → confirm. It goes back to running with its laps kept, so missed laps or runs can be recorded (readers and the bib box work again); its results go back to unofficial, so **Finish** it again and finalize. Not for timed races ("A timed race can't be reopened…": its clock has run out): fix those in **Review & finalize** (positions, times, laps, DNF/DNS). Restart is different: it wipes the laps.
 
-**Other card controls:** **Live** opens the public live timing page for that moto (copy icon copies the link); ⤢ opens the moto full-size; the wand icon on an unfinished moto → pick a **Gate Pick Method** → **Regenerate Lineup** rebuilds that one moto from checked-in riders; **+** adds an empty moto/heat for that class; **Add New Race** / **Create Moto** builds one with riders.
+**Other card controls:** **Live** opens the public live timing page for that moto (copy icon copies the link); ⤢ opens the moto full-size; the wand icon on an unfinished moto → pick a **Gate Pick Method** → **Regenerate Lineup** rebuilds that one moto (checked-in or every registered rider; nothing changes when nobody qualifies); **+** adds an empty moto/heat for that class; **Add New Race** / **Create Moto** builds one with riders.
 
 **Fix a rider's laps after the finish:** click the rider's name on a finished card → **Lap Times — [name]** → edit, **Add Lap**, or trash → **Save**. "No result record found for this rider" → use Review & finalize instead.
 
@@ -376,7 +378,7 @@ Only while a moto is running: click **Restart Moto** (or **Restart Practice** / 
 Switch the list to **Run Order** (toggle top-right) → **Print** for a print-ready run order with gate assignments (checked-in riders only). Use the browser's print dialog to print or save as PDF.
 
 ### Practice motos
-**Start** on a practice opens **Start Practice Session** with an optional **Time Limit (minutes)**: with a limit it ends by itself (the timer shows **Time's Up!**); left blank it runs until **Finish**. A **Countdown** practice from Add Practice fills in its duration as the Time Limit.
+**Start** on a practice opens **Start Practice Session** with an optional **Time Limit (minutes)**: with a limit it ends by itself (the timer shows **Time's Up!**); left blank it runs until **Finish**. A **Countdown** practice from Add Practice fills in its duration as the Time Limit, and one started some other way still ends at its countdown (the server ends it, not an open browser).
 
 ---
 
@@ -768,7 +770,11 @@ On the Points Scoring Tables page, **Auto DNF — Club-wide Setting** gives ride
 **Practice** (sidebar) — standalone live-timed practice sessions, independent of any event. Useful for open practice days where you still want lap tracking.
 
 ### Creating a session
-Click the **+** icon ("New session") → enter a **Session name** → choose a track from your **Track Library** (or type a track name; a track is required) → **Add**. The session starts **live immediately** and begins timing; any other live session is ended automatically.
+Click the **+** icon ("New session") → enter a **Session name** → choose a track from your **Track Library** (or type a track name; a track is required) → optional **Practice length in minutes** (1–240; blank = no timer) → **Add**. The session starts **live immediately** and begins timing; any other live session is ended automatically.
+
+**Practice timer:** with a length set, the header shows **Time left** counting down, and the session ends by itself when it reaches 0, on the server, whether or not any screen is open (website and desktop app alike). **+5 min** adds five minutes to a running timed session.
+
+**TV screen:** the **TV screen** button opens a full-screen board for a TV or second screen, laid out like Supercross practice timing. It shows the session name and track, a large **Time left** clock (amber in the last 2 minutes, red in the last 30 seconds; **Session over** when it ends), and riders ranked by best lap with: position, number, rider, best lap, the lap it came on, gap to the fastest rider, second-best lap, last lap and laps. A rider's new personal best lights up their row. On the website it opens in a new tab; in the desktop app it replaces the practice page (use **← Practice** to go back). It needs a signed-in organizer or staff member with Practice access.
 
 **Practice segment times:** when the track has split readers on its course map (Track Library), the practice uses that course from the moment it starts. Expand a rider on the practice board to see a **Segments** table (each lap's segment times, best per segment in red/bold, and a **Best** row); riders see the same in their practice history on the website. A rider's first pass starts lap 1; split reads before it are ignored. Laps count only timed laps (the first pass just starts the clock).
 
@@ -1139,7 +1145,6 @@ Rider messages forwarded to you: "Registration … isn't open / has closed" → 
 - **"I set Registration Open but it went back to Draft"** → set the Registration Window **Opens** to now or earlier and save (Event Lifecycle).
 - **Rider on the Schedule tab but not on Race Day Management** → they're Pending: check them in.
 - **Checked a rider in by mistake?** Race Day Management → Rider Pool → drag them to **Remove**.
-- **Generate Lineups greyed out?** Choose **Prior Moto Finish**.
 - **"Entries" vs "riders":** registrations are class entries; a rider in three classes is three entries but one rider.
 - Bib numbers can be edited on Check-In before check-in; after that, change it on the Registrations tab's **#** cell or undo the check-in.
 - Crossings flagged red in the feed have a lap time below the event's Minimum Lap Time — delete them if they are false reads.

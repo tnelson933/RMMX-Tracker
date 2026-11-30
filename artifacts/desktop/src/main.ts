@@ -9,7 +9,7 @@ import {
   shell,
   dialog,
 } from "electron";
-import { autoUpdater } from "electron-updater";
+import { installNow, startAutoUpdates } from "./auto-update";
 import path from "path";
 import fs from "fs";
 import http from "http";
@@ -1049,43 +1049,45 @@ function registerIpcHandlers(): void {
 // ── Auto-updater ──────────────────────────────────────────────────────────────
 
 function setupAutoUpdater(): void {
-  if (!app.isPackaged) return;
+  // Visible window if there is one, so the prompt sits on top of RM Roost.
+  const parent = () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined);
+  const show = (options: Electron.MessageBoxOptions) => {
+    const win = parent();
+    return win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options);
+  };
 
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-
-  autoUpdater.on("update-available", (info) => {
-    dialog.showMessageBox({
-      type: "info",
-      title: "Update available",
-      message: `RM Roost v${info.version} is available and will be installed automatically when you quit.`,
-      buttons: ["OK"],
-    });
-  });
-
-  autoUpdater.on("update-downloaded", () => {
-    dialog
-      .showMessageBox({
+  startAutoUpdates({
+    feedApp: "desktop",
+    cloudUrl: () => resolveCloudUrl(loadCredentials()?.cloudUrl),
+    // Downloaded quietly in the background; ask once. "Later" installs it the
+    // next time RM Roost is closed, so a race in progress is never interrupted.
+    onDownloaded: version => {
+      void show({
         type: "info",
-        title: "Restart to update",
-        message:
-          "A new version has been downloaded. Restart the app now to apply the update.",
+        title: "Update ready",
+        message: `RM Roost ${version} is ready to install.`,
+        detail: "Restart now to finish, or it installs the next time you close RM Roost. Your events and results stay on this computer.",
         buttons: ["Restart now", "Later"],
-        defaultId: 0,
-      })
-      .then(({ response }) => {
-        if (response === 0) {
-          autoUpdater.quitAndInstall();
-        }
+        defaultId: 1,
+        cancelId: 1,
+      }).then(({ response }) => {
+        if (response === 0) installNow();
       });
-  });
-
-  autoUpdater.on("error", (err) => {
-    console.error("[updater] auto-update error:", err.message);
-  });
-
-  autoUpdater.checkForUpdatesAndNotify().catch((err: Error) => {
-    console.error("[updater] checkForUpdatesAndNotify failed:", err.message);
+    },
+    // macOS builds aren't code-signed, so they can't install updates themselves.
+    onMacUpdate: (version, downloadUrl) => {
+      void show({
+        type: "info",
+        title: "Update available",
+        message: `RM Roost ${version} is available.`,
+        detail: "Download it, then drag RM Roost into Applications to replace this version. Your events and results stay on this computer.",
+        buttons: downloadUrl ? ["Download", "Later"] : ["OK"],
+        defaultId: 0,
+        cancelId: downloadUrl ? 1 : 0,
+      }).then(({ response }) => {
+        if (downloadUrl && response === 0) void shell.openExternal(downloadUrl);
+      });
+    },
   });
 }
 
