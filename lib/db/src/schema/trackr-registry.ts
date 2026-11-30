@@ -1,4 +1,5 @@
-import { pgTable, serial, integer, text, timestamp, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, timestamp, uniqueIndex, index, check } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { clubsTable } from "./clubs";
 
 /**
@@ -24,6 +25,7 @@ export const trackrTranspondersTable = pgTable("trackr_transponders", {
 }, (t) => [
   uniqueIndex("trackr_transponders_number_uq").on(t.transponderNumber),
   index("trackr_transponders_club_idx").on(t.clubId),
+  check("trackr_transponders_status_ck", sql`${t.status} IN ('in_stock', 'sold', 'retired')`),
 ]);
 
 export const TRACKR_READER_STATUSES = ["active", "retired"] as const;
@@ -41,7 +43,10 @@ export const trackrReadersTable = pgTable("trackr_readers", {
   lastSeenAt: timestamp("last_seen_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (t) => [uniqueIndex("trackr_readers_machine_uq").on(t.machineId)]);
+}, (t) => [
+  uniqueIndex("trackr_readers_machine_uq").on(t.machineId),
+  check("trackr_readers_status_ck", sql`${t.status} IN ('active', 'retired')`),
+]);
 
 export type TrackrTransponder = typeof trackrTranspondersTable.$inferSelect;
 export type TrackrReader = typeof trackrReadersTable.$inferSelect;
