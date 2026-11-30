@@ -27,6 +27,7 @@
     "@workspace/api-client-react": "workspace:*",
     "@workspace/pricing": "workspace:*",
     "@workspace/rider-insights": "workspace:*",
+    "babel-preset-expo": "~58.0.27",
     "eas-cli": "^27.11.0",
     "expo-blur": "~58.0.6",
     "expo-constants": "~58.0.16",
