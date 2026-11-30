@@ -43,7 +43,9 @@ jobs:
 
       - name: Remove Replit platform-exclusion overrides
         run: |
-          sed -i '' '/": "-"/d' pnpm-workspace.yaml
+          # Either quote style ("-" or '-'): the workspace file switched to single quotes on 2026-11-30.
+          sed -i '' -E "/:[[:space:]]*['\"]-['\"][[:space:]]*$/d" pnpm-workspace.yaml
+          if grep -Eq ":[[:space:]]*['\"]-['\"][[:space:]]*$" pnpm-workspace.yaml; then echo "platform exclusions still present"; exit 1; fi
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
@@ -112,7 +114,9 @@ jobs:
       - name: Remove Replit platform-exclusion overrides
         shell: pwsh
         run: |
-          (Get-Content pnpm-workspace.yaml) | Where-Object { $_ -notmatch '": "-"' } | Set-Content pnpm-workspace.yaml
+          # Either quote style ("-" or '-'): the workspace file switched to single quotes on 2026-11-30.
+          (Get-Content pnpm-workspace.yaml) | Where-Object { $_ -notmatch ':\s*[''"]-[''"]\s*$' } | Set-Content pnpm-workspace.yaml
+          if (Select-String -Path pnpm-workspace.yaml -Pattern ':\s*[''"]-[''"]\s*$' -Quiet) { Write-Error "platform exclusions still present"; exit 1 }
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
