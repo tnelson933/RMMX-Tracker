@@ -16,6 +16,7 @@ import { eventTimeZone, normalizeActiveTransponderIdentifier, todayInZone } from
 import { requireRiderAuth, TIMING_NUMBER_LOCKED } from "./rider-portal";
 import { canManageRider } from "../lib/riderAccess";
 import { resolvePurchaseOptions } from "../lib/purchaseOptions";
+import { quoteRegistration, toCents } from "@workspace/pricing/quote";
 import { getUncachableStripeClient } from "../stripeClient";
 import { confirmRegistrationSession } from "./registrations";
 import { riderCardError } from "../lib/stripeErrors";
@@ -86,25 +87,29 @@ router.post("/rider/registrations/:regId/checkout", requireRiderAuth, async (req
 
   const first = pending.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b));
   const registeredOn = todayInZone(eventTimeZone(event), first.createdAt);
-  const earlyBird = !!(event.earlyBirdEndsAt && event.earlyBirdFee && registeredOn <= event.earlyBirdEndsAt);
-  const entryFee = Number(earlyBird ? event.earlyBirdFee : event.entryFee) || 0;
-  const totalEntry = entryFee * pending.length;
+  // The shared price calculator (lib/pricing), priced as of the day they registered:
+  // the rider pays what the Register page showed, even after early bird ends.
   // Each entry stores its own share of the code's discount: add them up.
-  const discount = Math.min(pending.reduce((sum, r) => sum + (Number(r.compDiscount ?? 0) || 0), 0), totalEntry);
+  const storedDiscount = pending.reduce((sum, r) => sum + (Number(r.compDiscount ?? 0) || 0), 0);
+  const quote = quoteRegistration(event, {
+    classCount: pending.length,
+    rentals: pending.some(r => r.transponderRental) ? 1 : 0,
+    rfidStickers: pending.some(r => r.rfidStickerPurchased) ? 1 : 0,
+    trackrs: 0,
+    trackrUnitCents: 0,
+    options: pending.flatMap(r => resolvePurchaseOptions(r.selectedPurchaseOptions, event.purchaseOptions)),
+    discount: storedDiscount > 0 ? { type: "fixed", amount: storedDiscount } : null,
+  }, registeredOn);
 
   const lineItems: Array<{ name: string; amount: number }> = [];
-  const perClass = pending.length > 0 ? (totalEntry - discount) / pending.length : 0;
-  for (const r of pending) if (perClass > 0) lineItems.push({ name: `${event.name} — ${r.raceClass} Entry`, amount: perClass });
-  if (pending.some(r => r.transponderRental) && event.transponderRentalEnabled && Number(event.transponderRentalFee) > 0) {
-    lineItems.push({ name: "Active Transponder Rental", amount: Number(event.transponderRentalFee) });
-  }
-  if (pending.some(r => r.rfidStickerPurchased) && Number(event.rfidStickerFee) > 0) {
-    lineItems.push({ name: "RFID Sticker", amount: Number(event.rfidStickerFee) });
-  }
-  for (const r of pending) {
-    for (const opt of resolvePurchaseOptions(r.selectedPurchaseOptions, event.purchaseOptions)) {
-      if (Number(opt.amount) > 0) lineItems.push({ name: opt.name, amount: Number(opt.amount) });
-    }
+  pending.forEach((r, i) => {
+    if (quote.classChargeCents[i] > 0) lineItems.push({ name: `${event.name} — ${r.raceClass} Entry`, amount: quote.classChargeCents[i] / 100 });
+  });
+  if (quote.rentalCents > 0) lineItems.push({ name: "Active Transponder Rental", amount: quote.rentalCents / 100 });
+  if (quote.rfidCents > 0) lineItems.push({ name: "RFID Sticker", amount: quote.rfidCents / 100 });
+  for (const opt of pending.flatMap(r => resolvePurchaseOptions(r.selectedPurchaseOptions, event.purchaseOptions))) {
+    const cents = toCents(opt.amount);
+    if (cents > 0) lineItems.push({ name: opt.name, amount: cents / 100 });
   }
   if (lineItems.length === 0) return res.status(409).json({ error: "Nothing is due on this registration. See the organizer at the gate." });
 
@@ -113,7 +118,7 @@ router.post("/rider/registrations/:regId/checkout", requireRiderAuth, async (req
     const appUrl = getAppUrl();
     const cs = clubStripeOf(club)!;
     // RM Roost's service fee: one per entry when the class fee is paid, added on top of the entries.
-    const fee = await serviceFeeForCharge(event.clubId, perClass > 0 ? pending.length : 0);
+    const fee = await serviceFeeForCharge(event.clubId, quote.classChargeCents.filter(c => c > 0).length);
     const feeCents = fee.totalCents;
     // The club's share (entries and add-ons) and what the rider pays (plus the service fee).
     const clubCents = lineItems.reduce((sum, li) => sum + Math.round(li.amount * 100), 0);
@@ -161,11 +166,10 @@ router.post("/rider/registrations/:regId/checkout", requireRiderAuth, async (req
         ...applicationFee(feeCents),
         metadata: { registrationId: String(first.id), registrationIds: pending.map(r => r.id).join(","), eventId: String(event.id), type: "registration", source: RIDER_APP_PAYMENT, serviceFeeCents: String(feeCents) },
       }, onClub(cs));
-      const classCents = perClass > 0 ? Math.round(perClass * 100) : 0;
-      const addOnCents = clubCents - classCents * pending.length;
+      const addOnCents = clubCents - quote.classChargeCents.reduce((a, b) => a + b, 0);
       for (const [idx, r] of pending.entries()) {
         await db.update(registrationsTable)
-          .set({ stripeSessionId: pi.id, amountDue: ((classCents + (idx === 0 ? addOnCents : 0)) / 100).toFixed(2) })
+          .set({ stripeSessionId: pi.id, amountDue: ((quote.classChargeCents[idx] + (idx === 0 ? addOnCents : 0)) / 100).toFixed(2) })
           .where(eq(registrationsTable.id, r.id));
       }
       return sheet(pi);
@@ -226,11 +230,10 @@ router.post("/rider/registrations/:regId/checkout", requireRiderAuth, async (req
     }, onClub(cs));
     // Remember the session on each entry, with its own share: class fee, and
     // add-ons on the first entry (same split as the line items above).
-    const classCents = perClass > 0 ? Math.round(perClass * 100) : 0;
-    const addOnCents = clubCents - classCents * pending.length;
+    const addOnCents = clubCents - quote.classChargeCents.reduce((a, b) => a + b, 0);
     for (const [idx, r] of pending.entries()) {
       await db.update(registrationsTable)
-        .set({ stripeSessionId: session.id, amountDue: ((classCents + (idx === 0 ? addOnCents : 0)) / 100).toFixed(2) })
+        .set({ stripeSessionId: session.id, amountDue: ((quote.classChargeCents[idx] + (idx === 0 ? addOnCents : 0)) / 100).toFixed(2) })
         .where(eq(registrationsTable.id, r.id));
     }
     return res.json({ checkoutUrl: session.url, total: (clubCents + feeCents) / 100 });

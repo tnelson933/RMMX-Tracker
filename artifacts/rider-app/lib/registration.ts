@@ -1,6 +1,7 @@
+import { entryPriceOn, quoteRegistration, toCents } from "@workspace/pricing/quote";
 // In-app registration: the event's options, what the rider picked, and the
-// total. Mirrors the website's register page and the server's pricing
-// (api-server routes/registrations.ts); the server's figure is the one charged.
+// total. The total comes from the shared price calculator (lib/pricing), the
+// same one the website shows and the server charges with.
 
 export const RM_TRACKR_OPTION_ID = "rm-trackr";
 
@@ -131,8 +132,7 @@ export function hasGearStep(info: RegisterInfo): boolean {
 /** Today's entry fee per class. */
 export function entryFeeToday(info: RegisterInfo, today = new Date().toISOString().slice(0, 10)): number {
   if (info.currentEntryFee !== undefined) return money(info.currentEntryFee);
-  const early = !!(info.earlyBirdEndsAt && today <= info.earlyBirdEndsAt && info.earlyBirdFee);
-  return early ? money(info.earlyBirdFee) : money(info.entryFee);
+  return entryPriceOn(info, today).cents / 100;
 }
 
 export interface Quote {
@@ -150,48 +150,37 @@ export interface Quote {
   lines: Array<{ label: string; cents: number }>;
 }
 
-const cents = (v: number | string | null | undefined) => Math.round(money(v) * 100);
-
-/** Same rules as the server: codes discount entry fees only; add-ons are always charged. */
+/**
+ * The shared price calculator (lib/pricing), the same one the server charges
+ * with and the website shows. The server tells the app today's entry fee
+ * (early bird by the track's date), so the app needn't know time zones.
+ */
 export function quote(info: RegisterInfo, sel: Selection): Quote {
-  const perClass = cents(entryFeeToday(info));
-  const n = sel.classes.length;
-  const entryCents = perClass * n;
-  let discountCents = 0;
-  if (sel.comp && entryCents > 0) {
-    discountCents = Math.min(entryCents, sel.comp.discountType === "percentage"
-      ? Math.round(entryCents * sel.comp.amount / 100)
-      : Math.round(sel.comp.amount * 100));
-  }
   const group = !!info.groupRace;
   const size = group ? teamSize(info.ridersPerGroup) : 0;
   const gear = group ? Array.from({ length: size }, (_, i) => sel.team[i] ?? EMPTY_GEAR) : [];
   const rentals = group ? gear.filter(g => g.trackrChoice === "rent").length : (sel.trackrChoice === "rent" ? 1 : 0);
   const trackrs = group ? gear.filter(g => g.trackrChoice === "buy").length : (sel.trackrChoice === "buy" ? 1 : 0);
   const rfids = group ? gear.filter(g => g.buyRfid && !g.rfidNumber.trim()).length : (sel.rfidSticker ? 1 : 0);
-  const rentalCents = info.transponderRentalEnabled ? cents(info.transponderRentalFee) * rentals : 0;
-  const rfidCents = money(info.rfidStickerFee) > 0 ? cents(info.rfidStickerFee) * rfids : 0;
   const trackr = trackrOption(info);
-  const trackrCents = trackr ? cents(trackr.amount) * trackrs : 0;
-  const optionsCents = addOnOptions(info).filter(o => sel.options.includes(o.id)).reduce((s, o) => s + Math.max(0, cents(o.amount)), 0);
-  // Same split as the server: each entry carries its share of the discount (leftover cents on the first).
-  const paidEntries = info.paymentEnabled && perClass > 0
-    ? sel.classes.filter((_, i) => perClass - (Math.floor(discountCents / n) + (i === 0 ? discountCents % n : 0)) > 0).length
-    : 0;
-  const feePerEntry = Math.max(0, Math.round(Number(info.serviceFeeCents ?? 0)) || 0);
-  const serviceCents = feePerEntry * paidEntries;
-  const totalCents = entryCents - discountCents + rentalCents + rfidCents + trackrCents + optionsCents + serviceCents;
-
-  const lines: Quote["lines"] = [];
-  if (entryCents) lines.push({ label: n > 1 ? `Entry (${n} classes)` : "Entry", cents: entryCents });
-  if (discountCents) lines.push({ label: "Discount", cents: -discountCents });
-  if (rentalCents) lines.push({ label: rentals > 1 ? `Transponder rental ×${rentals}` : "Transponder rental", cents: rentalCents });
-  if (trackrCents) lines.push({ label: trackrs > 1 ? `${trackr!.name} ×${trackrs}` : trackr!.name, cents: trackrCents });
-  if (rfidCents) lines.push({ label: rfids > 1 ? `RFID sticker ×${rfids}` : "RFID sticker", cents: rfidCents });
-  for (const o of addOnOptions(info).filter(o => sel.options.includes(o.id) && cents(o.amount) > 0)) lines.push({ label: o.name, cents: cents(o.amount) });
-  if (serviceCents) lines.push({ label: paidEntries > 1 ? `Service fee ×${paidEntries}` : "Service fee", cents: serviceCents });
-
-  return { entryCents, discountCents, rentalCents, rfidCents, trackrCents, optionsCents, serviceCents, totalCents, payOnline: !!info.paymentEnabled && totalCents > 0, lines };
+  const event = info.currentEntryFee !== undefined
+    ? { ...info, entryFee: info.currentEntryFee, earlyBirdFee: null, earlyBirdEndsAt: null }
+    : info;
+  const q = quoteRegistration(event, {
+    classCount: sel.classes.length,
+    rentals,
+    rfidStickers: rfids,
+    trackrs,
+    trackrUnitCents: trackr ? toCents(trackr.amount) : 0,
+    options: addOnOptions(info).filter(o => sel.options.includes(o.id)),
+    discount: sel.comp ? { type: sel.comp.discountType, amount: sel.comp.amount } : null,
+  }, new Date().toISOString().slice(0, 10));
+  const lines = q.lines.map(l => (trackr && l.label.startsWith("RM TrackR") ? { ...l, label: l.label.replace("RM TrackR", trackr.name) } : l));
+  return {
+    entryCents: q.entryCents, discountCents: q.discountCents, rentalCents: q.rentalCents, rfidCents: q.rfidCents,
+    trackrCents: q.trackrCents, optionsCents: q.optionsCents, serviceCents: q.serviceCents, totalCents: q.totalCents,
+    payOnline: q.payOnline, lines,
+  };
 }
 
 export const dollars = (c: number) => `${c < 0 ? "-" : ""}$${(Math.abs(c) / 100).toFixed(2)}`;

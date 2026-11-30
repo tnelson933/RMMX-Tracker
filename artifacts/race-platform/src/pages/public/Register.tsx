@@ -30,6 +30,7 @@ import { EmbeddedCardForm } from "@/components/payments/EmbeddedCardForm";
 import { useRiderAuth } from "@/contexts/RiderAuthContext";
 import { GetTheAppCard, GetTheAppDialog } from "@/components/GetTheApp";
 import { shouldShowAppPromo } from "@/lib/appStores";
+import { entryPriceOn, quoteRegistration, toCents } from "@workspace/pricing/quote";
 
 // ─── PDF Scroll Viewer ───────────────────────────────────────────────────────
 // Renders each PDF page as a canvas inside a scrollable div so scroll-to-bottom
@@ -828,49 +829,31 @@ export default function Register() {
   const teamRentals = event?.groupRace ? Array.from({ length: groupSize }, (_, i) => gearOf(i)).filter(g => g.trackrChoice === "rent").length : 0;
   const teamTrackrs = event?.groupRace ? Array.from({ length: groupSize }, (_, i) => gearOf(i)).filter(g => g.trackrChoice === "buy").length : 0;
   const teamRfidTags = event?.groupRace ? Array.from({ length: groupSize }, (_, i) => gearOf(i)).filter(g => g.buyRfid && !g.rfidNumber.trim()).length : 0;
-  const selectedPurchasesTotal = (event?.purchaseOptions ?? [])
-    .filter(o => (watchedPurchaseOptions ?? []).includes(o.id) && !(event?.groupRace && o.id === RM_TRACKR_OPTION_ID))
-    .reduce((sum, o) => sum + Number(o.amount), 0)
-    + (event?.groupRace && trackrOption ? Number(trackrOption.amount) * teamTrackrs : 0);
-  const rentalTotal = event?.groupRace
-    ? (event.transponderRentalEnabled && event.transponderRentalFee != null ? Number(event.transponderRentalFee) * teamRentals : 0)
-    : (watchedRentTransponder && event?.transponderRentalEnabled && event?.transponderRentalFee != null)
-      ? Number(event.transponderRentalFee)
-      : 0;
-  const rfidStickerTotal = event?.groupRace
-    ? (event.rfidStickerFee != null ? Number(event.rfidStickerFee) * teamRfidTags : 0)
-    : (watchedPurchaseRfidSticker && event?.rfidStickerFee != null)
-      ? Number(event.rfidStickerFee)
-      : 0;
-  // Early-bird pricing ends by the track's local date (same rule as the server).
+  // The shared price calculator (lib/pricing): the same total the server charges
+  // and the rider app shows. Early bird ends by the track's local date.
   const today = event ? eventToday(event as any) : localDateString();
-  const earlyBirdActive = !!(event?.earlyBirdEndsAt && today <= event.earlyBirdEndsAt && event?.earlyBirdFee != null);
-  const effectiveEntryFee = earlyBirdActive ? (event?.earlyBirdFee ?? null) : (event?.entryFee ?? null);
-  const totalEntryFees = (effectiveEntryFee ?? 0) * Math.max(1, numSelectedClasses);
-  // Same rule as the server: a code only discounts entry fees, rounded to the
-  // cent once, and never more than the entry fees (fixed or percentage).
-  const totalEntryCents = Math.round(totalEntryFees * 100);
-  const compDiscountDollars = appliedComp && effectiveEntryFee
-    ? Math.min(
-      totalEntryCents,
-      appliedComp.discountType === "percentage"
-        ? Math.round(totalEntryCents * appliedComp.amount / 100)
-        : Math.round(appliedComp.amount * 100),
-    ) / 100
-    : 0;
-  // RM Roost's service fee: per entry still charged after the discount (same split as the server).
-  const classCount = Math.max(1, numSelectedClasses);
-  const discountCents = Math.round(compDiscountDollars * 100);
-  const entryCents = Math.round((effectiveEntryFee ?? 0) * 100);
-  const paidEntries = event?.paymentEnabled && entryCents > 0
-    ? Array.from({ length: classCount }, (_, i) =>
-      entryCents - (Math.floor(discountCents / classCount) + (i === 0 ? discountCents % classCount : 0))).filter(c => c > 0).length
-    : 0;
+  const entryToday = event ? entryPriceOn(event, today) : { cents: 0, earlyBird: false };
+  const earlyBirdActive = entryToday.earlyBird;
+  const effectiveEntryFee = earlyBirdActive || event?.entryFee != null ? entryToday.cents / 100 : null;
+  const quote = event ? quoteRegistration({ ...event, serviceFeeCents: event.serviceFeeCents ?? 0 }, {
+    classCount: numSelectedClasses,
+    rentals: event.groupRace ? teamRentals : (watchedRentTransponder ? 1 : 0),
+    rfidStickers: event.groupRace ? teamRfidTags : (watchedPurchaseRfidSticker ? 1 : 0),
+    trackrs: event.groupRace ? teamTrackrs : 0,
+    trackrUnitCents: event.groupRace && trackrOption ? toCents(trackrOption.amount) : 0,
+    options: (event.purchaseOptions ?? [])
+      .filter(o => (watchedPurchaseOptions ?? []).includes(o.id) && !(event.groupRace && o.id === RM_TRACKR_OPTION_ID)),
+    discount: appliedComp ? { type: appliedComp.discountType, amount: appliedComp.amount } : null,
+  }, today) : null;
+  const selectedPurchasesTotal = ((quote?.optionsCents ?? 0) + (quote?.trackrCents ?? 0)) / 100;
+  const rentalTotal = (quote?.rentalCents ?? 0) / 100;
+  const rfidStickerTotal = (quote?.rfidCents ?? 0) / 100;
+  const compDiscountDollars = (quote?.discountCents ?? 0) / 100;
+  const paidEntries = quote?.paidEntries ?? 0;
   const serviceFeePerEntry = (event?.serviceFeeCents ?? 0) / 100;
-  const serviceFeeTotal = serviceFeePerEntry * paidEntries;
-  const totalDue = event?.paymentEnabled && effectiveEntryFee
-    ? Math.max(0, (effectiveEntryFee * classCount) + selectedPurchasesTotal + rentalTotal + rfidStickerTotal - compDiscountDollars) + serviceFeeTotal
-    : 0;
+  const serviceFeeTotal = (quote?.serviceCents ?? 0) / 100;
+  // Paid online: entries after any code, every add-on (even on a free-entry race), and the service fee.
+  const totalDue = quote?.payOnline ? quote.totalCents / 100 : 0;
 
   useEffect(() => {
     if (!event?.noDuplicateBibs) { setBibCheckState("idle"); return; }
@@ -2768,19 +2751,21 @@ export default function Register() {
                       </ReviewSection>
                     )}
 
-                    {event.paymentEnabled && !!effectiveEntryFee ? (
+                    {event.paymentEnabled && (!!effectiveEntryFee || totalDue > 0) ? (
                       <Card>
                         <SectionHeader>Total</SectionHeader>
                         <CardContent className="p-6 space-y-4">
                           <dl className="space-y-2 text-[15px] text-[#333]">
-                            <div className="flex justify-between gap-4">
-                              <dt>
-                                {numSelectedClasses > 1
-                                  ? `Entry fee (${numSelectedClasses} classes × $${effectiveEntryFee.toFixed(2)})`
-                                  : earlyBirdActive ? "Entry fee (early bird)" : "Entry fee"}
-                              </dt>
-                              <dd>${(effectiveEntryFee * Math.max(1, numSelectedClasses)).toFixed(2)}</dd>
-                            </div>
+                            {!!effectiveEntryFee && (
+                              <div className="flex justify-between gap-4">
+                                <dt>
+                                  {numSelectedClasses > 1
+                                    ? `Entry fee (${numSelectedClasses} classes × $${effectiveEntryFee.toFixed(2)})`
+                                    : earlyBirdActive ? "Entry fee (early bird)" : "Entry fee"}
+                                </dt>
+                                <dd>${(effectiveEntryFee * Math.max(1, numSelectedClasses)).toFixed(2)}</dd>
+                              </div>
+                            )}
                             {(event.purchaseOptions ?? []).filter(o => (watchedPurchaseOptions ?? []).includes(o.id) && !(event.groupRace && o.id === RM_TRACKR_OPTION_ID)).map(o => (
                               <div key={o.id} className="flex justify-between gap-4">
                                 <dt>{o.name}</dt><dd>${Number(o.amount).toFixed(2)}</dd>
@@ -2879,7 +2864,7 @@ export default function Register() {
                 <div className="sticky bottom-0 z-10 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-background/95 backdrop-blur border-t-2 border-[#ECECEC] space-y-3">
                   {/* Running total from Classes on (the review step itemizes it). Same numbers as checkout. */}
                   {step !== "review" && steps.includes("classes") && stepIndex >= steps.indexOf("classes") && (
-                    event.paymentEnabled && !!effectiveEntryFee ? (
+                    event.paymentEnabled && (!!effectiveEntryFee || totalDue > 0) ? (
                       <div className="flex items-baseline justify-between gap-4" aria-live="polite">
                         <span className="text-[15px] text-[#333]">
                           Total so far
@@ -2891,11 +2876,11 @@ export default function Register() {
                           {numSelectedClasses === 0 ? "—" : totalDue === 0 ? "FREE" : `$${totalDue.toFixed(2)}`}
                         </span>
                       </div>
-                    ) : !event.paymentEnabled && !!effectiveEntryFee ? (
+                    ) : !event.paymentEnabled && (!!effectiveEntryFee || (quote?.totalCents ?? 0) > 0) ? (
                       <div className="flex items-baseline justify-between gap-4" aria-live="polite">
                         <span className="text-[15px] text-[#333]">Fees so far, paid at the gate</span>
                         <span className="font-heading font-extrabold text-xl leading-none text-[#242424] tabular-nums">
-                          {numSelectedClasses === 0 ? "—" : `$${(effectiveEntryFee * numSelectedClasses + selectedPurchasesTotal + rentalTotal + rfidStickerTotal).toFixed(2)}`}
+                          {numSelectedClasses === 0 ? "—" : `$${((quote?.totalCents ?? 0) / 100).toFixed(2)}`}
                         </span>
                       </div>
                     ) : null

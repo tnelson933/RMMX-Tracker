@@ -13,6 +13,9 @@
       "path": "./lib/rider-insights"
     },
     {
+      "path": "./lib/pricing"
+    },
+    {
       "path": "./lib/api-zod"
     },
     {

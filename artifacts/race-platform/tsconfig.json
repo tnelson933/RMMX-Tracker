@@ -20,6 +20,9 @@
     },
     {
       "path": "../../lib/rider-insights"
+    },
+    {
+      "path": "../../lib/pricing"
     }
   ]
 }

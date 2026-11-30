@@ -206,6 +206,9 @@ importers:
       '@workspace/integrations-openai-ai-server':
         specifier: workspace:*
         version: link:../../lib/integrations-openai-ai-server
+      '@workspace/pricing':
+        specifier: workspace:*
+        version: link:../../lib/pricing
       bcryptjs:
         specifier: ^3.0.3
         version: 3.0.3
@@ -745,6 +748,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/pricing':
+        specifier: workspace:*
+        version: link:../../lib/pricing
       '@workspace/rider-insights':
         specifier: workspace:*
         version: link:../../lib/rider-insights
@@ -920,6 +926,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/pricing':
+        specifier: workspace:*
+        version: link:../../lib/pricing
       '@workspace/rider-insights':
         specifier: workspace:*
         version: link:../../lib/rider-insights
@@ -1106,6 +1115,8 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.14
+
+  lib/pricing: {}
 
   lib/rider-insights: {}
 

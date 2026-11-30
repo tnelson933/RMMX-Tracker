@@ -1,0 +1,10 @@
+{
+  "name": "@workspace/pricing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The registration price calculator shared by the server checkout, the website and the rider app.",
+  "exports": {
+    "./quote": "./src/quote.ts"
+  }
+}

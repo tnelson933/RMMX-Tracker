@@ -30,6 +30,7 @@ import { addonIsPaid, confirmAddonPayment, parseCashTendered, recordCardAddonPen
 import { browserAccount, chargeOnReader, embeddedAllowed, checkoutUiParams, clubStripeOf, onClub, onClubOrPlatform, registrationClubStripe, retrievePayment, transferTo, RIDER_APP_PAYMENT, paymentIntentAsPaid, applicationFee, serviceFeeForCharge, serviceFeeLineItem, clubRegistrationFeeCents } from "../lib/stripePayments";
 import { acknowledgementSnapshot, clubWaiverSettings, waiverPdfOf } from "../lib/waiverSettings";
 import { addRiderTransponderIfFree, riderIdForTransponder, TRANSPONDER_TAKEN_FOR_RIDER } from "../lib/riderTransponders";
+import { entryPriceOn, quoteRegistration, toCents } from "@workspace/pricing/quote";
 
 /** Payment-check failures: an unknown/invalid Stripe session is the caller's error (404), anything else a 500 without Stripe's internals. */
 function sendPaymentCheckError(res: any, err: any) {
@@ -558,8 +559,11 @@ router.post("/events/:eventId/registrations", async (req, res) => {
     else return res.status(400).json({ error: "This is a group race. Enter the team name and every team member." });
   }
 
-  // Determine if payment is required — on-site registrations start pending when the event has a fee
-  const needsPayment = !!(eventData?.paymentEnabled && eventData?.entryFee);
+  // On-site registrations start pending when something is owed: the entry fee, or a
+  // paid rental even on a free-entry race (the shared price calculator, lib/pricing).
+  const needsPayment = !!eventData && quoteRegistration(eventData, {
+    classCount: 1, rentals: rentTransponder ? 1 : 0, rfidStickers: 0, trackrs: 0, trackrUnitCents: 0, options: [], discount: null,
+  }, eventToday(eventData)).payOnline;
   // A rental is recorded even when the event charges nothing for it.
   const wantsRental = !!(rentTransponder && eventData?.transponderRentalEnabled);
 
@@ -798,68 +802,43 @@ router.post("/events/:eventId/registrations/:regId/charge", async (req, res) => 
     }
 
     const [event] = await db.select().from(eventsTable).where(eq(eventsTable.id, eventId));
-    if (!event?.entryFee) return res.status(400).json({ error: "This event has no entry fee set. Add one on the event's Edit page, then try again." });
+    if (!event) return res.status(404).json({ error: "This event couldn't be found. It may have been deleted. Refresh the page and try again." });
 
     const [club] = await db.select().from(clubsTable).where(eq(clubsTable.id, event.clubId));
     if (!club?.stripeAccountId) return res.status(400).json({ error: ORGANIZER_NO_STRIPE });
 
     const stripe = await getUncachableStripeClient();
     const appUrl = getAppUrl();
-    const todayStr = eventToday(event);
-    const earlyBirdActive = !!(event.earlyBirdEndsAt && todayStr <= event.earlyBirdEndsAt && event.earlyBirdFee);
-    const entryFee = earlyBirdActive ? Number(event.earlyBirdFee) : Number(event.entryFee);
-    const rentalFee = (reg.transponderRental && event.transponderRentalEnabled && event.transponderRentalFee)
-      ? Number(event.transponderRentalFee)
-      : 0;
-
     const [rider] = await db.select().from(ridersTable).where(eq(ridersTable.id, reg.riderId));
 
-    // Re-price stored selections from the event config (older rows may hold client-supplied amounts).
+    // The shared price calculator (lib/pricing), priced as of the day they registered,
+    // so the rider pays what they were shown even after early bird ends. Stored
+    // selections are re-priced from the event config (older rows may hold client
+    // amounts), and paid add-ons are charged even on a free-entry race.
     const purchaseOptsList = resolvePurchaseOptions(reg.selectedPurchaseOptions, event.purchaseOptions);
-    const purchaseOptionsTotal = purchaseOptsList.reduce((sum, o) => sum + Number(o.amount), 0);
-
-    // Same price as registering online: the rider's comp discount comes off the entry.
-    const entryAfterDiscount = Math.max(0, entryFee - (Number(reg.compDiscount ?? 0) || 0));
+    const storedDiscount = Number(reg.compDiscount ?? 0) || 0;
+    const quote = quoteRegistration(event, {
+      classCount: 1,
+      rentals: reg.transponderRental ? 1 : 0,
+      rfidStickers: reg.rfidStickerPurchased ? 1 : 0,
+      trackrs: 0,
+      trackrUnitCents: 0,
+      options: purchaseOptsList,
+      discount: storedDiscount > 0 ? { type: "fixed", amount: storedDiscount } : null,
+    }, eventToday(event, reg.createdAt));
+    const entryAfterDiscount = quote.classChargeCents[0] / 100;
+    const entryFee = quote.entryCentsPerClass / 100;
+    const rentalFee = quote.rentalCents / 100;
+    const purchaseOptionsTotal = quote.optionsCents / 100;
+    const item = (name: string, cents: number) => ({ price_data: { currency: "usd", product_data: { name }, unit_amount: cents }, quantity: 1 });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const lineItems: any[] = entryAfterDiscount > 0 ? [
-      {
-        price_data: {
-          currency: "usd",
-          product_data: { name: `${event.name} — ${reg.raceClass} Entry` },
-          unit_amount: Math.round(entryAfterDiscount * 100),
-        },
-        quantity: 1,
-      },
-    ] : [];
-    if (reg.rfidStickerPurchased && Number(event.rfidStickerFee) > 0) {
-      lineItems.push({
-        price_data: { currency: "usd", product_data: { name: "RFID Sticker" }, unit_amount: Math.round(Number(event.rfidStickerFee) * 100) },
-        quantity: 1,
-      });
-    }
-
-    if (rentalFee > 0) {
-      lineItems.push({
-        price_data: {
-          currency: "usd",
-          product_data: { name: "Active Transponder Rental" },
-          unit_amount: Math.round(rentalFee * 100),
-        },
-        quantity: 1,
-      });
-    }
-
+    const lineItems: any[] = [];
+    if (quote.classChargeCents[0] > 0) lineItems.push(item(`${event.name} — ${reg.raceClass} Entry`, quote.classChargeCents[0]));
+    if (quote.rfidCents > 0) lineItems.push(item("RFID Sticker", quote.rfidCents));
+    if (quote.rentalCents > 0) lineItems.push(item("Active Transponder Rental", quote.rentalCents));
     for (const opt of purchaseOptsList) {
-      if (Number(opt.amount) > 0) {
-        lineItems.push({
-          price_data: {
-            currency: "usd",
-            product_data: { name: opt.name },
-            unit_amount: Math.round(Number(opt.amount) * 100),
-          },
-          quantity: 1,
-        });
-      }
+      const cents = toCents(opt.amount);
+      if (cents > 0) lineItems.push(item(opt.name, cents));
     }
 
     if (lineItems.length === 0) return res.status(409).json({ error: "Nothing is due on this entry. Mark it paid instead." });
@@ -1548,10 +1527,11 @@ router.get("/public/events/:eventId/register-info", async (req, res) => {
     if (detail && detail.trim()) classDetails[cls] = detail.trim();
   }
 
-  // The entry fee charged today (early-bird by the track's local date, the same
-  // rule the register endpoint uses), so the rider app needn't know time zones.
-  const earlyBirdActive = !!(e.earlyBirdEndsAt && eventToday(e) <= e.earlyBirdEndsAt && e.earlyBirdFee);
-  const currentEntryFee = earlyBirdActive ? Number(e.earlyBirdFee) : (e.entryFee ? Number(e.entryFee) : null);
+  // The entry fee charged today (early-bird by the track's local date, from the
+  // shared price calculator), so the website and the app needn't know time zones.
+  const today = entryPriceOn(e, eventToday(e));
+  const earlyBirdActive = today.earlyBird;
+  const currentEntryFee = earlyBirdActive || e.entryFee ? today.cents / 100 : null;
 
   // RM Roost's service fee per paid entry, shown at checkout when the event takes card payments.
   const serviceFeeCents = e.paymentEnabled ? (await clubRegistrationFeeCents(e.clubId)).cents : 0;
@@ -1962,49 +1942,33 @@ router.post("/public/events/:eventId/register", async (req, res) => {
   const trackrQty = gearCounts ? gearCounts.trackrs : 0;
   const wantsRental = rentalQty > 0 && !!events[0].transponderRentalEnabled;
   const wantsRfidSticker = rfidQty > 0 && !!events[0].rfidStickerFee;
-  const todayStrReg = eventToday(events[0]);
-  const earlyBirdActiveReg = !!(events[0].earlyBirdEndsAt && todayStrReg <= events[0].earlyBirdEndsAt && events[0].earlyBirdFee);
-  const entryFeeNum = earlyBirdActiveReg
-    ? Number(events[0].earlyBirdFee)
-    : (events[0].entryFee ? Number(events[0].entryFee) : 0);
-  const numClasses = raceClassList.length;
-  const totalEntryFees = entryFeeNum * numClasses;
-  const rentalUnit = wantsRental && events[0].transponderRentalFee ? Number(events[0].transponderRentalFee) : 0;
-  const rfidStickerUnit = wantsRfidSticker && events[0].rfidStickerFee ? Number(events[0].rfidStickerFee) : 0;
-  const rentalFeeNum = rentalUnit * rentalQty;
-  const rfidStickerFeeNum = rfidStickerUnit * rfidQty;
-  const trackrUnitCents = trackrQty > 0 && teamTrackrPrice != null ? Math.round(teamTrackrPrice * 100) : 0;
   // Prices come from the event's configured options, never from the request body.
-  // A team's RM TrackRs are counted per rider above, not as one purchase option.
+  // A team's RM TrackRs are counted per rider below, not as one purchase option.
   const purchaseOptsList = resolvePurchaseOptions(selectedPurchaseOptions, events[0].purchaseOptions)
     .filter(o => !(team && String(o.id) === RM_TRACKR_OPTION_ID));
-  const purchaseOptionsTotal = purchaseOptsList.reduce((sum, o) => sum + Number(o.amount), 0);
-  // All money below is in whole cents so the Stripe total, each entry's stored
-  // amount due and the stored discount always add up to the same figure.
-  const entryCents = Math.round(entryFeeNum * 100);
-  const totalEntryCents = entryCents * numClasses;
-  let discountCents = 0;
-  if (validatedCompCode) {
-    // Codes discount entry fees only (all classes); add-ons (rentals, stickers,
-    // RM TrackR, purchase options) are always paid, so a large code can't zero them.
-    // Percentages are rounded to the cent once, on the total.
-    discountCents = Math.min(
-      totalEntryCents,
-      compDiscountType === "percentage"
-        ? Math.round(totalEntryCents * compDiscountRaw / 100)
-        : Math.round(compDiscountRaw * 100),
-    );
-  }
+  const trackrUnitCents = trackrQty > 0 && teamTrackrPrice != null ? Math.round(teamTrackrPrice * 100) : 0;
+  // The shared price calculator (lib/pricing): the same total the Register page
+  // and the rider app showed. Codes discount entry fees only; add-ons are always
+  // paid; each entry carries its share of the discount (leftover cents on the first).
+  const quote = quoteRegistration(events[0], {
+    classCount: raceClassList.length,
+    rentals: rentalQty,
+    rfidStickers: rfidQty,
+    trackrs: trackrQty,
+    trackrUnitCents,
+    options: purchaseOptsList,
+    discount: validatedCompCode ? { type: compDiscountType, amount: compDiscountRaw } : null,
+  }, eventToday(events[0]));
+  const rentalUnit = wantsRental ? toCents(events[0].transponderRentalFee) / 100 : 0;
+  const rfidStickerUnit = wantsRfidSticker ? toCents(events[0].rfidStickerFee) / 100 : 0;
+  const rentalFeeNum = quote.rentalCents / 100;
+  const purchaseOptionsTotal = quote.optionsCents / 100;
+  const discountCents = quote.discountCents;
   compDiscount = discountCents / 100;
-  // Each entry carries its own share of the discount (the leftover cents on the
-  // first entry), so per-entry charges and the usage report sum to the real total.
-  const discountShareCents = raceClassList.map((_, idx) =>
-    Math.floor(discountCents / numClasses) + (idx === 0 ? discountCents % numClasses : 0));
-  const classChargeCents = discountShareCents.map(share => entryCents - share);
-  const addOnCents = Math.round(rentalUnit * 100) * rentalQty + Math.round(rfidStickerUnit * 100) * rfidQty
-    + trackrUnitCents * trackrQty
-    + purchaseOptsList.reduce((sum, o) => sum + (Number(o.amount) > 0 ? Math.round(Number(o.amount) * 100) : 0), 0);
-  const netCents = classChargeCents.reduce((a, b) => a + b, 0) + addOnCents;
+  const discountShareCents = quote.discountShareCents;
+  const classChargeCents = quote.classChargeCents;
+  const addOnCents = quote.addOnCents;
+  const netCents = quote.clubCents;
   const netFee = netCents / 100;
   const needsPayment = !!events[0].paymentEnabled && netCents > 0;
   const regStatus = needsPayment ? "pending" : "confirmed";

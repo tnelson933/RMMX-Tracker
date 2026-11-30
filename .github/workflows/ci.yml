@@ -90,7 +90,7 @@ jobs:
         working-directory: scripts
         run: >-
           ./node_modules/.bin/tsx --test --test-force-exit
-          ../lib/rider-insights/src/*.test.ts
+          ../lib/rider-insights/src/*.test.ts ../lib/pricing/src/*.test.ts
           ../artifacts/desktop/src/*.test.ts
           ../artifacts/rider-app/lib/*.test.ts
 
