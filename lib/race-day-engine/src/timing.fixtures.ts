@@ -28,7 +28,7 @@ export interface TimingFixtureRead {
   tag: string;
   /** Send `tag` exactly as written (default: the rider's tag made unique per race). */
   raw?: boolean;
-  /** Milliseconds after the race started. */
+  /** Milliseconds after the race started (a timed race's reads stay under 290 s: it starts "now"). */
   atMs: number;
 }
 

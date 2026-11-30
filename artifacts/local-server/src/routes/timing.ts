@@ -16,13 +16,22 @@ import type { Response } from "express";
 import { getDb, parseJsonArr, parseJson } from "../db";
 import { rejectForeignBrowserIngest } from "../lib/request-origin";
 import { afterMotoCompleted, scoreMotoPoints } from "./results";
-import { buildRaceAnalytics, normalizeLapMs, parseTimeToMs, raceTimeRemainingMs } from "../lib/leaderboard-shape";
+import {
+  analyticsLapNumbers,
+  firstBestLapNumber,
+  formatLapTime,
+  leaderboardEntries,
+  leaderboardSnapshot,
+  raceAnalytics,
+  withLeaderboardGaps,
+  withSectorDetail,
+  type LeaderboardEntry,
+} from "@workspace/race-day-engine/leaderboard";
 import { LIVE_WINDOW_MS, broadcastPracticeBoard, claimUnassignedPracticeReads, resolvePracticeRider } from "./practice";
 import { riderIdForTransponder } from "../lib/rider-transponders";
 import {
   computeMotoSectors,
   isSplitReader,
-  latestSplitGaps,
   recordPracticeSplit,
   recordSplitCrossing,
   refileSplitsAfterLapDelete,
@@ -64,13 +73,7 @@ function storedCrossing(row: { crossing_time: string; created_at: string }) {
 }
 
 // ── Utility: format milliseconds → "M:SS.mm" ─────────────────────────────────
-export function formatLapTime(ms: number): string {
-  if (ms <= 0) return "0:00.00";
-  const minutes = Math.floor(ms / 60000);
-  const seconds = Math.floor((ms % 60000) / 1000);
-  const centis = Math.floor((ms % 1000) / 10);
-  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(centis).padStart(2, "0")}`;
-}
+export { formatLapTime };
 
 // ── SSE registry: motoId → connected Response objects ────────────────────────
 const sseClients = new Map<number, Set<Response>>();
@@ -124,7 +127,6 @@ export function buildLeaderboard(motoId: number) {
   const moto = db.prepare("SELECT * FROM motos WHERE id = ?").get(motoId) as any;
   if (!moto) return null;
   const event = db.prepare("SELECT race_style FROM events WHERE id = ?").get(moto.event_id) as any;
-  const excludeFirstLapFromBest = event?.race_style === "motocross";
 
   // Self-heal stable timezone-labelled reader clocks using logical
   // lap/insertion order. Delayed uploads are intentionally not repaired.
@@ -163,7 +165,7 @@ export function buildLeaderboard(motoId: number) {
     FROM race_results rr
     LEFT JOIN riders r ON rr.rider_id = r.id
     WHERE rr.moto_id = ?
-    ORDER BY rr.position ASC NULLS LAST
+    ORDER BY rr.position ASC NULLS LAST, rr.id ASC
   `).all(motoId) as any[];
 
   // Group race: results are filed under each team's captain; show the team.
@@ -173,115 +175,62 @@ export function buildLeaderboard(motoId: number) {
   ).all(moto.event_id) as Array<{ rider_id: number; team_name: string | null }>) {
     if (reg.team_name && !teamNames.has(reg.rider_id)) teamNames.set(reg.rider_id, reg.team_name);
   }
-  // What each row shows, the same way the website builds it: the stored total
-  // (hand-entered or corrected results have one) before the sum of the laps.
-  const leaderboard = results.map((r: any) => {
-    const raw = parseJsonArr<unknown>(r.lap_times);
-    const lapMs = raw.map(normalizeLapMs).filter(t => t > 0);
-    const storedTotalMs = r.total_time ? parseTimeToMs(String(r.total_time)) : 0;
-    const lapTotalMs = lapMs.reduce((s, t) => s + t, 0);
-    // Enduro tests keep the exact sum of their runs (the stored text is rounded to 1/100 s).
-    const totalMs = moto.type === "enduro_test" ? (lapTotalMs || storedTotalMs) : (storedTotalMs || lapTotalMs);
-    const lastMs = lapMs.length > 0 ? lapMs[lapMs.length - 1] : null;
-    const eligibleLapMs = raw.map(normalizeLapMs).filter(
-      (t, index) => (!excludeFirstLapFromBest || index >= 1) && t > 0,
-    );
-    const bestMs = eligibleLapMs.length ? Math.min(...eligibleLapMs) : null;
-    return {
-      position: r.position ?? 999,
-      riderId: r.rider_id,
-      riderName: teamNames.get(r.rider_id)
-        ?? ([r.first_name, r.last_name].filter(Boolean).join(" ") || (r.bib_number ? `#${r.bib_number}` : "Unknown rider")),
-      bibNumber: r.bib_number ?? null,
-      laps: lapMs.length,
-      lapTimes: lapMs.map(formatLapTime),
-      lastLapMs: lastMs,
-      lastLap: lastMs != null ? formatLapTime(lastMs) : null,
-      bestLapMs: bestMs,
-      bestLap: bestMs != null ? formatLapTime(bestMs) : null,
-      totalMs,
-      totalTime: r.total_time ?? (lapTotalMs ? formatLapTime(lapTotalMs) : null),
-      dnf: r.dnf === 1,
-      dns: r.dns === 1,
-    };
-  });
-
-  // The leader is the first rider still racing (a DNF/DNS can't be the reference).
-  const leader = leaderboard.find(e => !e.dnf && !e.dns) ?? leaderboard[0];
-  const withGaps = leaderboard.map((entry) => {
-    if (!leader || entry === leader) return { ...entry, gap: "Leader" };
-    if (entry.dnf || entry.dns) return { ...entry, gap: entry.dns ? "DNS" : "DNF" };
-    if (entry.laps > 0 && leader.laps > 0 && entry.laps < leader.laps)
-      return { ...entry, gap: `+${leader.laps - entry.laps} lap${leader.laps - entry.laps > 1 ? "s" : ""}` };
-    return {
-      ...entry,
-      gap:
-        entry.totalMs > 0 && leader.totalMs > 0
-          ? `+${formatLapTime(entry.totalMs - leader.totalMs)}`
-          : "—",
-    };
-  });
-
-  // Sector times when the event's course map has split readers (null otherwise).
+  const entries = withLeaderboardGaps(leaderboardEntries(results.map((r: any) => ({
+    position: r.position ?? null,
+    riderId: r.rider_id,
+    firstName: r.first_name ?? null,
+    lastName: r.last_name ?? null,
+    bibNumber: r.bib_number ?? null,
+    lapTimes: parseJsonArr<unknown>(r.lap_times),
+    totalTime: r.total_time ?? null,
+    dnf: r.dnf === 1,
+    dns: r.dns === 1,
+  })), { raceStyle: event?.race_style, motoType: moto.type, teamNames }));
   const sectors = computeMotoSectors(motoId);
-  // Gap to the leader and the rider ahead at each rider's latest timing point.
-  const running = withGaps.filter(e => e.riderId != null && !e.dnf && !e.dns).map(e => e.riderId as number);
-  const splitGaps = sectors
-    ? latestSplitGaps(running, new Map([...sectors.byRider].map(([id, r]) => [id, r.points])))
-    : null;
-  const withSectors = sectors
-    ? withGaps.map((entry) => {
-      const rider = entry.riderId != null ? sectors.byRider.get(entry.riderId) : undefined;
-      const completed = rider?.laps.filter(l => l.complete) ?? [];
-      const current = rider?.laps.find(l => !l.complete) ?? null;
-      const latest = entry.riderId != null ? splitGaps?.get(entry.riderId) ?? null : null;
-      return {
-        ...entry,
-        sectors: {
-          lastLapMs: completed.at(-1)?.sectorsMs ?? null,
-          bestMs: rider?.best ?? null,
-          currentLapMs: current?.sectorsMs ?? null,
-          laps: rider?.laps ?? [],
-          // Last course point passed: its name, and the gaps there.
-          latest: latest ? { ...latest, pointName: sectors.pointNames[latest.point - 1] ?? null } : null,
-        },
-      };
-    })
-    : withGaps;
-
-  return {
-    motoId,
-    motoName: moto.name ?? "",
+  return leaderboardSnapshot({
+    id: motoId,
+    name: moto.name,
     raceClass: moto.race_class,
-    motoType: moto.type,
-    fieldSize: parseJsonArr<unknown>(moto.lineup).length,
+    type: moto.type,
+    lineupSize: parseJsonArr<unknown>(moto.lineup).length,
     status: moto.status,
-    startedAt: moto.started_at ?? null,
-    completedAt: moto.completed_at ?? null,
-    lapCount: moto.lap_count ?? null,
-    timeLimitMs: moto.time_limit_ms ?? null,
-    plusLaps: moto.plus_laps ?? null,
-    timeExpiredAt: moto.time_expired_at ?? null,
-    pausedAt: moto.paused_at ?? null,
-    totalPausedMs: moto.total_paused_ms ?? 0,
-    timeRemainingMs: raceTimeRemainingMs(moto),
+    startedAt: storedTime(moto.started_at),
+    completedAt: storedTime(moto.completed_at),
+    lapCount: moto.lap_count,
+    timeLimitMs: moto.time_limit_ms,
+    plusLaps: moto.plus_laps,
+    timeExpiredAt: storedTime(moto.time_expired_at),
+    pausedAt: storedTime(moto.paused_at),
+    totalPausedMs: moto.total_paused_ms,
+    resultsFinalizedAt: storedTime(moto.results_finalized_at),
     // Shared announcer state is the cloud's (its sequence only goes up there);
     // the desktop never writes it and returns what it last pulled.
-    announcerStartedAt: moto.announcer_started_at ?? null,
-    announcerLastLap: moto.announcer_last_lap ?? 0,
-    announcerTimeExpiredAt: moto.announcer_time_expired_at ?? null,
-    announcerExpiryLeaderLap: moto.announcer_expiry_leader_lap ?? null,
-    announcerLastExtraLap: moto.announcer_last_extra_lap ?? 0,
-    announcerSequence: moto.announcer_sequence ?? 0,
-    announcerFinishedAt: moto.announcer_finished_at ?? null,
-    resultsOfficial: moto.results_finalized_at != null || moto.type === "practice",
-    leaderboard: withSectors,
-    sectorNames: sectors?.names ?? null,
-    // The race's fastest time in each sector (purple on the timing screens).
-    sectorFieldBestMs: sectors?.fieldBest ?? null,
-    analytics: buildRaceAnalytics(motoId, event?.race_style, withGaps),
-    updatedAt: new Date().toISOString(),
-  };
+    announcerStartedAt: storedTime(moto.announcer_started_at),
+    announcerLastLap: moto.announcer_last_lap,
+    announcerTimeExpiredAt: storedTime(moto.announcer_time_expired_at),
+    announcerExpiryLeaderLap: moto.announcer_expiry_leader_lap,
+    announcerLastExtraLap: moto.announcer_last_extra_lap,
+    announcerSequence: moto.announcer_sequence,
+    announcerFinishedAt: storedTime(moto.announcer_finished_at),
+  }, { leaderboard: withSectorDetail(entries, sectors), sectors, analytics: loadRaceAnalytics(motoId, event?.race_style, entries) });
+}
+
+/** Race callouts (race-day engine raceAnalytics) from the crossings on the laps it needs and each rider's best lap. */
+function loadRaceAnalytics(motoId: number, raceStyle: string | null | undefined, entries: LeaderboardEntry[]) {
+  const db = getDb();
+  const lapNumbers = analyticsLapNumbers(entries);
+  const crossings = lapNumbers.length === 0 ? [] : (db.prepare(
+    `SELECT rider_id AS riderId, lap_number AS lapNumber, crossing_time, id FROM lap_crossings
+     WHERE moto_id = ? AND lap_number IN (${lapNumbers.map(() => "?").join(",")})`,
+  ).all(motoId, ...lapNumbers) as Array<{ riderId: number | null; lapNumber: number | null; crossing_time: string; id: number }>)
+    // In time order (stored text can mix formats, so compare instants).
+    .sort((a, b) => (storedTime(a.crossing_time)?.getTime() ?? 0) - (storedTime(b.crossing_time)?.getTime() ?? 0) || a.id - b.id);
+  const bestLaps = db.prepare(
+    `SELECT rider_id AS riderId, MIN(lap_time_ms) AS bestLapMs FROM lap_crossings
+     WHERE moto_id = ? AND rider_id IS NOT NULL AND lap_number >= ? AND lap_time_ms > 0
+     GROUP BY rider_id`,
+  ).all(motoId, firstBestLapNumber(raceStyle)) as Array<{ riderId: number; bestLapMs: number | null }>;
+  return raceAnalytics(entries, crossings, bestLaps);
 }
 
 // ── Burst window for duplicate reads of one pass (same rule as the cloud) ─────

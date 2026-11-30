@@ -236,7 +236,9 @@ export async function teamTagRider(tag: string, eventId: number): Promise<number
 export async function teamNamesByRider(eventId: number): Promise<Map<number, string>> {
   const rows = await db.select({ riderId: registrationsTable.riderId, teamName: registrationsTable.teamName })
     .from(registrationsTable)
-    .where(and(eq(registrationsTable.eventId, eventId), isNotNull(registrationsTable.teamName), ne(registrationsTable.status, "void")));
+    .where(and(eq(registrationsTable.eventId, eventId), isNotNull(registrationsTable.teamName), ne(registrationsTable.status, "void")))
+    // The captain's first team entry, as on the desktop (the same name every refresh).
+    .orderBy(asc(registrationsTable.id));
   const map = new Map<number, string>();
   for (const r of rows) if (r.teamName && !map.has(r.riderId)) map.set(r.riderId, r.teamName);
   return map;

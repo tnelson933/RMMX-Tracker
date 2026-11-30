@@ -25,25 +25,8 @@ export type AnnouncerAction =
   | { kind: "extra_lap"; lap: number; extraLapsCompleted: number; extraLapsRemaining: number }
   | { kind: "finish"; lap: number };
 
-export function calculateRaceTimeRemainingMs(
-  timing: {
-    startedAt: Date | null;
-    pausedAt: Date | null;
-    totalPausedMs: number;
-    timeLimitMs: number | null;
-    timeExpiredAt: Date | null;
-  },
-  nowMs = Date.now(),
-): number | null {
-  if (timing.timeLimitMs == null || !timing.startedAt) return null;
-  if (timing.timeExpiredAt) return 0;
-  const effectiveNowMs = timing.pausedAt?.getTime() ?? nowMs;
-  const elapsedMs = Math.max(
-    0,
-    effectiveNowMs - timing.startedAt.getTime() - Math.max(0, timing.totalPausedMs),
-  );
-  return Math.max(0, timing.timeLimitMs - elapsedMs);
-}
+// Time left on a timed race: the race-day engine's rule (leaderboard.ts).
+export { calculateRaceTimeRemainingMs } from "@workspace/race-day-engine/leaderboard";
 
 export function shouldPublishAnnouncerSnapshotForMotoPatch(
   body: Record<string, unknown>,

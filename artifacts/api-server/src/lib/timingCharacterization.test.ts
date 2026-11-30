@@ -33,12 +33,16 @@ async function cleanup() {
 await cleanup();
 after(async () => { await cleanup(); await pool.end(); });
 
-const START = Date.now() - 3 * 60 * 60_000;
+// A timed race starts now, so another server's race clock on the same database
+// (it closes any running timed race whose time is up) can't reach it mid-test;
+// its reads stay under the 5-minute future limit. Other races start 3 hours ago.
+const startFor = (timed: boolean) => (timed ? Date.now() : Date.now() - 3 * 60 * 60_000);
 
 let n = 0;
 for (const fx of TIMING_FIXTURES) {
   const i = ++n;
   test(`website: ${fx.name}`, async () => {
+    const START = startFor(fx.moto.timeLimitMs != null);
     const eventId = BASE + i;
     const motoId = BASE + i;
     const riderBase = BASE + 100 + i * 20;

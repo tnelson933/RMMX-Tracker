@@ -19,14 +19,25 @@ import {
 import { ENDURO_ALL_CLASSES, rerankEnduroTest, resolveEnduroRiderClass } from "./enduro-scoring";
 import { pairEnduroRuns } from "../lib/enduroOverall";
 import { logger } from "../lib/logger";
-import { eq, and, asc, desc, isNotNull, isNull, or, gt, lt, sql, inArray, ilike, ne } from "drizzle-orm";
+import { eq, and, asc, desc, isNotNull, isNull, or, gt, gte, lt, sql, inArray, ilike, ne } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { authorizeIngest, clubIdForEvent, clubIdForMoto } from "../lib/ingestAuth";
 import { riderTiedToClub, RIDER_NOT_IN_CLUB_ERROR } from "../lib/clubRiderAccess";
 import { callerOwnsClub } from "../middleware/accessControl";
 import { textToSpeech, speakScript } from "@workspace/integrations-openai-ai-server/audio";
 import { processPracticeCrossing } from "./practice";
-import { computeMotoSectors, latestSplitGaps } from "../lib/sectors";
+import { computeMotoSectors } from "../lib/sectors";
+import {
+  analyticsLapNumbers,
+  firstBestLapNumber,
+  formatLapTime,
+  leaderboardEntries,
+  leaderboardSnapshot,
+  raceAnalytics,
+  withLeaderboardGaps,
+  withSectorDetail,
+  type LeaderboardEntry,
+} from "@workspace/race-day-engine/leaderboard";
 import { recordTagSeen } from "../lib/recentTags";
 import {
   canonicalizeCrossingTimestamp,
@@ -46,7 +57,6 @@ import {
 } from "@workspace/race-day-engine/lap-scoring";
 import {
   advanceAnnouncerLifecycle,
-  calculateRaceTimeRemainingMs,
   createAnnouncerLifecycleState,
   hydrateAnnouncerLifecycle,
   type AnnouncerLifecycleState,
@@ -284,249 +294,32 @@ function buildRMonitorLines(
   return lines;
 }
 
-// ── Utility: format milliseconds → "M:SS.mm" ──────────────────────────────────
-export function formatLapTime(ms: number): string {
-  if (ms <= 0) return "0:00.00";
-  const minutes = Math.floor(ms / 60000);
-  const seconds = Math.floor((ms % 60000) / 1000);
-  const centis = Math.floor((ms % 1000) / 10);
-  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(centis).padStart(2, "0")}`;
-}
+export { formatLapTime };
 
-// ── Utility: parse "M:SS.f" or "M:SS.ff" time string → ms ────────────────────
-function parseTimeToMs(t: string): number {
-  try {
-    const [minPart, rest] = t.split(":");
-    const [secPart, fracPart] = rest.split(".");
-    const mins = parseInt(minPart, 10);
-    const secs = parseInt(secPart, 10);
-    // Pad fraction to 3 digits (tenths → ms, centiseconds → ms, etc.)
-    const frac = fracPart ? parseInt(fracPart.padEnd(3, "0").slice(0, 3), 10) : 0;
-    return (mins * 60 + secs) * 1000 + frac;
-  } catch {
-    return 0;
-  }
-}
-
-// ── Normalize a lapTime entry to milliseconds (handles both legacy objects and numbers) ──
-function normalizeLapMs(val: unknown): number {
-  if (typeof val === "number") return val;
-  if (val && typeof val === "object" && "time" in val) {
-    return parseTimeToMs((val as { time: string }).time);
-  }
-  return 0;
-}
-
-function buildPositionMaps(
-  crossings: Array<{ riderId: number | null; lapNumber: number | null }>,
-  eligibleRiderIds: Set<number>,
-): Map<number, Map<number, number>> {
-  const positionsByLap = new Map<number, Map<number, number>>();
-
-  for (const crossing of crossings) {
-    if (
-      crossing.riderId == null
-      || !eligibleRiderIds.has(crossing.riderId)
-      || crossing.lapNumber == null
-      || crossing.lapNumber < 1
-    ) continue;
-    const lapPositions = positionsByLap.get(crossing.lapNumber) ?? new Map<number, number>();
-    // A corrected/replayed crossing should not create a second position for the
-    // same rider in one lap. The first crossing remains the order at the line.
-    if (!lapPositions.has(crossing.riderId)) {
-      lapPositions.set(crossing.riderId, lapPositions.size + 1);
-    }
-    positionsByLap.set(crossing.lapNumber, lapPositions);
-  }
-
-  return positionsByLap;
-}
-
-async function buildRaceAnalytics(
-  motoId: number,
-  raceStyle: string | null | undefined,
-  leaderboard: Array<{
-    position: number | null;
-    riderId: number;
-    riderName: string;
-    bibNumber: string | null;
-    laps: number;
-    dnf: boolean;
-    dns: boolean;
-  }>,
-) {
-  const activeEntries = leaderboard.filter(entry => !entry.dnf && !entry.dns);
-  const activeRiderIds = new Set(activeEntries.map(entry => entry.riderId));
-  const fieldCompletedLaps = activeEntries.length > 0
-    ? Math.min(...activeEntries.map(entry => entry.laps))
-    : 0;
-  const requestedLapNumbers = [...new Set([
-    1,
-    fieldCompletedLaps > 1 ? fieldCompletedLaps - 1 : null,
-    fieldCompletedLaps > 0 ? fieldCompletedLaps : null,
-  ].filter((lap): lap is number => lap != null))];
-
-  const [crossings, fastestLapRows] = await Promise.all([
-    requestedLapNumbers.length > 0
-      ? db
-        .select({
-          riderId: lapCrossingsTable.riderId,
-          lapNumber: lapCrossingsTable.lapNumber,
-        })
+/**
+ * Race callouts (race-day engine raceAnalytics) from the crossings on the
+ * laps it needs and each rider's best lap.
+ */
+async function loadRaceAnalytics(motoId: number, raceStyle: string | null | undefined, entries: LeaderboardEntry[]) {
+  const lapNumbers = analyticsLapNumbers(entries);
+  const [crossings, bestLaps] = await Promise.all([
+    lapNumbers.length > 0
+      ? db.select({ riderId: lapCrossingsTable.riderId, lapNumber: lapCrossingsTable.lapNumber })
         .from(lapCrossingsTable)
-        .where(and(
-          eq(lapCrossingsTable.motoId, motoId),
-          inArray(lapCrossingsTable.lapNumber, requestedLapNumbers),
-        ))
+        .where(and(eq(lapCrossingsTable.motoId, motoId), inArray(lapCrossingsTable.lapNumber, lapNumbers)))
         .orderBy(asc(lapCrossingsTable.crossingTime), asc(lapCrossingsTable.id))
       : Promise.resolve([]),
-    db
-      .select({
-        riderId: lapCrossingsTable.riderId,
-        bestLapMs: sql<number | null>`min(${lapCrossingsTable.lapTimeMs})`,
-      })
+    db.select({ riderId: lapCrossingsTable.riderId, bestLapMs: sql<number | null>`min(${lapCrossingsTable.lapTimeMs})` })
       .from(lapCrossingsTable)
       .where(and(
         eq(lapCrossingsTable.motoId, motoId),
         isNotNull(lapCrossingsTable.riderId),
-        gt(lapCrossingsTable.lapNumber, raceStyle === "motocross" ? 1 : 0),
+        gte(lapCrossingsTable.lapNumber, firstBestLapNumber(raceStyle)),
         gt(lapCrossingsTable.lapTimeMs, 0),
       ))
       .groupBy(lapCrossingsTable.riderId),
   ]);
-
-  const positionsByLap = buildPositionMaps(crossings, activeRiderIds);
-  const isCompleteFieldLap = (positions: Map<number, number> | undefined) =>
-    !!positions
-    && activeRiderIds.size > 0
-    && activeRiderIds.size === positions.size
-    && [...activeRiderIds].every(riderId => positions.has(riderId));
-  const firstLapCandidate = positionsByLap.get(1);
-  const firstLapPositions = isCompleteFieldLap(firstLapCandidate) ? firstLapCandidate! : null;
-  const latestLapCandidate = fieldCompletedLaps > 0 ? positionsByLap.get(fieldCompletedLaps) : undefined;
-  // "Last full lap" means every active rider has a unique crossing in that lap.
-  // This protects the callout from inconsistent result rows or a partial field.
-  const lastCompletedLap = isCompleteFieldLap(latestLapCandidate) ? fieldCompletedLaps : null;
-  const previousLapPositions = lastCompletedLap && lastCompletedLap > 1
-    ? positionsByLap.get(lastCompletedLap - 1) ?? null
-    : null;
-  const latestLapPositions = lastCompletedLap ? latestLapCandidate ?? null : null;
-  const currentPositions = new Map(
-    leaderboard
-      .filter(entry => !entry.dnf && !entry.dns && entry.position != null)
-      .map(entry => [entry.riderId, entry.position as number]),
-  );
-  const entryByRiderId = new Map(leaderboard.map(entry => [entry.riderId, entry]));
-
-  const describeRider = (riderId: number) => {
-    const entry = entryByRiderId.get(riderId);
-    return entry ? {
-      riderId: entry.riderId,
-      riderName: entry.riderName,
-      bibNumber: entry.bibNumber,
-    } : null;
-  };
-
-  let movingUp: {
-    riderId: number;
-    riderName: string;
-    bibNumber: string | null;
-    positionsGained: number;
-    fromPosition: number;
-    toPosition: number;
-    lapNumber: number;
-  } | null = null;
-  if (
-    previousLapPositions
-    && latestLapPositions
-    && lastCompletedLap
-    && isCompleteFieldLap(previousLapPositions)
-  ) {
-    for (const [riderId, fromPosition] of previousLapPositions) {
-      const toPosition = latestLapPositions.get(riderId);
-      const rider = describeRider(riderId);
-      if (!rider || toPosition == null) continue;
-      const positionsGained = fromPosition - toPosition;
-      if (positionsGained > (movingUp?.positionsGained ?? 0)) {
-        movingUp = { ...rider, positionsGained, fromPosition, toPosition, lapNumber: lastCompletedLap };
-      }
-    }
-  }
-
-  let mostPasses: {
-    riderId: number;
-    riderName: string;
-    bibNumber: string | null;
-    positionsGained: number;
-    startPosition: number;
-    currentPosition: number;
-  } | null = null;
-  let fallingBack: {
-    riderId: number;
-    riderName: string;
-    bibNumber: string | null;
-    positionsLost: number;
-    startPosition: number;
-    currentPosition: number;
-  } | null = null;
-  if (firstLapPositions) {
-    for (const [riderId, startPosition] of firstLapPositions) {
-      const currentPosition = currentPositions.get(riderId);
-      const rider = describeRider(riderId);
-      if (!rider || currentPosition == null) continue;
-      const positionDelta = startPosition - currentPosition;
-      if (positionDelta > (mostPasses?.positionsGained ?? 0)) {
-        mostPasses = { ...rider, positionsGained: positionDelta, startPosition, currentPosition };
-      }
-      const positionsLost = currentPosition - startPosition;
-      if (positionsLost > (fallingBack?.positionsLost ?? 0)) {
-        fallingBack = { ...rider, positionsLost, startPosition, currentPosition };
-      }
-    }
-  }
-
-  const bestLapByRiderId = new Map(
-    fastestLapRows
-      .filter(row => row.riderId != null && row.bestLapMs != null && row.bestLapMs > 0)
-      .map(row => [row.riderId as number, Number(row.bestLapMs)]),
-  );
-  const fastestLaps = leaderboard
-    .filter(entry => !entry.dnf && !entry.dns)
-    .sort((a, b) => {
-      const aBest = bestLapByRiderId.get(a.riderId) ?? null;
-      const bBest = bestLapByRiderId.get(b.riderId) ?? null;
-      if (aBest == null && bBest == null) return (a.position ?? 9999) - (b.position ?? 9999);
-      if (aBest == null) return 1;
-      if (bBest == null) return -1;
-      return aBest - bBest;
-    })
-    .map(entry => {
-      const bestLapMs = bestLapByRiderId.get(entry.riderId) ?? null;
-      return {
-        riderId: entry.riderId,
-        riderName: entry.riderName,
-        bibNumber: entry.bibNumber,
-        bestLapMs,
-        bestLap: bestLapMs != null ? formatLapTime(bestLapMs) : null,
-      };
-    });
-  const timedFastestLaps = fastestLaps.filter(entry => entry.bestLapMs != null);
-  const fastest = timedFastestLaps[0] ?? null;
-  const nextFastest = timedFastestLaps[1] ?? null;
-
-  return {
-    lastCompletedLap,
-    movingUp,
-    mostPasses,
-    fallingBack,
-    fastestLap: fastest ? {
-      ...fastest,
-      marginMs: nextFastest ? (nextFastest.bestLapMs as number) - (fastest.bestLapMs as number) : null,
-      margin: nextFastest ? formatLapTime((nextFastest.bestLapMs as number) - (fastest.bestLapMs as number)) : null,
-      nextRiderName: nextFastest?.riderName ?? null,
-    } : null,
-    fastestLaps,
-  };
+  return raceAnalytics(entries, crossings, bestLaps);
 }
 
 // ── Leaderboard snapshot from current race_results ─────────────────────────────
@@ -537,7 +330,6 @@ export async function buildLeaderboard(motoId: number) {
     .select({ raceStyle: eventsTable.raceStyle })
     .from(eventsTable)
     .where(eq(eventsTable.id, moto.eventId));
-  const excludeFirstLapFromBest = event?.raceStyle === "motocross";
 
   // Repair the distinctive failure mode produced by a reader clock running in
   // the future. lapNumber plus insertion id is the logical order; absolute
@@ -599,121 +391,17 @@ export async function buildLeaderboard(motoId: number) {
 
   // Group race: results are filed under each team's captain; show the team.
   const teamNames = await teamNamesByRider(moto.eventId);
-  const leaderboard = results.map((r) => {
-    const raw = Array.isArray(r.lapTimes) ? (r.lapTimes as unknown[]) : [];
-    const lapMs = raw.map(normalizeLapMs).filter(t => t > 0);
-    const eligibleLapMs = raw
-      .map(normalizeLapMs)
-      .filter((t, index) => (!excludeFirstLapFromBest || index >= 1) && t > 0);
-    // Always prefer stored totalTime (matches web platform exactly — covers manually entered
-    // results, RFID results, and results that were RFID-timed then manually corrected).
-    // Fall back to summing RFID laps only when no stored value (live/in-progress moto).
-    const storedTotalMs = r.totalTime ? parseTimeToMs(r.totalTime) : 0;
-    const rfidTotalMs = lapMs.length ? lapMs.reduce((s, t) => s + t, 0) : 0;
-    const totalMs = storedTotalMs || rfidTotalMs;
-    const lastMs = lapMs.at(-1) ?? null;
-    const bestMs = eligibleLapMs.length ? Math.min(...eligibleLapMs) : null;
-    return {
-      position: r.position,
-      riderId: r.riderId,
-      riderName: teamNames.get(r.riderId) ?? ([r.firstName, r.lastName].filter(Boolean).join(" ") || (r.bibNumber ? `#${r.bibNumber}` : "Unknown rider")),
-      bibNumber: r.bibNumber,
-      laps: lapMs.length,
-      lapTimes: lapMs.map(formatLapTime),
-      lastLapMs: lastMs,
-      lastLap: lastMs != null ? formatLapTime(lastMs) : null,
-      bestLapMs: bestMs,
-      bestLap: bestMs != null ? formatLapTime(bestMs) : null,
-      totalMs,
-      // Stored value is source of truth for display (same as web platform).
-      // Fall back to formatted RFID sum for live in-progress motos.
-      totalTime: r.totalTime ?? (rfidTotalMs ? formatLapTime(rfidTotalMs) : null),
-      dnf: r.dnf,
-      dns: r.dns,
-    };
-  });
-
-  // Compute gaps relative to leader
-  // The leader is the first rider still racing (a DNF/DNS can't be the reference).
-  const leader = leaderboard.find((e: any) => !e.dnf && !e.dns) ?? leaderboard[0];
-  const withGaps = leaderboard.map((entry) => {
-    if (!leader || entry === leader) return { ...entry, gap: "Leader" };
-    if ((entry as any).dnf || (entry as any).dns) return { ...entry, gap: (entry as any).dns ? "DNS" : "DNF" };
-    // Lap-count gap (RFID motos where one rider is lapped)
-    if (entry.laps > 0 && leader.laps > 0 && entry.laps < leader.laps)
-      return { ...entry, gap: `+${leader.laps - entry.laps} lap${leader.laps - entry.laps > 1 ? "s" : ""}` };
-    // Time gap — works for both RFID (totalMs from laps) and manually entered (totalMs from stored string)
-    return {
-      ...entry,
-      gap: entry.totalMs > 0 && leader.totalMs > 0 ? `+${formatLapTime(entry.totalMs - leader.totalMs)}` : "—",
-    };
-  });
-  const analytics = await buildRaceAnalytics(motoId, event?.raceStyle, withGaps);
+  const entries = withLeaderboardGaps(leaderboardEntries(
+    results.map(r => ({ ...r, lapTimes: Array.isArray(r.lapTimes) ? (r.lapTimes as unknown[]) : [] })),
+    { raceStyle: event?.raceStyle, motoType: moto.type, teamNames },
+  ));
+  const analytics = await loadRaceAnalytics(motoId, event?.raceStyle, entries);
   // Sector times when the event's course map has split readers (null otherwise).
   const sectors = await computeMotoSectors(motoId);
-  // Gap to the leader and the rider ahead at each rider's latest timing point.
-  const running = withGaps.filter((e: any) => e.riderId != null && !e.dnf && !e.dns).map((e: any) => e.riderId as number);
-  const splitGaps = sectors
-    ? latestSplitGaps(running, new Map([...sectors.byRider].map(([id, r]) => [id, r.points])))
-    : null;
-  const withSectors = sectors
-    ? withGaps.map((entry) => {
-      const rider = entry.riderId != null ? sectors.byRider.get(entry.riderId) : undefined;
-      const completed = rider?.laps.filter(l => l.complete) ?? [];
-      const current = rider?.laps.find(l => !l.complete) ?? null;
-      const latest = entry.riderId != null ? splitGaps?.get(entry.riderId) ?? null : null;
-      return {
-        ...entry,
-        sectors: {
-          lastLapMs: completed.at(-1)?.sectorsMs ?? null,
-          bestMs: rider?.best ?? null,
-          currentLapMs: current?.sectorsMs ?? null,
-          laps: rider?.laps ?? [],
-          // Last course point passed: its name, and the gaps there.
-          latest: latest ? { ...latest, pointName: sectors.pointNames[latest.point - 1] ?? null } : null,
-        },
-      };
-    })
-    : withGaps;
-  const timeRemainingMs = calculateRaceTimeRemainingMs({
-    startedAt: moto.startedAt,
-    pausedAt: moto.pausedAt,
-    totalPausedMs: moto.totalPausedMs ?? 0,
-    timeLimitMs: moto.timeLimitMs,
-    timeExpiredAt: moto.timeExpiredAt,
-  });
-
-  return {
-    motoId,
-    motoName: moto.name,
-    raceClass: moto.raceClass,
-    motoType: moto.type,
-    fieldSize: Array.isArray(moto.lineup) ? moto.lineup.length : 0,
-    status: moto.status,
-    startedAt: moto.startedAt?.toISOString() ?? null,
-    completedAt: moto.completedAt?.toISOString() ?? null,
-    lapCount: moto.lapCount ?? null,
-    timeLimitMs: moto.timeLimitMs ?? null,
-    plusLaps: moto.plusLaps ?? null,
-    timeExpiredAt: moto.timeExpiredAt?.toISOString() ?? null,
-    pausedAt: moto.pausedAt?.toISOString() ?? null,
-    totalPausedMs: moto.totalPausedMs ?? 0,
-    timeRemainingMs,
-    announcerStartedAt: moto.announcerStartedAt?.toISOString() ?? null,
-    announcerLastLap: moto.announcerLastLap ?? 0,
-    announcerTimeExpiredAt: moto.announcerTimeExpiredAt?.toISOString() ?? null,
-    announcerExpiryLeaderLap: moto.announcerExpiryLeaderLap ?? null,
-    announcerLastExtraLap: moto.announcerLastExtraLap ?? 0,
-    announcerSequence: moto.announcerSequence ?? 0,
-    announcerFinishedAt: moto.announcerFinishedAt?.toISOString() ?? null,
-    resultsOfficial: moto.resultsFinalizedAt != null || moto.type === "practice",
-    leaderboard: withSectors,
-    sectorNames: sectors?.names ?? null,
-    // The race's fastest time in each sector (purple on the timing screens).
-    sectorFieldBestMs: sectors?.fieldBest ?? null,
-    analytics,
-    updatedAt: new Date().toISOString(),
-  };
+  return leaderboardSnapshot({
+    ...moto,
+    lineupSize: Array.isArray(moto.lineup) ? moto.lineup.length : 0,
+  }, { leaderboard: withSectorDetail(entries, sectors), sectors, analytics });
 }
 
 type LeaderboardSnapshot = NonNullable<Awaited<ReturnType<typeof buildLeaderboard>>>;

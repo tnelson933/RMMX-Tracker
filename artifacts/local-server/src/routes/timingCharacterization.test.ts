@@ -26,12 +26,16 @@ after(() => {
 });
 
 const RIDER = 2000;
-const START = Date.now() - 3 * 60 * 60_000;
+// A timed race starts now, so another server's race clock on the same database
+// (it closes any running timed race whose time is up) can't reach it mid-test;
+// its reads stay under the 5-minute future limit. Other races start 3 hours ago.
+const startFor = (timed: boolean) => (timed ? Date.now() : Date.now() - 3 * 60 * 60_000);
 
 let n = 0;
 for (const fx of TIMING_FIXTURES) {
   const i = ++n;
   test(`desktop: ${fx.name}`, () => {
+    const START = startFor(fx.moto.timeLimitMs != null);
     const eventId = 200 + i;
     const motoId = 2000 + i;
     db.prepare("INSERT INTO clubs (id, name) VALUES (?, 'Timing club')").run(eventId);
