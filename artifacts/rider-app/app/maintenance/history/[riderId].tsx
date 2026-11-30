@@ -18,7 +18,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Swipeable } from "react-native-gesture-handler";
+import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useRiderAuth } from "@/context/AuthContext";
@@ -163,7 +163,7 @@ function HistoryRow({
   onEdit: (entry: HistoryEntry) => void;
   onDelete: (entry: HistoryEntry) => void;
 }) {
-  const swipeableRef = useRef<Swipeable>(null);
+  const swipeableRef = useRef<SwipeableMethods>(null);
 
   function renderRightActions() {
     return (

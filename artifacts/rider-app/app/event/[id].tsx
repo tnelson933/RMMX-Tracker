@@ -112,7 +112,7 @@ export default function EventDetailScreen() {
   const bottomSpace = useBottomSpace();
   const { profiles, isAuthenticated, riderFetch } = useRiderAuth();
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [scheduleY,  setScheduleY]  = useState<number | null>(null);
 
   const [event,   setEvent]   = useState<EventDetail | null>(null);

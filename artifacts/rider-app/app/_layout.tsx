@@ -52,10 +52,8 @@ function ThemedStatusBar() {
     SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
   }, [colors.background]);
   return (
-    <StatusBar
-      barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"}
-      backgroundColor={Platform.OS === "android" ? colors.background : undefined}
-    />
+    // Android draws edge-to-edge: the root background (above) shows under the status bar.
+    <StatusBar barStyle={resolvedScheme === "dark" ? "light-content" : "dark-content"} />
   );
 }
 

@@ -1,25 +1,25 @@
 import { BlurView } from "expo-blur";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Tabs, useSegments } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { type ColorValue, Platform, StyleSheet, View } from "react-native";
 
 import { useTheme } from "@/context/ThemeContext";
 import { useColors } from "@/hooks/useColors";
 import { haptics } from "@/lib/haptics";
 
 /** Tab icon with a red race-stripe marker above the active tab. */
-function TabIcon({ focused, color, sf, feather }: { focused: boolean; color: string; sf: string; feather: React.ComponentProps<typeof Feather>["name"] }) {
+function TabIcon({ focused, color, sf, feather }: { focused: boolean; color: ColorValue; sf: string; feather: React.ComponentProps<typeof Feather>["name"] }) {
   const colors = useColors();
   return (
     <View style={{ alignItems: "center" }}>
       <View style={{ position: "absolute", top: -9, width: 22, height: 3, borderRadius: 2, backgroundColor: focused ? colors.primary : "transparent" }} />
       {Platform.OS === "ios"
-        ? <SymbolView name={sf as any} tintColor={color} size={22} />
-        : <Feather name={feather} size={22} color={color} />}
+        ? <SymbolView name={sf as any} tintColor={typeof color === "string" ? color : undefined} size={22} />
+        : <Feather name={feather} size={22} color={typeof color === "string" ? color : undefined} />}
     </View>
   );
 }
@@ -38,24 +38,24 @@ function NativeTabLayout() {
   return (
     <NativeTabs tintColor={colors.primaryText}>
       <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "house", selected: "house.fill" }} />
-        <Label>Home</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} />
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="my-races">
-        <Icon sf={{ default: "trophy", selected: "trophy.fill" }} />
-        <Label>My Races</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "trophy", selected: "trophy.fill" }} />
+        <NativeTabs.Trigger.Label>My Races</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="results">
-        <Icon sf={{ default: "flag.checkered", selected: "flag.checkered" }} />
-        <Label>Results</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "flag.checkered", selected: "flag.checkered" }} />
+        <NativeTabs.Trigger.Label>Results</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="train">
-        <Icon sf={{ default: "figure.run", selected: "figure.run" }} />
-        <Label>Train</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "figure.run", selected: "figure.run" }} />
+        <NativeTabs.Trigger.Label>Train</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
-        <Label>Profile</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
+        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

@@ -178,7 +178,7 @@ export default function LiveEventScreen() {
   const leaderRiderId = detail?.leaderboard.find(e => e.position === 1)?.riderId ?? null;
 
   // ── Moto chips: keep the selected one in view ──
-  const chipsRef = useRef<ScrollView>(null);
+  const chipsRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const chipLayout = useRef(new Map<number, { x: number; w: number }>());
   const [chipsWidth, setChipsWidth] = useState(0);
   const scrollToChip = useCallback((motoId: number | undefined, animated: boolean) => {

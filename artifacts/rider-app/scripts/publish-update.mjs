@@ -83,6 +83,7 @@ if (dryRun) {
   console.log("Dry run: not publishing. dist/ left in place for inspection.");
   process.exit(0);
 }
-run("npx", ["eas", "update", "--channel", channel, "--skip-bundler", "--input-dir", "dist", "--non-interactive", "--message", message]);
+// SDK 55+ requires --environment; the EAS environments share the channel names.
+run("npx", ["eas", "update", "--channel", channel, "--environment", channel, "--skip-bundler", "--input-dir", "dist", "--non-interactive", "--message", message]);
 rmSync(dist, { recursive: true, force: true });
 console.log(`\n✔ Published to the ${channel} channel. Phones get it on the next open (sometimes a second relaunch).`);

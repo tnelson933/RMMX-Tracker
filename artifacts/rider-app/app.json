@@ -2,18 +2,12 @@
   "expo": {
     "name": "RM Roost",
     "slug": "rider-app",
-    "version": "1.0.25",
+    "version": "1.0.26",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "rider-app",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#161616",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/images/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#161616"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.rockymountain.riderapp",
@@ -28,7 +22,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Use Face ID to sign in to RM Roost quickly and securely."
       },
-      "buildNumber": "11"
+      "buildNumber": "14"
     },
     "android": {
       "package": "com.rockymountain.riderapp",
@@ -46,6 +40,17 @@
         "expo-router",
         {
           "origin": "https://www.rmroost.com/"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#161616",
+          "ios": {
+            "enableFullScreenImage_legacy": true
+          }
         }
       ],
       "expo-font",
@@ -81,7 +86,17 @@
       [
         "@stripe/stripe-react-native",
         {
-          "enableGooglePay": true
+          "enableGooglePay": true,
+          "disableSPM": true
+        }
+      ],
+      "./plugins/withoutReleaseLintVital",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# Stripe push provisioning (Tap to Add cards) is compile-only and unused here.\n-dontwarn com.stripe.android.pushProvisioning.**"
+          }
         }
       ]
     ],

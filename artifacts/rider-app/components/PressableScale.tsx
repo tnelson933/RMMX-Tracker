@@ -28,7 +28,7 @@ export type PressableScaleProps = Omit<PressableProps, "style"> & {
  * thread is busy starting the next screen. With the OS "reduce motion" setting
  * on, it dims slightly instead of scaling.
  */
-export const PressableScale = forwardRef<View, PressableScaleProps>(function PressableScale(
+export const PressableScale = forwardRef<React.ComponentRef<typeof View>, PressableScaleProps>(function PressableScale(
   { style, scaleTo = 0.97, haptic = false, onPressIn, onPressOut, onPress, disabled, pressRetentionOffset, ...rest },
   ref,
 ) {
@@ -44,7 +44,8 @@ export const PressableScale = forwardRef<View, PressableScaleProps>(function Pre
 
   return (
     <AnimatedPressable
-      ref={ref}
+      // Reanimated types the ref as the component, RN 0.88 as the element; same object at runtime.
+      ref={ref as React.ComponentProps<typeof AnimatedPressable>["ref"]}
       {...rest}
       disabled={disabled}
       pressRetentionOffset={pressRetentionOffset ?? 16}
