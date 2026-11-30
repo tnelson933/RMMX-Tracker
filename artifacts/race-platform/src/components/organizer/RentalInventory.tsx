@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { Radio, Plus, Trash2, Loader2, AlertTriangle, Archive, Search, Undo2 } from "lucide-react";
 import { responseErrorMessage } from "@/lib/friendlyErrors";
 import { RemindAllPanel, RenterDialog, ReminderMark, type ReminderStatus } from "./RentalReminders";
@@ -54,6 +55,10 @@ const STATUS_LABEL: Record<RentalUnit["status"], string> = { available: "Availab
  */
 export function RentalInventory() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  // RM TrackR registry: only RM (a super admin) adds units to or removes them
+  // from a club's pool; clubs label them and mark them missing or retired.
+  const canChangePool = user?.role === "super_admin";
   const queryClient = useQueryClient();
   const { data: units = [], isLoading, isError, refetch } = useRentalUnits();
   const [numbers, setNumbers] = useState("");
@@ -184,20 +189,25 @@ export function RentalInventory() {
         ))}
       </div>
 
-      <div className="rounded-lg border bg-muted/20 p-4 space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Add units</p>
-        <Textarea
-          value={numbers}
-          onChange={e => setNumbers(e.target.value)}
-          placeholder="Transponder numbers, one per line or separated by commas (e.g. 1A2B3C)"
-          rows={3}
-          aria-label="Rental transponder numbers to add"
-        />
-        <Button onClick={add} disabled={adding || !numbers.trim()} className="gap-1.5">
-          {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add to rental units
-        </Button>
-        <p className="text-[11px] text-muted-foreground">Units handed out at check-in are added here automatically too.</p>
-      </div>
+      {canChangePool ? (
+        <div className="rounded-lg border bg-muted/20 p-4 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Add units</p>
+          <Textarea
+            value={numbers}
+            onChange={e => setNumbers(e.target.value)}
+            placeholder="Transponder numbers, one per line or separated by commas (e.g. 1A2B3C)"
+            rows={3}
+            aria-label="Rental transponder numbers to add"
+          />
+          <Button onClick={add} disabled={adding || !numbers.trim()} className="gap-1.5">
+            {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add to rental units
+          </Button>
+          </div>
+      ) : (
+        <p className="rounded-lg border bg-muted/20 p-4 text-sm text-muted-foreground">
+          Rental RM TrackR transponders are added to your pool by Rocky Mountain ATV/MC. Contact RM to add or remove units. You can label them and mark them missing or retired here.
+        </p>
+      )}
 
       {isError ? (
         <div className="text-sm text-muted-foreground">
@@ -206,7 +216,7 @@ export function RentalInventory() {
       ) : isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : units.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No rental units yet. Add your transponder numbers above.</p>
+        <p className="text-sm text-muted-foreground">{canChangePool ? "No rental units yet. Add the transponder numbers above." : "No rental units yet. Rocky Mountain ATV/MC adds them to your pool."}</p>
       ) : (
         <div className="space-y-2">
           {units.length > 8 && (
@@ -261,10 +271,12 @@ export function RentalInventory() {
                     title={u.retired ? "Put back in service" : "Take out of service (not offered at check-in)"}>
                     <Archive size={12} /> {u.retired ? "Restore" : "Retire"}
                   </Button>
-                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => remove(u)}
-                    aria-label={`Remove ${u.transponderNumber}`} title="Remove unit">
-                    <Trash2 size={13} />
-                  </Button>
+                  {canChangePool && (
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => remove(u)}
+                      aria-label={`Remove ${u.transponderNumber}`} title="Remove unit">
+                      <Trash2 size={13} />
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

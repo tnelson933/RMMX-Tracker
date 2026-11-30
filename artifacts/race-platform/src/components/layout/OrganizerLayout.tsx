@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RegistryAlerts } from "@/components/organizer/RegistryAlerts";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLogout } from "@workspace/api-client-react";
@@ -269,6 +270,18 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
               <Fuel size={18} />
               Race Gas
             </Link>
+            <Link
+              href="/admin/trackr-registry"
+              onClick={close}
+              className={`flex items-center gap-3 px-3 py-2 rounded-md font-medium text-sm transition-colors ${
+                location.startsWith("/admin/trackr-registry")
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              }`}
+            >
+              <ShieldCheck size={18} />
+              RM TrackR Registry
+            </Link>
           </div>
         )}
       </nav>
@@ -344,6 +357,9 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {mirror && <MirrorBanner mirror={mirror} organizerEmail={user?.email} />}
+
+        {/* Unregistered RM TrackR transponders/readers at this club's loops (not for a super admin without a club). */}
+        {(!isAdmin || mirror) && <RegistryAlerts />}
 
         <main className="flex-1 overflow-y-auto">
           {children}

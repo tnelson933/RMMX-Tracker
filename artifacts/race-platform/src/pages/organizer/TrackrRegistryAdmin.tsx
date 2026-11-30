@@ -1,0 +1,364 @@
+import { useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { parsePackingList } from "@workspace/api-zod";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Radio, ShieldCheck, Upload } from "lucide-react";
+
+// RM Roost admin: the RM TrackR registry. RM Roost only times the RM TrackR
+// transponders and readers listed here (units RM sold). Super admin only.
+
+interface Summary {
+  transponders: { total: number; inStock: number; sold: number; retired: number; rental: number };
+  readers: { total: number; retired: number };
+}
+interface TransponderRow {
+  id: number; transponderNumber: string; status: "in_stock" | "sold" | "retired";
+  clubId: number | null; clubName: string | null; batch: string | null; notes: string | null; createdAt: string;
+  rider: { riderId: number; name: string } | null;
+}
+interface ReaderRow {
+  id: number; machineId: string; label: string | null; status: "active" | "retired"; notes: string | null;
+  lastSeenAt: string | null; lastClubName: string | null; createdAt: string;
+}
+interface Club { id: number; name: string }
+
+async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, { credentials: "include", ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
+  if (res.status === 204) return undefined as T;
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? "Something went wrong. Try again.");
+  return body as T;
+}
+
+const STATUS_LABEL: Record<TransponderRow["status"], string> = { in_stock: "In stock", sold: "Sold", retired: "Retired" };
+const STATUS_TONE: Record<TransponderRow["status"], string> = {
+  in_stock: "bg-blue-50 text-blue-700 border-blue-200",
+  sold: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  retired: "bg-zinc-100 text-zinc-600 border-zinc-300",
+};
+const selectClass = "h-9 rounded-md border border-input bg-background px-2 text-sm";
+
+/** A packing list file as text: CSV/TXT as is, Excel through the xlsx library. */
+async function fileText(file: File): Promise<string> {
+  if (/\.(xlsx|xls)$/i.test(file.name)) {
+    const XLSX = await import("xlsx");
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    return wb.SheetNames.map((n) => XLSX.utils.sheet_to_csv(wb.Sheets[n])).join("\n");
+  }
+  return file.text();
+}
+
+export default function TrackrRegistryAdmin() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "super_admin";
+  if (!isAdmin) return <div className="p-8 text-muted-foreground">Only RM Roost admins can open the RM TrackR registry.</div>;
+  return <RegistryPage />;
+}
+
+function RegistryPage() {
+  const qc = useQueryClient();
+  const { data: summary } = useQuery<Summary>({ queryKey: ["trackr-summary"], queryFn: () => getJson("/api/admin/trackr-registry/summary") });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["trackr-summary"] });
+    qc.invalidateQueries({ queryKey: ["trackr-transponders"] });
+    qc.invalidateQueries({ queryKey: ["trackr-readers"] });
+  };
+
+  return (
+    <div className="space-y-6 max-w-6xl">
+      <div>
+        <h1 className="text-3xl font-heading font-bold uppercase tracking-tight flex items-center gap-2"><ShieldCheck className="text-primary" /> RM TrackR Registry</h1>
+        <p className="text-muted-foreground mt-1">
+          RM Roost only times the RM TrackR transponders and readers listed here. A number that isn't here can't be added to a rider,
+          and a crossing from it isn't timed: the organizer sees an alert instead. Only RM Roost admins can change this list.
+        </p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Stat label="Transponders" value={summary?.transponders.total} />
+        <Stat label="In stock / sold" value={summary ? `${summary.transponders.inStock} / ${summary.transponders.sold}` : undefined} />
+        <Stat label="In rental pools" value={summary?.transponders.rental} />
+        <Stat label="Readers" value={summary ? summary.readers.total - summary.readers.retired : undefined} />
+      </div>
+
+      <Tabs defaultValue="transponders">
+        <TabsList>
+          <TabsTrigger value="transponders">Transponders</TabsTrigger>
+          <TabsTrigger value="readers">Readers</TabsTrigger>
+        </TabsList>
+        <TabsContent value="transponders" className="space-y-6 mt-4">
+          <ImportCard onDone={refresh} />
+          <TransponderList onChange={refresh} />
+        </TabsContent>
+        <TabsContent value="readers" className="space-y-6 mt-4">
+          <Readers onChange={refresh} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number | string | undefined }) {
+  return (
+    <div className="rounded-lg border bg-card px-4 py-3">
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-2xl font-heading font-bold">{value ?? "–"}</div>
+    </div>
+  );
+}
+
+function ImportCard({ onDone }: { onDone: () => void }) {
+  const { toast } = useToast();
+  const [text, setText] = useState("");
+  const [batch, setBatch] = useState("");
+  const [status, setStatus] = useState<"in_stock" | "sold">("in_stock");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ added: number; alreadyRegistered: number; invalid: string[] } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const preview = useMemo(() => parsePackingList(text), [text]);
+
+  const pickFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setText(await fileText(file));
+      if (!batch) setBatch(file.name.replace(/\.[^.]+$/, ""));
+    } catch {
+      toast({ title: "Couldn't read that file", description: "Use a CSV, text or Excel file.", variant: "destructive" });
+    }
+  };
+
+  const add = async () => {
+    setBusy(true); setResult(null);
+    try {
+      const r = await getJson<{ added: number; alreadyRegistered: number; invalid: string[] }>("/api/admin/trackr-registry/transponders/import", {
+        method: "POST", body: JSON.stringify({ text, batch, status }),
+      });
+      setResult(r);
+      setText("");
+      toast({ title: `${r.added} transponder${r.added === 1 ? "" : "s"} added to the registry` });
+      onDone();
+    } catch (e: any) { toast({ title: "Couldn't add them", description: e.message, variant: "destructive" }); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="border-b pb-4"><CardTitle className="font-heading uppercase text-xl">Add a batch</CardTitle></CardHeader>
+      <CardContent className="p-6 space-y-4">
+        <p className="text-sm text-muted-foreground">Paste the factory packing list, or upload it (CSV, text or Excel). Every RM TrackR number in it is added; anything else is listed so you can check it.</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="pl-text">Packing list</Label>
+          <Textarea id="pl-text" rows={6} placeholder={"1a2b3c\n1a2b3d\n1a2b3e"} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="pl-batch">Batch name</Label>
+            <Input id="pl-batch" placeholder="e.g. December 2026 shipment" value={batch} onChange={(e) => setBatch(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pl-status">Add them as</Label>
+            <select id="pl-status" className={`${selectClass} w-full`} value={status} onChange={(e) => setStatus(e.target.value as "in_stock" | "sold")}>
+              <option value="in_stock">In stock</option>
+              <option value="sold">Sold</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Or upload the file</Label>
+            <input ref={fileRef} type="file" accept=".csv,.txt,.tsv,.xlsx,.xls" className="hidden" onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+            <Button type="button" variant="outline" className="w-full gap-1.5" onClick={() => fileRef.current?.click()}><Upload size={14} /> Upload packing list</Button>
+          </div>
+        </div>
+        {text.trim() && (
+          <p className="text-sm">
+            <span className="font-semibold">{preview.numbers.length}</span> RM TrackR number{preview.numbers.length === 1 ? "" : "s"} found
+            {preview.invalid.length > 0 && <span className="text-amber-800"> · {preview.invalid.length} skipped: {preview.invalid.slice(0, 8).join(", ")}{preview.invalid.length > 8 ? "…" : ""}</span>}
+          </p>
+        )}
+        <Button onClick={add} disabled={busy || preview.numbers.length === 0} className="font-heading uppercase">
+          {busy && <Loader2 size={14} className="mr-1.5 animate-spin" />}Add {preview.numbers.length || ""} to the registry
+        </Button>
+        {result && (
+          <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            Added {result.added}. {result.alreadyRegistered > 0 && `${result.alreadyRegistered} were already registered. `}
+            {result.invalid.length > 0 && `Skipped (not RM TrackR numbers): ${result.invalid.slice(0, 10).join(", ")}${result.invalid.length > 10 ? "…" : ""}`}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TransponderList({ onChange }: { onChange: () => void }) {
+  const { toast } = useToast();
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
+  const [poolClub, setPoolClub] = useState<string>("");
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const params = new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(status ? { status } : {}) }).toString();
+  const { data: rows, isLoading } = useQuery<TransponderRow[]>({
+    queryKey: ["trackr-transponders", params],
+    queryFn: () => getJson(`/api/admin/trackr-registry/transponders${params ? `?${params}` : ""}`),
+  });
+  const { data: clubs } = useQuery<Club[]>({ queryKey: ["trackr-clubs"], queryFn: () => getJson("/api/admin/trackr-registry/clubs") });
+
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try { await fn(); toast({ title: done }); setSelected(new Set()); onChange(); }
+    catch (e: any) { toast({ title: "Couldn't save that", description: e.message, variant: "destructive" }); }
+    finally { setBusy(false); }
+  };
+  const setUnitStatus = (row: TransponderRow, next: TransponderRow["status"]) =>
+    run(() => getJson(`/api/admin/trackr-registry/transponders/${row.id}`, { method: "PATCH", body: JSON.stringify({ status: next }) }), `${row.transponderNumber} is now ${STATUS_LABEL[next].toLowerCase()}`);
+  const assignPool = () => {
+    const numbers = (rows ?? []).filter((r) => selected.has(r.id)).map((r) => r.transponderNumber);
+    return run(async () => {
+      const r = await getJson<{ added: number; retired: string[]; inOtherPool: string[] }>("/api/admin/trackr-registry/rental-pool", {
+        method: "POST", body: JSON.stringify({ clubId: Number(poolClub), numbers }),
+      });
+      const problems = [...r.retired.map((n) => `${n} is retired`), ...r.inOtherPool.map((n) => `${n} is in another club's pool`)];
+      if (problems.length) throw new Error(`${r.added} added. ${problems.join("; ")}.`);
+    }, `Added to ${clubs?.find((c) => String(c.id) === poolClub)?.name ?? "the club"}'s rental pool`);
+  };
+  const toggle = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  return (
+    <Card>
+      <CardHeader className="border-b pb-4"><CardTitle className="font-heading uppercase text-xl">Transponders</CardTitle></CardHeader>
+      <CardContent className="p-6 space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <Input placeholder="Search number or batch" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" aria-label="Search transponders" />
+          <select className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
+            <option value="">All</option>
+            <option value="in_stock">In stock</option>
+            <option value="sold">Sold</option>
+            <option value="rental">In a rental pool</option>
+            <option value="retired">Retired</option>
+          </select>
+        </div>
+        {selected.size > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+            <span className="font-semibold">{selected.size} selected</span>
+            <span className="text-muted-foreground">Add to a club's rental pool:</span>
+            <select className={selectClass} value={poolClub} onChange={(e) => setPoolClub(e.target.value)} aria-label="Club for the rental pool">
+              <option value="">Choose club…</option>
+              {(clubs ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <Button size="sm" disabled={!poolClub || busy} onClick={() => void assignPool()}>Add to pool</Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
+          </div>
+        )}
+        {isLoading ? <Loader2 className="animate-spin" /> : !rows?.length ? (
+          <p className="text-sm text-muted-foreground">No transponders yet. Add a batch above.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase text-muted-foreground border-b">
+                <tr>
+                  <th className="py-2 pr-2 w-8"><span className="sr-only">Select</span></th>
+                  <th className="py-2 pr-3">Number</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Rental pool</th>
+                  <th className="py-2 pr-3">On rider</th><th className="py-2 pr-3">Batch</th><th className="py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-b last:border-0">
+                    <td className="py-2 pr-2"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.transponderNumber}`} /></td>
+                    <td className="py-2 pr-3 font-mono font-semibold">{r.transponderNumber}</td>
+                    <td className="py-2 pr-3"><span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_TONE[r.status]}`}>{STATUS_LABEL[r.status]}</span></td>
+                    <td className="py-2 pr-3">{r.clubName ?? <span className="text-muted-foreground">–</span>}</td>
+                    <td className="py-2 pr-3">{r.rider?.name ?? <span className="text-muted-foreground">–</span>}</td>
+                    <td className="py-2 pr-3 text-muted-foreground">{r.batch ?? "–"}</td>
+                    <td className="py-2 text-right whitespace-nowrap space-x-1">
+                      <select className={`${selectClass} h-8`} value={r.status} disabled={busy} onChange={(e) => void setUnitStatus(r, e.target.value as TransponderRow["status"])} aria-label={`Status of ${r.transponderNumber}`}>
+                        <option value="in_stock">In stock</option><option value="sold">Sold</option><option value="retired">Retired</option>
+                      </select>
+                      {r.clubId != null ? (
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => getJson(`/api/admin/trackr-registry/rental-pool/${r.id}`, { method: "DELETE" }), `${r.transponderNumber} taken out of ${r.clubName}'s pool`)}>Remove from pool</Button>
+                      ) : (
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (window.confirm(`Delete ${r.transponderNumber} from the registry? Use this only for a number added by mistake. Retire real units instead.`)) void run(() => getJson(`/api/admin/trackr-registry/transponders/${r.id}`, { method: "DELETE" }), `${r.transponderNumber} deleted`); }}>Delete</Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Readers({ onChange }: { onChange: () => void }) {
+  const { toast } = useToast();
+  const [machineId, setMachineId] = useState("");
+  const [label, setLabel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { data: rows, isLoading } = useQuery<ReaderRow[]>({ queryKey: ["trackr-readers"], queryFn: () => getJson("/api/admin/trackr-registry/readers") });
+
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try { await fn(); toast({ title: done }); onChange(); return true; }
+    catch (e: any) { toast({ title: "Couldn't save that", description: e.message, variant: "destructive" }); return false; }
+    finally { setBusy(false); }
+  };
+  const add = async () => {
+    const ok = await run(() => getJson("/api/admin/trackr-registry/readers", { method: "POST", body: JSON.stringify({ machineId, label }) }), `Reader ${machineId.trim().toUpperCase()} registered`);
+    if (ok) { setMachineId(""); setLabel(""); }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="border-b pb-4"><CardTitle className="font-heading uppercase text-xl flex items-center gap-2"><Radio size={18} /> Readers</CardTitle></CardHeader>
+      <CardContent className="p-6 space-y-4">
+        <p className="text-sm text-muted-foreground">Register each RM TrackR reader by its machine ID, as RM Connect or the RM Roost desktop app shows it once the reader is connected. A registered reader can move between clubs freely.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="rd-id">Machine ID</Label>
+            <Input id="rd-id" value={machineId} onChange={(e) => setMachineId(e.target.value)} className="font-mono w-48" placeholder="e.g. 0F2A11" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="rd-label">Name (optional)</Label>
+            <Input id="rd-label" value={label} onChange={(e) => setLabel(e.target.value)} className="w-56" placeholder="e.g. Demo reader" />
+          </div>
+          <Button onClick={() => void add()} disabled={busy || !machineId.trim()} className="font-heading uppercase">Register reader</Button>
+        </div>
+        {isLoading ? <Loader2 className="animate-spin" /> : !rows?.length ? (
+          <p className="text-sm text-muted-foreground">No readers registered yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase text-muted-foreground border-b">
+                <tr><th className="py-2 pr-3">Machine ID</th><th className="py-2 pr-3">Name</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Last used</th><th className="py-2 text-right">Actions</th></tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-b last:border-0">
+                    <td className="py-2 pr-3 font-mono font-semibold">{r.machineId}</td>
+                    <td className="py-2 pr-3">{r.label ?? "–"}</td>
+                    <td className="py-2 pr-3">{r.status === "active" ? "Active" : <span className="text-muted-foreground">Retired</span>}</td>
+                    <td className="py-2 pr-3 text-muted-foreground">{r.lastSeenAt ? `${new Date(r.lastSeenAt).toLocaleString()}${r.lastClubName ? ` · ${r.lastClubName}` : ""}` : "Not yet"}</td>
+                    <td className="py-2 text-right whitespace-nowrap space-x-1">
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => getJson(`/api/admin/trackr-registry/readers/${r.id}`, { method: "PATCH", body: JSON.stringify({ status: r.status === "active" ? "retired" : "active" }) }), r.status === "active" ? `${r.machineId} retired` : `${r.machineId} active again`)}>
+                        {r.status === "active" ? "Retire" : "Make active"}
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (window.confirm(`Delete reader ${r.machineId}? Its reads won't be timed.`)) void run(() => getJson(`/api/admin/trackr-registry/readers/${r.id}`, { method: "DELETE" }), `${r.machineId} deleted`); }}>Delete</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
