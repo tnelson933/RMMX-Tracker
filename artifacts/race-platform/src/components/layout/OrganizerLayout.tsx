@@ -36,6 +36,7 @@ import {
   Eye,
   LifeBuoy,
   Fuel,
+  Flag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MirrorDialog, SuperAdminRail, MirrorBanner, quitMirror, type MirrorInfo } from "./MirrorControls";
@@ -257,6 +258,18 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
             >
               <LifeBuoy size={18} />
               Support
+            </Link>
+            <Link
+              href="/admin/content-reports"
+              onClick={close}
+              className={`flex items-center gap-3 px-3 py-2 rounded-md font-medium text-sm transition-colors ${
+                location.startsWith("/admin/content-reports")
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              }`}
+            >
+              <Flag size={18} />
+              Reports
             </Link>
             <Link
               href="/admin/race-gas"

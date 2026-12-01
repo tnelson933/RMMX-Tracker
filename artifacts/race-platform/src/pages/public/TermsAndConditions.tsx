@@ -1,18 +1,51 @@
 /**
  * Terms for RM Roost's text-message program. The wording matches the carrier
  * (A2P 10DLC) registration and the texts the API sends (lib/smsReplies.ts);
- * keep them in step.
+ * keep them in step. The community rules section is what riders agree to when
+ * they create an account in the RM Roost app (App Review guideline 1.2).
  */
 export default function TermsAndConditions() {
   return (
     <div className="max-w-3xl mx-auto px-6 py-12 text-sm text-gray-700">
       <h1 className="text-3xl font-bold text-gray-900 mb-2">Terms and Conditions</h1>
-      <p className="text-gray-500 mb-8">Last updated: October 30, 2026</p>
+      <p className="text-gray-500 mb-8">Last updated: December 1, 2026</p>
 
       <p className="mb-6">
-        RM Roost is owned and operated by Rocky Mountain ATV Inc. These terms cover RM Roost
-        Support Alerts, the text-message program described below.
+        RM Roost is owned and operated by Rocky Mountain ATV Inc. These terms cover the community
+        rules for RM Roost accounts and RM Roost Support Alerts, the text-message program described
+        below.
       </p>
+
+      <h2 className="text-xl font-semibold text-gray-900 mt-8 mb-3">Community rules</h2>
+      <p className="mb-3">
+        By creating an RM Roost account you agree to these rules. They apply to everything you add
+        to RM Roost: profile photos, background photos, bio, sponsors and live video.
+      </p>
+      <ul className="list-disc pl-6 space-y-2 mb-6">
+        <li>
+          <strong>No objectionable content.</strong> RM Roost has zero tolerance for nudity or sexual
+          content, hateful or discriminatory content, threats, violence, or content that is illegal.
+        </li>
+        <li>
+          <strong>No abusive users.</strong> Don't harass, bully, impersonate or threaten other riders,
+          and don't post spam or fake profiles.
+        </li>
+        <li>
+          <strong>Report and block.</strong> In the app, open a rider's profile and tap ••• to report
+          their profile, photos or live video, or to block them. Live video has a Report button.
+          Blocking a rider hides their photos, bio, live video and feed posts from you.
+        </li>
+        <li>
+          <strong>We act within 24 hours.</strong> RM Roost reviews every report within 24 hours.
+          We remove content that breaks these rules, can end a live video, and remove riders who
+          break them.
+        </li>
+        <li>
+          <strong>Contact:</strong> email{" "}
+          <a href="mailto:support@rockymountainatv.com" className="text-red-600 underline">support@rockymountainatv.com</a>{" "}
+          to report a problem.
+        </li>
+      </ul>
 
       <h2 className="text-xl font-semibold text-gray-900 mt-8 mb-3">RM Roost Support Alerts (text messages)</h2>
       <ul className="list-disc pl-6 space-y-2 mb-6">
