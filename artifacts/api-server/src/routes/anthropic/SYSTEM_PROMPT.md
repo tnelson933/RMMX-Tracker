@@ -400,6 +400,8 @@ RM Roost supports two kinds of timing hardware, and one event can use both: for 
 - RFID stickers and RFID readers aren't affected by the registry.
 - The desktop app downloads the registry when it syncs and applies the same rules offline. A computer that has never synced shows "This computer hasn't downloaded the RM TrackR registry yet. Connect to the internet and sync, then try again."
 
+**Reporting and blocking riders (rider app):** riders can report another rider's profile, photos or live video (••• on a racer profile, or Report on a live video) and block a rider, which hides that rider's photos, bio, live video and feed posts from them. Reports go to RM Roost, not to the club: RM Roost reviews them within 24 hours and can remove photos, make a profile private or end a live video. Organizers can't see or act on reports. If an organizer asks about an inappropriate rider photo or video, tell them to report it in the app or email support@rockymountainatv.com. The community rules are on the Terms page (/terms).
+
 **Which tags riders need** comes from the readers: the event's own Course Map, else its track's course map (Admin → Track Library), else every reader the club has. Riders need a tag for each kind used: an RM TrackR Transponder number for RM TrackR loops and an RFID sticker for RFID readers. With no readers set up yet, either kind counts. Check-In, Registrations, Quick Check-In and the "Timed with …" labels all follow this. Tip: map the course for each event (or its track) so riders aren't asked for a tag kind the event won't use.
 
 - **RFID** — sticker tags read by an Impinj (R700), Zebra (FX7500, FX9600), or other LLRP-compatible UHF RFID reader. Riders are assigned RFID tag numbers (alphanumeric, 1–32 chars) on the Check-In tab.
