@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { requireRiderAuth } from "./rider-portal";
 import { canManageRider, managedRiderIds } from "../lib/riderAccess";
 import { effectiveVisibility } from "../lib/riderResume";
+import { isBlocked } from "../lib/contentSafety";
 import { createRiderBroadcastTicket, createRiderWatchTicket, riderLiveStatus, riderChannel, RIDER_CAMERA, verifyBroadcastTicket } from "../lib/videoRelay";
 import { goLiveMessage, loadGoLiveWindow, loadRiderRace, type RiderRaceInfo } from "../lib/riderRace";
 import { buildLeaderboard } from "./timing";
@@ -84,8 +85,10 @@ router.get("/rider/live/:riderId", requireRiderAuth, async (req, res) => {
   const status = riderLiveStatus(rider.id);
   // A private profile's video is for the rider's own managers only; following
   // it (a follow made while it was public) gives no access (lib/followVisibility.ts).
-  const canWatch = effectiveVisibility(rider, new Date().toISOString().slice(0, 10)) === "public"
-    || await canManageRider(account, rider);
+  // A rider you blocked can't be watched (lib/contentSafety.ts).
+  const canWatch = !(await isBlocked(account.id, rider.id)) && (
+    effectiveVisibility(rider, new Date().toISOString().slice(0, 10)) === "public"
+    || await canManageRider(account, rider));
   return res.json({
     riderId: rider.id,
     name: `${rider.firstName} ${rider.lastName}`.trim(),

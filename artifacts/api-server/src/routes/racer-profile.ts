@@ -6,6 +6,7 @@ import { managedRiderIds } from "../lib/riderAccess";
 import { loadCommonCompetitors, loadResultsFeed, loadRidersNear, loadTopRiders } from "../lib/riderCareer";
 import { buildRacerProfile, loadProfileRider, publicRiderCards } from "../lib/racerProfileView";
 import { filterHistory, historyFilterOptions, pickSuggestions } from "../lib/riderProfilePlus";
+import { blockedRiderIds } from "../lib/contentSafety";
 
 /**
  * Racer profile extras: the public share page, a short rider card for live
@@ -114,7 +115,7 @@ router.get("/rider/riders/suggested", requireRiderAuth, async (req, res) => {
 
   // Private profiles aren't suggested: check before picking, so a list isn't left short.
   const cards = await publicRiderCards([...new Set([...competitors, ...nearby, ...top].map(c => c.riderId))]);
-  const exclude = new Set<number>([...mine, ...followed]);
+  const exclude = new Set<number>([...mine, ...followed, ...await blockedRiderIds(account.id)]);
   const section = (candidates: Array<{ riderId: number; weight: number }>, reason: (weight: number) => string) => {
     const weights = new Map(candidates.map(c => [c.riderId, c.weight]));
     const ids = pickSuggestions(candidates.filter(c => cards.has(c.riderId)), exclude, 8);

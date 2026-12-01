@@ -8,6 +8,7 @@ import { buildRacerProfile, loadProfileRider } from "../lib/racerProfileView";
 import { checkPhoto, photoKind, visiblePhotos } from "../lib/riderPhotos";
 import { saveUpload } from "../lib/uploadStore";
 import { PRIVATE_PROFILE_FOLLOW_ERROR, privateRiderIds } from "../lib/followVisibility";
+import { blockedRiderIds, isBlocked } from "../lib/contentSafety";
 
 /**
  * Rider career stats, profile managers (multiple accounts per rider) and following.
@@ -133,7 +134,8 @@ router.get("/rider/riders/search", requireRiderAuth, async (req, res) => {
   if (!account) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
   const q = String(req.query.q ?? "").trim();
   if (q.length < 2) return res.json({ riders: [] });
-  const riders = await searchPublicRiders(q.slice(0, 60));
+  const blocked = await blockedRiderIds(account.id);
+  const riders = (await searchPublicRiders(q.slice(0, 60))).filter(r => !blocked.has(r.id));
   const followed = riders.length
     ? new Set((await db.select({ riderId: riderFollowsTable.riderId }).from(riderFollowsTable)
         .where(and(eq(riderFollowsTable.riderAccountId, account.id), inArray(riderFollowsTable.riderId, riders.map(r => r.id))))).map(f => f.riderId))
@@ -152,8 +154,9 @@ router.get("/rider/riders/:riderId/public", requireRiderAuth, async (req, res) =
   if (!account) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
   const rider = await loadProfileRider(Number(req.params.riderId));
   if (!rider) return res.status(404).json({ error: "This rider couldn't be found. It may have been deleted. Refresh the page and try again." });
-  const [isManager, follow] = await Promise.all([
+  const [isManager, blockedByMe, follow] = await Promise.all([
     canManageRider(account, rider),
+    isBlocked(account.id, rider.id),
     db.select({ id: riderFollowsTable.id }).from(riderFollowsTable)
       .where(and(eq(riderFollowsTable.riderAccountId, account.id), eq(riderFollowsTable.riderId, rider.id))),
   ]);
@@ -161,7 +164,15 @@ router.get("/rider/riders/:riderId/public", requireRiderAuth, async (req, res) =
   const profile = await buildRacerProfile(rider, isManager);
   if (!profile) return res.status(404).json({ error: "This rider couldn't be found. It may have been deleted. Refresh the page and try again." });
   // Private profiles can be followed only by their own managers (lib/followVisibility.ts).
-  return res.json({ ...profile, following: follow.length > 0, canFollow: isManager || profile.visibility === "public" });
+  // A rider you blocked shows only their name and results: no photos, bio or sponsors.
+  if (blockedByMe) {
+    return res.json({
+      ...profile,
+      profile: { ...profile.profile, state: null, bio: null, bike: null, sponsors: [], avatarUrl: null, coverUrl: null },
+      following: false, canFollow: false, blockedByMe: true,
+    });
+  }
+  return res.json({ ...profile, following: follow.length > 0, canFollow: isManager || profile.visibility === "public", blockedByMe: false });
 });
 
 router.get("/rider/follows", requireRiderAuth, async (req, res) => {
@@ -197,6 +208,9 @@ router.post("/rider/follows/:riderId", requireRiderAuth, async (req, res) => {
   if ((await privateRiderIds([rider.id])).has(rider.id) && !(await canManageRider(account, rider))) {
     return res.status(403).json({ error: PRIVATE_PROFILE_FOLLOW_ERROR, code: "private_profile" });
   }
+  if (await isBlocked(account.id, rider.id)) {
+    return res.status(409).json({ error: "You blocked this rider. Unblock them first if you want to follow them." });
+  }
   await db.insert(riderFollowsTable).values({ riderAccountId: account.id, riderId: rider.id }).onConflictDoNothing();
   return res.status(201).json({ ok: true, following: true });
 });
@@ -230,8 +244,8 @@ router.get("/rider/feed", requireRiderAuth, async (req, res) => {
   const followedAll = (await db.select({ riderId: riderFollowsTable.riderId }).from(riderFollowsTable)
     .where(eq(riderFollowsTable.riderAccountId, account.id))).map(f => f.riderId);
   // Followed private profiles add nothing to the feed (your own riders always do).
-  const hidden = await privateRiderIds(followedAll);
-  const followed = followedAll.filter(id => !hidden.has(id));
+  const [hidden, blocked] = await Promise.all([privateRiderIds(followedAll), blockedRiderIds(account.id)]);
+  const followed = followedAll.filter(id => !hidden.has(id) && !blocked.has(id));
   const items = await loadResultsFeed([...new Set([...mine, ...followed])], 30);
   const mineSet = new Set(mine);
   // Your own riders show their headshot even when their profile is private.
