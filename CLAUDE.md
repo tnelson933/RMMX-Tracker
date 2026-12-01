@@ -116,5 +116,10 @@ development only. All commands run from the repo root (`RM-Tracker/`).
   (`artifacts/rider-app/scripts/publish-update.mjs`). It builds with a clean environment,
   refuses a bundle containing a test address (the 2026-11-04 broken update) and publishes
   exactly the checked bundles. `--dry-run` builds and checks without publishing.
+  Update versions follow the native-code fingerprint (`runtimeVersion.policy: "fingerprint"`),
+  not the store version: bumping the app version or build number doesn't cut phones off.
+  The script stops if this code's fingerprint differs from the latest store build's (native
+  code changed: make a store build) and also publishes to 1.0.26 phones (`LEGACY_RUNTIMES`)
+  while their native code is unchanged.
 - The package `dev`/`start`/`test:browser` scripts are POSIX/Replit-specific. Use the
   root `dev:*` scripts here and leave the originals as they are for Replit.
