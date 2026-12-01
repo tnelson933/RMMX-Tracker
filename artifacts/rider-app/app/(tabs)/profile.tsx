@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   RefreshControl,
@@ -1101,6 +1102,25 @@ function ProfileList() {
             <View style={s.settingIcon}><Feather name="shield" size={15} color={colors.primaryText} /></View>
             <View style={{ flex: 1 }}>
               <Text style={s.settingLabel}>Privacy policy</Text>
+            </View>
+            <Feather name="external-link" size={15} color={colors.mutedForeground} />
+          </Pressable>
+        <View style={s.settingDivider} />
+          <Pressable onPress={() => router.push("/blocked" as any)} style={({ pressed }) => [s.settingRow, { opacity: pressed ? 0.75 : 1 }]}>
+            <View style={s.settingIcon}><Feather name="slash" size={15} color={colors.primaryText} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.settingLabel}>Blocked riders</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+          </Pressable>
+        <View style={s.settingDivider} />
+          <Pressable
+            onPress={() => { Linking.openURL("mailto:support@rockymountainatv.com?subject=RM%20Roost%20app").catch(() => Alert.alert("Contact support", "Email support@rockymountainatv.com")); }}
+            style={({ pressed }) => [s.settingRow, { opacity: pressed ? 0.75 : 1 }]}>
+            <View style={s.settingIcon}><Feather name="mail" size={15} color={colors.primaryText} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.settingLabel}>Contact support</Text>
+              <Text style={s.infoText}>Report a problem or a rider: support@rockymountainatv.com</Text>
             </View>
             <Feather name="external-link" size={15} color={colors.mutedForeground} />
           </Pressable>

@@ -27,6 +27,8 @@ import { useRiderAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { postJson } from "@/lib/friendlyErrors";
 import { suggestEmailFix } from "@/lib/emailTypos";
+import { webUrl } from "@/lib/apiBase";
+import { openInApp } from "@/lib/inAppBrowser";
 
 /** Show an alert and resolve with the value of the button the user tapped. */
 function choose<T>(title: string, message: string, buttons: { text: string; value: T; style?: "cancel" | "destructive" }[]): Promise<T> {
@@ -557,6 +559,16 @@ export default function LoginScreen() {
         <Pressable style={s.forgotLink} onPress={() => { setMode("forgot"); setError(null); setForgotSent(false); }}>
           <Text style={s.forgotText}>Forgot password?</Text>
         </Pressable>
+      )}
+
+      {mode === "register" && (
+        <Text style={[s.footerText, { marginTop: 0, marginBottom: 12 }]}>
+          By creating an account you agree to the{" "}
+          <Text style={{ textDecorationLine: "underline" }} onPress={() => { void openInApp(webUrl("/terms")); }} accessibilityRole="link">Terms and community rules</Text>
+          {" "}and the{" "}
+          <Text style={{ textDecorationLine: "underline" }} onPress={() => { void openInApp(webUrl("/privacy")); }} accessibilityRole="link">Privacy policy</Text>.
+          {" "}RM Roost has no tolerance for objectionable content or abusive riders.
+        </Text>
       )}
 
       <Pressable

@@ -27,6 +27,7 @@ import { RiderLiveBanner } from "@/components/GoLiveButton";
 import { useRiderLive } from "@/lib/riderLive";
 import { fmtLapShort } from "@/lib/raceReport";
 import { stateNameFromCode } from "@/lib/usStates";
+import { ReportBlockSheet, type ReportKind } from "@/components/ReportBlockSheet";
 
 interface Recent { eventId: number; eventName: string; eventDate: string; raceClass: string; bestPosition: number | null; official?: boolean; motos: Array<{ motoName: string; position: number | null; dnf: boolean; dns: boolean }> }
 
@@ -70,6 +71,8 @@ interface RacerProfile {
   series?: Array<{ seriesId: number; seriesName: string; raceClass: string; position: number; points: number; riders: number }>;
   /** The profile's page on the website; null or missing when the profile is private. */
   sharePath?: string | null;
+  /** This account blocked the rider: no photos, bio or live video (content safety). */
+  blockedByMe?: boolean;
 }
 
 const TRACKS_SHOWN = 6;
@@ -91,6 +94,7 @@ export default function RacerScreen() {
   const [data, setData] = useState<RacerProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [allTracks, setAllTracks] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
 
   const load = useCallback(async (refresh = false) => {
     if (!refresh) setError(null);
@@ -233,7 +237,7 @@ export default function RacerScreen() {
                 style={[s.pill, s.pillOutline]}>
                 <Text style={[s.pillText, { color: colors.foreground }]}>Edit profile</Text>
               </PressableScale>
-            ) : data.visibility === "private" && !data.following ? null : (
+            ) : data.blockedByMe || (data.visibility === "private" && !data.following) ? null : (
               // Private profiles can't be followed; an older follow can still be removed.
               <PressableScale onPress={toggle} accessibilityRole="button" accessibilityState={{ selected: data.following }}
                 style={[s.pill, data.following ? s.pillOutline : null]}>
@@ -246,9 +250,22 @@ export default function RacerScreen() {
                 <Feather name="share-2" size={16} color={colors.foreground} />
               </Pressable>
             ) : null}
+            {!data.isManager ? (
+              <Pressable onPress={() => setSafetyOpen(true)} accessibilityRole="button" accessibilityLabel="Report or block this rider" hitSlop={6}
+                style={({ pressed }) => [s.iconBtn, { opacity: pressed ? 0.6 : 1 }]}>
+                <Feather name="more-horizontal" size={16} color={colors.foreground} />
+              </Pressable>
+            ) : null}
           </View>
 
-          {live ? <RiderLiveBanner riderId={data.riderId} live={live.live} canWatch={live.canWatch} viewers={live.viewers} /> : null}
+          {data.blockedByMe ? (
+            <View style={s.notice}>
+              <Feather name="slash" size={14} color={colors.mutedForeground} />
+              <Text style={[s.muted, { flex: 1 }]}>You blocked this rider. You see their results only. Tap ••• to unblock.</Text>
+            </View>
+          ) : null}
+
+          {live && !data.blockedByMe ? <RiderLiveBanner riderId={data.riderId} live={live.live} canWatch={live.canWatch} viewers={live.viewers} /> : null}
 
           {!data.isManager && data.visibility === "private" && (
             <View style={s.notice}>
@@ -478,6 +495,15 @@ export default function RacerScreen() {
           ) : null}
         </View>
       </ScrollView>
+      <ReportBlockSheet
+        visible={safetyOpen}
+        onClose={() => setSafetyOpen(false)}
+        riderId={data.riderId}
+        riderName={data.name}
+        kinds={(["profile", "photo", ...(live?.live ? ["live"] : [])] as ReportKind[])}
+        blocked={!!data.blockedByMe}
+        onBlockedChange={() => { void load(true); }}
+      />
       <StatusBarBackdrop color={colors.background} />
     </View>
   );

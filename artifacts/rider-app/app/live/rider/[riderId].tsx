@@ -5,6 +5,7 @@ import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, Vi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
+import { ReportBlockSheet } from "@/components/ReportBlockSheet";
 import { fonts } from "@/constants/fonts";
 import { useRiderAuth } from "@/context/AuthContext";
 import { NETWORK_ERROR_MESSAGE } from "@/lib/friendlyErrors";
@@ -23,6 +24,7 @@ export default function RiderLiveScreen() {
   const insets = useSafeAreaInsets();
   const [status, setStatus] = useState<RiderLiveStatus | null>(null);
   const [error, setError] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +43,7 @@ export default function RiderLiveScreen() {
   }, [riderId, riderFetch]);
 
   const message = error
-    || (status && !status.canWatch ? "This rider's profile is private. Follow them to watch their live video." : "")
+    || (status && !status.canWatch ? "This live video isn't available to you. Private profiles share live video with their own family only." : "")
     || (status && !status.live ? `${status.name || "This rider"} isn't live right now.` : "");
 
   return (
@@ -71,6 +73,15 @@ export default function RiderLiveScreen() {
         style={({ pressed }) => [s.close, { top: insets.top + (Platform.OS === "android" ? 10 : 4), opacity: pressed ? 0.6 : 1 }]}>
         <Feather name="x" size={20} color="#fff" />
       </Pressable>
+      {status?.live && status.canWatch ? (
+        <Pressable onPress={() => setReportOpen(true)} accessibilityRole="button" accessibilityLabel="Report this live video" hitSlop={8}
+          style={({ pressed }) => [s.close, s.report, { top: insets.top + (Platform.OS === "android" ? 10 : 4), opacity: pressed ? 0.6 : 1 }]}>
+          <Feather name="flag" size={16} color="#fff" />
+          <Text style={s.reportText}>Report</Text>
+        </Pressable>
+      ) : null}
+      <ReportBlockSheet visible={reportOpen} onClose={() => setReportOpen(false)} riderId={riderId}
+        riderName={status?.name || "This rider"} kinds={["live"]} startKind="live" />
     </View>
   );
 }
@@ -81,5 +92,7 @@ const s = StyleSheet.create({
   message: { color: "rgba(255,255,255,0.8)", fontFamily: fonts.regular, fontSize: 14, textAlign: "center" },
   button: { backgroundColor: "#B30000", borderRadius: 999, paddingHorizontal: 22, paddingVertical: 10 },
   buttonText: { color: "#fff", fontFamily: fonts.bold, fontSize: 14 },
+  report: { right: undefined, left: 14, width: undefined, flexDirection: "row", gap: 6, paddingHorizontal: 14 },
+  reportText: { color: "#fff", fontFamily: fonts.semibold, fontSize: 13 },
   close: { position: "absolute", right: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center" },
 });

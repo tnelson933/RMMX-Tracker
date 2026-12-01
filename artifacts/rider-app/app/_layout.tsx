@@ -220,6 +220,7 @@ function RootLayoutNav() {
       <Stack.Screen name="rider/new" options={{ headerShown: false }} />
       <Stack.Screen name="stats/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="follow" options={{ headerShown: false }} />
+      <Stack.Screen name="blocked" options={{ headerShown: false }} />
       <Stack.Screen name="racer/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="racer/history/[id]" options={{ headerShown: false }} />
     </Stack>
