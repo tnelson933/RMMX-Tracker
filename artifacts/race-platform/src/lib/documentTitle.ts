@@ -62,6 +62,7 @@ const EXACT: Record<string, string> = {
   "/admin/notifications": "Admin · Notifications",
   "/admin/support": "Admin · Support",
   "/admin/race-gas": "Admin · Race Gas",
+  "/admin/content-reports": "Admin · Reports",
   "/admin/trackr-registry": "Admin · RM TrackR Registry",
 };
 
