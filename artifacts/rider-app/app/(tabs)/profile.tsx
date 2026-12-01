@@ -31,6 +31,7 @@ import { RiderCard } from "@/components/RiderCard";
 import { NETWORK_ERROR_MESSAGE, postJson } from "@/lib/friendlyErrors";
 import { openInApp } from "@/lib/inAppBrowser";
 import { NoProfileLinked } from "@/components/NoProfileLinked";
+import { appVersionLabel } from "@/lib/appVersion";
 
 const BASE_URL = API_BASE_URL;
 const PRIVACY_URL = `${BASE_URL}/privacy`;
@@ -1142,6 +1143,10 @@ function ProfileList() {
           <Text style={[s.settingLabel, { flex: 1, color: colors.destructive }]}>Delete account</Text>
         </Pressable>
       </View>
+
+      <Text style={[s.infoText, { textAlign: "center", marginTop: 4 }]} accessibilityLabel={appVersionLabel()}>
+        {appVersionLabel()}
+      </Text>
     </ScrollView>
   );
 }

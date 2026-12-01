@@ -18,9 +18,17 @@ import {
 
 const DISMISSED_KEY = "rmroost.storeUpdateDismissedVersion";
 
-/** The installed store version (runtime version follows the app version). */
+/**
+ * The installed store version. Store builds up to 1.0.26 use the app version as
+ * their update (runtime) version; later builds use the native-code fingerprint,
+ * a 40-character hash, and the version comes from the app config instead. An
+ * update published with a newer version number only reaches phones with the same
+ * native code, so those phones already have that version's app.
+ */
 function installedVersion(): string | null {
-  return Updates.runtimeVersion ?? Constants.expoConfig?.version ?? null;
+  const rv = Updates.runtimeVersion;
+  if (rv && !/^[0-9a-f]{40}$/.test(rv)) return rv;
+  return Constants.expoConfig?.version ?? null;
 }
 
 async function openStore(storeUrl: string): Promise<void> {

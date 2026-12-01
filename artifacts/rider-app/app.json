@@ -111,7 +111,7 @@
       "baseUrl": "/rider-app"
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/97b8d6d6-ed00-43d6-8c64-128a8c2b6800",

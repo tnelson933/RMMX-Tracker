@@ -23,10 +23,12 @@ export interface RiderLiveStatus {
 }
 
 /**
- * Sound needs the app's microphone permission, added after 1.0.24. Under the
- * "appVersion" runtime policy the running JS always matches the installed
- * build's version, so older builds stream video only (asking for the
- * microphone without the permission would close the app on iPhone).
+ * Sound needs the app's microphone permission, added after 1.0.24. Updates
+ * only reach builds with the same native code (runtime version = app version up
+ * to 1.0.26, the native-code fingerprint after), so the version in the running
+ * config is never newer than the installed permissions: older builds stream
+ * video only (asking for the microphone without the permission would close the
+ * app on iPhone).
  */
 export function canSendSound(version = Constants.expoConfig?.version ?? "0"): boolean {
   const [a, b, c] = version.split(".").map(n => Number(n) || 0);
