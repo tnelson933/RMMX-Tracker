@@ -58,7 +58,7 @@ function isValidActiveTimingConfig(config: unknown): boolean {
   return (
     Number.isInteger(value.channel) &&
     Number(value.channel) >= 0 &&
-    Number(value.channel) <= 5 &&
+    Number(value.channel) <= 31 &&
     Number.isInteger(value.power) &&
     Number(value.power) >= 0 &&
     Number(value.power) <= 100 &&

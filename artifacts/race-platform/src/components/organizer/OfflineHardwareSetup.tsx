@@ -735,7 +735,7 @@ function RmTrackrSettings({ reader, readers }: { reader: ReaderStatus; readers: 
           <Select value={String(channel)} onValueChange={v => setChannel(Number(v))}>
             <SelectTrigger className="w-24 h-9 bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {[0, 1, 2, 3, 4, 5].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
+              {Array.from({ length: 32 }, (_, n) => n).map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
             </SelectContent>
           </Select>
         </label>
@@ -763,7 +763,7 @@ function RmTrackrSettings({ reader, readers }: { reader: ReaderStatus; readers: 
       {!loop1 && !loop2 && <p className="text-xs text-amber-700 dark:text-amber-400">Keep at least one loop in use.</p>}
       {result && <p className={`text-sm ${result.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}>{result.message}</p>}
       <p className="text-xs text-muted-foreground">
-        Readers close to each other should use different channels. The clock is also set every time the reader connects.
+        Readers close to each other should use different channels. Channels above 5 need a reader with the 32-channel upgrade. The clock is also set every time the reader connects.
         {!identified && " Sync clock needs the reader connected."}
       </p>
     </div>

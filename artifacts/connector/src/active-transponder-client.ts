@@ -302,7 +302,7 @@ export class ActiveTransponderClient extends EventEmitter {
   }
 
   configure(input: { channel: number; power: number; loop1Enabled: boolean; loop2Enabled: boolean }): void {
-    if (!Number.isInteger(input.channel) || input.channel < 0 || input.channel > 5) throw new Error("RM TrackR active channel must be between 0 and 5.");
+    if (!Number.isInteger(input.channel) || input.channel < 0 || input.channel > 31) throw new Error("RM TrackR active channel must be between 0 and 31.");
     if (!Number.isInteger(input.power) || input.power < 0 || input.power > 100) throw new Error("RM TrackR active power must be between 0 and 100.");
     this.channel = input.channel;
     this.power = input.power;

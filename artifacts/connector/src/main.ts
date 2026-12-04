@@ -566,7 +566,7 @@ function registerIpc(): void {
     try {
       const session = sessions.get(readerId);
       if (!session || session.config.hardware !== "active_transponder") throw new Error("RM TrackR settings only apply to an RM TrackR reader.");
-      if (!Number.isInteger(input.channel) || input.channel < 0 || input.channel > 5) throw new Error("Channel must be a whole number from 0 to 5.");
+      if (!Number.isInteger(input.channel) || input.channel < 0 || input.channel > 31) throw new Error("Channel must be a whole number from 0 to 31.");
       if (!Number.isInteger(input.power) || input.power < 0 || input.power > 100) throw new Error("Power must be a whole number from 0 to 100.");
       if (!input.loop1Enabled && !input.loop2Enabled) throw new Error("Keep at least one loop on.");
       if (input.syncClock && !session.getStatus().device.machineId) {

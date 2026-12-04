@@ -111,6 +111,16 @@ async function waitFor(predicate, timeout = 1_000) {
   }
 }
 
+test("active channel accepts 0 to 31 (32-channel readers) and refuses anything else", () => {
+  const client = new ActiveTransponderClient();
+  for (const channel of [0, 5, 6, 31]) {
+    client.configure({ channel, power: 100, loop1Enabled: true, loop2Enabled: true });
+  }
+  for (const channel of [-1, 32, 2.5]) {
+    assert.throws(() => client.configure({ channel, power: 100, loop1Enabled: true, loop2Enabled: true }), /between 0 and 31/);
+  }
+});
+
 test("initialization writes precede reader open and a first-packet crossing", async () => {
   const sessions = [];
   const peers = [];

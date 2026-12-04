@@ -20,7 +20,7 @@ function parseActiveTimingConfig(input: unknown): ActiveTimingConfig | null {
   if (!input || typeof input !== "object") return null;
   const config = input as Record<string, unknown>;
   if (
-    !Number.isInteger(config.channel) || Number(config.channel) < 0 || Number(config.channel) > 5 ||
+    !Number.isInteger(config.channel) || Number(config.channel) < 0 || Number(config.channel) > 31 ||
     !Number.isInteger(config.power) || Number(config.power) < 0 || Number(config.power) > 100 ||
     typeof config.loop1Enabled !== "boolean" || typeof config.loop2Enabled !== "boolean"
   ) return null;
@@ -193,7 +193,7 @@ router.post("/readers/:readerId/active-timing-config", async (req, res) => {
   const readerId = Number(req.params.readerId);
   if (!readerId) return res.status(400).json({ error: "This link looks broken. Go back and open it again from the list." });
   const config = parseActiveTimingConfig(req.body?.config);
-  if (!config) return res.status(400).json({ error: "Channel must be 0–5, power must be 0–100, and both loop settings are required." });
+  if (!config) return res.status(400).json({ error: "Channel must be 0–31, power must be 0–100, and both loop settings are required." });
   const syncClock = req.body?.syncClock === true;
 
   const [reader] = await db.select().from(readersTable).where(eq(readersTable.id, readerId));

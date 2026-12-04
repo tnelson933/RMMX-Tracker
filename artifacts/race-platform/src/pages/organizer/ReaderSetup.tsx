@@ -1295,12 +1295,12 @@ export default function ReaderSetup() {
                   {showSettings && (
                     <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
                       <p className="text-xs text-muted-foreground">
-                        The defaults (channel 0, power 100, both loops on) suit most tracks. Changes are sent to RM Connect right away.
+                        The defaults (channel 0, power 100, both loops on) suit most tracks. Channels above 5 need a reader with the 32-channel upgrade. Changes are sent to RM Connect right away.
                       </p>
                       <div className="grid grid-cols-2 gap-3 max-w-sm">
                         <div className="space-y-1.5">
-                          <Label className="text-xs text-muted-foreground">Channel (0–5)</Label>
-                          <Input type="number" min={0} max={5} value={activeTimingConfig.channel} onChange={event => setActiveTimingConfig(config => ({ ...config, channel: Number(event.target.value) }))} />
+                          <Label className="text-xs text-muted-foreground">Channel (0–31)</Label>
+                          <Input type="number" min={0} max={31} value={activeTimingConfig.channel} onChange={event => setActiveTimingConfig(config => ({ ...config, channel: Number(event.target.value) }))} />
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-xs text-muted-foreground">Power (0–100)</Label>

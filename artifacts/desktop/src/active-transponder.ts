@@ -179,8 +179,8 @@ export function validateActiveTransponderConfiguration(config: ActiveTransponder
   if (!config || typeof config !== "object") {
     throw new Error("RM TrackR settings are missing.");
   }
-  if (!Number.isInteger(config.activeChannel) || config.activeChannel < 0 || config.activeChannel > 5) {
-    throw new Error("RM TrackR active channel must be an integer from 0 to 5.");
+  if (!Number.isInteger(config.activeChannel) || config.activeChannel < 0 || config.activeChannel > 31) {
+    throw new Error("RM TrackR active channel must be an integer from 0 to 31.");
   }
   if (!Number.isInteger(config.activePower) || config.activePower < 0 || config.activePower > 100) {
     throw new Error("RM TrackR active power must be an integer from 0 to 100.");

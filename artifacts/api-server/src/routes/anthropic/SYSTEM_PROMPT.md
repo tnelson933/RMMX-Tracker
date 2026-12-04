@@ -895,7 +895,7 @@ A club-wide list of every RFID tag or active transponder assigned to riders, at 
 In the desktop app, Reader Setup starts with **1. Choose your timing system** (RFID or RM TrackR), then **2. Connect the reader to this computer** (the local-network setup, always shown; the desktop app never uses RM Connect) and **3. Readers on this computer** (see "Offline Mode & Desktop App").
 
 ### RM TrackR settings (gear icon on a reader)
-Optional — the defaults of channel 0, power 100 and both loops on suit most tracks. Set **Channel (0–5)** and **Power (0–100)**, tick **Loop 1** / **Loop 2** (both loops sit at the same timing line, so either records a crossing), then **Save & send to RM Connect** ("Saved and sent to RM Connect.", or "Saved. RM Connect will receive these settings as soon as it reconnects."). **Sync reader clock** sets the RM TrackR's clock (it must be connected and have reported its machine ID first).
+Optional — the defaults of channel 0, power 100 and both loops on suit most tracks. Set **Channel (0–31; channels above 5 need a reader with the 32-channel upgrade)** and **Power (0–100)**, tick **Loop 1** / **Loop 2** (both loops sit at the same timing line, so either records a crossing), then **Save & send to RM Connect** ("Saved and sent to RM Connect.", or "Saved. RM Connect will receive these settings as soon as it reconnects."). **Sync reader clock** sets the RM TrackR's clock (it must be connected and have reported its machine ID first).
 
 ### Advanced section
 - **Add a reader by hand** — name, type (RFID reader or RM TrackR) and address → **Add**. Only needed for a reader that sends reads on its own; RM Connect adds its readers itself.
