@@ -452,6 +452,47 @@ function TransponderList({ onChange }: { onChange: () => void }) {
   );
 }
 
+/** Step-by-step help for finding an RM TrackR reader's machine ID, three ways. */
+function MachineIdHelp() {
+  const section = "space-y-1.5";
+  const heading = "font-semibold text-foreground";
+  const steps = "list-decimal pl-5 space-y-1";
+  return (
+    <details className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground [&_summary]:cursor-pointer">
+      <summary className="font-heading uppercase text-foreground">How to find a reader's machine ID</summary>
+      <div className="mt-3 space-y-4">
+        <div className={section}>
+          <p className={heading}>On the RM TrackR reader's screen</p>
+          <ol className={steps}>
+            <li>Turn the reader on: press both white power buttons and wait for the home page to load.</li>
+            <li>Look at the top right of the home page, under <span className="font-medium text-foreground">Machine ID</span>. The ID is shown in green, for example <span className="font-mono text-foreground">U575</span>.</li>
+            <li>Type it into the Machine ID box below exactly as shown, then click <span className="font-medium text-foreground">Register reader</span>. Capital or small letters both work.</li>
+          </ol>
+        </div>
+        <div className={section}>
+          <p className={heading}>In RM Connect (on a laptop)</p>
+          <ol className={steps}>
+            <li>Put the laptop and the reader on the same network, and turn the reader on.</li>
+            <li>Open RM Connect. If the reader isn't listed, click <span className="font-medium text-foreground">+ Find readers</span> and add it.</li>
+            <li>When it connects, the reader's card shows <span className="font-mono text-foreground">ID</span> followed by the machine ID. Until then it says "Waiting for the RM TrackR to identify itself".</li>
+          </ol>
+        </div>
+        <div className={section}>
+          <p className={heading}>In the RM Roost desktop app</p>
+          <ol className={steps}>
+            <li>Turn the reader on and connect it to the same network as the computer.</li>
+            <li>Open the desktop app and go to <span className="font-medium text-foreground">Reader Setup</span>. Add the RM TrackR by its IP address if it isn't listed.</li>
+            <li>Once it connects, the reader's row shows its address followed by <span className="font-mono text-foreground">ID</span> and the machine ID.</li>
+          </ol>
+        </div>
+        <p>
+          Tip: a reader that isn't registered yet but has sent reads appears under <span className="font-medium text-foreground">Readers waiting for review</span> on this tab with its machine ID already filled in. Click Register there instead of typing it.
+        </p>
+      </div>
+    </details>
+  );
+}
+
 function Readers({ onChange }: { onChange: () => void }) {
   const { toast } = useToast();
   const [machineId, setMachineId] = useState("");
@@ -475,6 +516,7 @@ function Readers({ onChange }: { onChange: () => void }) {
       <CardHeader className="border-b pb-4"><CardTitle className="font-heading uppercase text-xl flex items-center gap-2"><Radio size={18} /> Readers</CardTitle></CardHeader>
       <CardContent className="p-6 space-y-4">
         <p className="text-sm text-muted-foreground">Register each RM TrackR reader by its machine ID, as RM Connect or the RM Roost desktop app shows it once the reader is connected. A registered reader can move between clubs freely.</p>
+        <MachineIdHelp />
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1.5">
             <Label htmlFor="rd-id">Machine ID</Label>
