@@ -504,6 +504,10 @@ export class ReaderSession extends EventEmitter {
     } else if (cmd.type === "stop_moto") {
       this.activeMoto = null;
       this.syncRfidReading();
+    } else if (cmd.type === "set_test_mode" && typeof cmd.enabled === "boolean") {
+      // From Reader Setup on the website. A test never interrupts a running moto.
+      if (cmd.enabled && this.activeMoto) return;
+      void this.setTestMode(cmd.enabled);
     } else if (cmd.type === "set_llrp_config" && cmd.config && this.isRfid) {
       this.llrp.applyRfConfig(cmd.config as { transmitPowerIndex: number; rfModeIndex: number; tagPopulation: number; tagTransitTime: number }).catch(() => {
         // Non-fatal — the config is kept and applied on the next reconnect.

@@ -9,6 +9,7 @@
  * Message flow:
  *   cloud → connector:  { type: "start_moto",  motoId, eventId, motoName, motoType }
  *                       { type: "stop_moto",   motoId, eventId }
+ *                       { type: "set_test_mode", readerId, enabled }
  *                       { type: "ping" }
  *   connector → cloud:  { type: "status", hardware, connected, detail? }
  *                       { type: "pong" }

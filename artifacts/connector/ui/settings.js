@@ -8,7 +8,7 @@ const MODEL = {
   impinj: "Impinj R700",
   zebra: "Zebra RFID",
   generic: "RFID reader",
-  active_transponder: "RM TrackR",
+  active_transponder: "RM TrackR Reader",
 };
 const FOUND_HIGHLIGHT_MS = 6_000;
 
@@ -284,8 +284,10 @@ function deviceRow(d) {
   for (const r of sameType) select.append(el("option", { value: String(r.id), text: "Existing: " + r.name }));
   if (d.registeredReaderId && sameType.some(r => r.id === d.registeredReaderId)) select.value = String(d.registeredReaderId);
 
-  const name = el("input", { placeholder: isActive ? "e.g. Finish line" : "e.g. Finish line or Section 3 start", maxlength: "60" });
-  const nameWrap = el("div", {}, el("label", { text: "Name it after where it sits on the course" }), name);
+  const name = el("input", { placeholder: isActive ? "RM TrackR Reader" : "e.g. Finish line or Section 3 start", maxlength: "60" });
+  const nameWrap = el("div", {}, el("label", { text: isActive
+    ? "Name (leave blank for “RM TrackR Reader”, or name it for your track, e.g. Finish line). You can rename it any time."
+    : "Name it after where it sits on the course" }), name);
   const sync = () => nameWrap.classList.toggle("hidden", !!select.value);
   select.addEventListener("change", sync);
   sync();

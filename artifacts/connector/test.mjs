@@ -451,6 +451,13 @@ test("forwards a validated Active Timing Reader configuration command", async ()
   assert.deepEqual(await receiveCommand(message), message);
 });
 
+test("forwards a loop test start and stop from Reader Setup", async () => {
+  for (const enabled of [true, false]) {
+    const message = { type: "set_test_mode", readerId: 7, enabled };
+    assert.deepEqual(await receiveCommand(message), message);
+  }
+});
+
 test("forwards a validated RFID LLRP configuration command", async () => {
   const message = {
     type: "set_llrp_config",

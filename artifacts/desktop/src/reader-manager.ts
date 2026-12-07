@@ -579,5 +579,5 @@ export class ReaderManager {
 }
 
 function defaultName(kind: ReaderKind): string {
-  return kind === "rm_trackr" ? "RM TrackR" : "RFID reader";
+  return kind === "rm_trackr" ? "RM TrackR Reader" : "RFID reader";
 }

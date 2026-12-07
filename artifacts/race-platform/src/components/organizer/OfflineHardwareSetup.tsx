@@ -266,7 +266,7 @@ function OfflineHardwareSetup({ tech, api }: { tech: Tech; api: DesktopApi }) {
               <div key={`${d.address}:${d.port}`} className="flex items-center gap-2 rounded-lg border px-3 py-2">
                 <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-sm">{d.address}</p>
+                  <p className="text-sm">{d.kind === "rfid" ? "RFID reader" : "RM TrackR Reader"} at <span className="font-mono">{d.address}</span></p>
                   {d.hostname && <p className="text-xs text-muted-foreground truncate">{d.hostname}</p>}
                 </div>
                 <Button size="sm" variant="outline" onClick={() => { setAddress(d.address); setFoundHardware(d.hardware ?? null); setCheckResult(null); }}>Use</Button>
@@ -460,7 +460,7 @@ function AddReader({ readers, tech, address, suggestedHardware, onAdded }: { rea
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <Input value={name} onChange={e => setName(e.target.value)} maxLength={60}
-          placeholder="Name, e.g. Finish line or Section 3 start" className="h-9 text-sm w-64" />
+          placeholder={tech === "rfid" ? "Name, e.g. Finish line or Section 3 start" : "Name (blank: RM TrackR Reader)"} className="h-9 text-sm w-64" />
         {tech === "rfid" && (
           <Select value={hardware} onValueChange={v => setHardware(v as RfidHardware)}>
             <SelectTrigger className="w-48 h-9 bg-background"><SelectValue /></SelectTrigger>
@@ -578,7 +578,7 @@ function ReaderRow({ reader, readers }: { reader: ReaderStatus; readers: Readers
         <div className="min-w-0">
           <p className="font-semibold text-sm truncate">{reader.name}</p>
           <p className="text-xs text-muted-foreground">
-            {isRmTrackr ? "RM TrackR" : "RFID reader"} · <span className="font-mono">{reader.address}</span>
+            {isRmTrackr ? "RM TrackR Reader" : "RFID reader"} · <span className="font-mono">{reader.address}</span>
             {reader.active?.machineId ? <> · ID <span className="font-mono">{reader.active.machineId}</span></> : null}
           </p>
           {isRmTrackr && reader.active?.machineId ? <TrackrReaderCheck machineId={reader.active.machineId} where={reader.name} /> : null}

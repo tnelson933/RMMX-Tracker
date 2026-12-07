@@ -219,6 +219,25 @@ router.post("/readers/:readerId/active-timing-config", async (req, res) => {
   return res.json({ reader: publicReader(saved), sent, queued: sent === 0 });
 });
 
+// POST /readers/:readerId/test — start or stop a loop test on this reader's
+// RM Connect. RM Connect keeps an RM TrackR's loops open the whole time it's
+// connected, so stopping a test ends the test, not the reading.
+router.post("/readers/:readerId/test", async (req, res) => {
+  const clubId = await getCallerClubId(req);
+  if (!clubId) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
+
+  const readerId = Number(req.params.readerId);
+  if (!readerId) return res.status(400).json({ error: "This link looks broken. Go back and open it again from the list." });
+  if (typeof req.body?.enabled !== "boolean") return res.status(400).json({ error: "Say whether to start or stop the test." });
+
+  const [reader] = await db.select({ clubId: readersTable.clubId }).from(readersTable).where(eq(readersTable.id, readerId));
+  if (!reader) return res.status(404).json({ error: "This reader couldn't be found. It may have been deleted. Refresh Reader Setup." });
+  if (reader.clubId !== clubId) return res.status(403).json({ error: "Your account doesn't have access to this. If it should, ask your club's owner to check your role on the Team page." });
+
+  const sent = sendReaderConnectorCommand(clubId, readerId, { type: "set_test_mode", readerId, enabled: req.body.enabled });
+  return res.json({ sent });
+});
+
 // POST /readers/:readerId/rotate-token — issue a new token and revoke the old one.
 // Hardware and RM Connect using the old URL or token stop working at once and
 // must be given the new one.

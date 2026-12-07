@@ -45,6 +45,8 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/** Every reader starts with this name; clubs rename theirs for their track. */
+const DEFAULT_READER_NAME = "RM TrackR Reader";
 const selectClass = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
 /** A packing list file as text: CSV/TXT as is, Excel through the xlsx library. */
@@ -453,7 +455,7 @@ function MachineIdHelp() {
 function Readers({ onChange }: { onChange: () => void }) {
   const { toast } = useToast();
   const [machineId, setMachineId] = useState("");
-  const [label, setLabel] = useState("");
+  const [label, setLabel] = useState(DEFAULT_READER_NAME);
   const [busy, setBusy] = useState(false);
   const { data: rows, isLoading } = useQuery<ReaderRow[]>({ queryKey: ["trackr-readers"], queryFn: () => getJson("/api/admin/trackr-registry/readers") });
 
@@ -465,7 +467,7 @@ function Readers({ onChange }: { onChange: () => void }) {
   };
   const add = async () => {
     const ok = await run(() => getJson("/api/admin/trackr-registry/readers", { method: "POST", body: JSON.stringify({ machineId, label }) }), `Reader ${machineId.trim().toUpperCase()} registered`);
-    if (ok) { setMachineId(""); setLabel(""); }
+    if (ok) { setMachineId(""); setLabel(DEFAULT_READER_NAME); }
   };
 
   return (
@@ -480,8 +482,8 @@ function Readers({ onChange }: { onChange: () => void }) {
             <Input id="rd-id" value={machineId} onChange={(e) => setMachineId(e.target.value)} className="font-mono w-48" placeholder="e.g. 0F2A11" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="rd-label">Name (optional)</Label>
-            <Input id="rd-label" value={label} onChange={(e) => setLabel(e.target.value)} className="w-56" placeholder="e.g. Demo reader" />
+            <Label htmlFor="rd-label">Name</Label>
+            <Input id="rd-label" value={label} onChange={(e) => setLabel(e.target.value)} className="w-56" placeholder={DEFAULT_READER_NAME} />
           </div>
           <Button onClick={() => void add()} disabled={busy || !machineId.trim()} className="font-heading uppercase">Register reader</Button>
         </div>

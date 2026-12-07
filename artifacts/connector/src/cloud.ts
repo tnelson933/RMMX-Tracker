@@ -14,7 +14,9 @@ const RECONNECT_MAX_MS = 30_000;
 const STATUS_INTERVAL_MS = 15_000;
 
 export interface CloudCommand {
-  type: "start_moto" | "stop_moto" | "ping" | "set_llrp_config" | "set_active_timing_config";
+  type: "start_moto" | "stop_moto" | "ping" | "set_llrp_config" | "set_active_timing_config" | "set_test_mode";
+  /** set_test_mode: start (true) or stop (false) a loop test. */
+  enabled?: boolean;
   motoId?: number;
   eventId?: number;
   motoName?: string;
@@ -283,6 +285,8 @@ export class CloudLink extends EventEmitter {
       } else if (command.type === "set_llrp_config" && isValidLlrpConfig(command.config)) {
         this.emit("command", command);
       } else if (command.type === "set_active_timing_config" && isValidActiveTimingConfig(command.config)) {
+        this.emit("command", command);
+      } else if (command.type === "set_test_mode" && typeof command.enabled === "boolean") {
         this.emit("command", command);
       }
     });

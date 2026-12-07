@@ -385,7 +385,7 @@ function sameAddress(a: string | null | undefined, b: string): boolean {
 }
 
 function defaultReaderName(device: Pick<DiscoveredDevice, "hardware">, existing: CloudReader[]): string {
-  const base = device.hardware === "active_transponder" ? "RM TrackR" : "RFID Reader";
+  const base = device.hardware === "active_transponder" ? "RM TrackR Reader" : "RFID Reader";
   const taken = new Set(existing.map(r => r.name.toLowerCase()));
   if (!taken.has(base.toLowerCase())) return base;
   for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;

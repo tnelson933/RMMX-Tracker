@@ -177,21 +177,54 @@ function ActiveTransponderGuidedSetup({
     setTestMode(false);
   };
 
+  const [testError, setTestError] = useState<string | null>(null);
+
+  // In the browser the test runs on RM Connect, which the website reaches
+  // through the cloud. Returns an error to show, or null once RM Connect has it.
+  const sendConnectorTest = async (enabled: boolean): Promise<string | null> => {
+    const readerId = activeConnector?.readerId;
+    if (!readerId) return "RM Connect isn't connected to an RM TrackR. Open RM Connect on the timing laptop and connect the reader.";
+    try {
+      const response = await fetch(`${BASE_URL}/api/readers/${readerId}/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ enabled }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) return result.error ?? "Couldn't reach RM Connect. Try again.";
+      if (!(result.sent > 0)) return "RM Connect isn't online. Check the timing laptop's internet connection, then try again.";
+      return null;
+    } catch {
+      return "Couldn't reach RM Connect. Check your internet connection, then try again.";
+    }
+  };
+
   const toggleTest = async () => {
+    setTestError(null);
     if (testMode) {
-      // stop
-      if (isDesktop && (window as any).electronAPI.activeTransponder.stopTest) {
-        try { await (window as any).electronAPI.activeTransponder.stopTest(); } catch {}
+      // Stop. The loops stay open while the reader is connected, so a missed
+      // start can never cost a real crossing; this only ends the test.
+      if (isDesktop) {
+        try { await (window as any).electronAPI.activeTransponder.stopTest?.(); } catch {}
+      } else {
+        const error = await sendConnectorTest(false);
+        if (error) setTestError(error);
       }
       setTestMode(false);
       setInitialReadCount(null);
     } else {
-      // start
       const currentReads = isDesktop ? activeStatus?.passingCount ?? 0 : activeConnector?.hardware.readCount ?? 0;
-      setInitialReadCount(currentReads);
-      if (isDesktop && (window as any).electronAPI.activeTransponder.startTest) {
-        try { await (window as any).electronAPI.activeTransponder.startTest(); } catch {}
+      if (isDesktop) {
+        try { await (window as any).electronAPI.activeTransponder.startTest?.(); } catch (error) {
+          setTestError(error instanceof Error ? error.message : "Couldn't start the loop test.");
+          return;
+        }
+      } else {
+        const error = await sendConnectorTest(true);
+        if (error) { setTestError(error); return; }
       }
+      setInitialReadCount(currentReads);
       setTestMode(true);
     }
   };
@@ -549,6 +582,10 @@ function ActiveTransponderGuidedSetup({
                   </p>
                 )}
               </div>
+              {testError && <p className="text-xs text-destructive">{testError}</p>}
+              <p className="text-xs text-muted-foreground">
+                The loops stay open the whole time the reader is connected, so it keeps showing Active after you stop a test. That's on purpose: no crossing is missed on race day.
+              </p>
             </div>
           </div>
         </div>
