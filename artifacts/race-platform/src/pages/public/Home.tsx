@@ -1,3 +1,4 @@
+import { registrationIsOpen } from "@/lib/eventInfo";
 import { useState, useEffect, useMemo } from "react";
 import { OfficialResultsBadge } from "@/components/OfficialResultsBadge";
 import { Link, useLocation } from "wouter";
@@ -114,7 +115,7 @@ function TodayCard({ event }: { event: UpcomingEventItem }) {
 
 function UpcomingCard({ event, distanceMi }: { event: UpcomingEventItem; distanceMi?: number | null }) {
   const { label, className } = registrationBadge(event.status);
-  const regOpen = event.status === "registration_open";
+  const regOpen = registrationIsOpen(event);
   return (
     <Card className="hover-elevate hover:border-primary transition-all h-full overflow-hidden flex flex-col">
       <CardContent className="p-0 flex flex-col flex-1">

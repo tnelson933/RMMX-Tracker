@@ -1,3 +1,4 @@
+import { registrationIsOpen } from "@/lib/eventInfo";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useListUpcomingEvents } from "@workspace/api-client-react";
@@ -85,7 +86,7 @@ export function UpcomingNearMe() {
   const [selectedState, setSelectedState] = useState("all");
 
   const events = useMemo(
-    () => allEvents?.filter((e) => e.status === "registration_open") ?? [],
+    () => allEvents?.filter((e) => registrationIsOpen(e)) ?? [],
     [allEvents]
   );
 

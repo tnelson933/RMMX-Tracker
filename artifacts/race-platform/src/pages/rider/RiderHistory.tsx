@@ -1,3 +1,4 @@
+import { registrationIsOpen } from "@/lib/eventInfo";
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { OfficialResultsBadge } from "@/components/OfficialResultsBadge";
@@ -1312,6 +1313,7 @@ interface UpcomingEvent {
   status: string;
   clubName: string;
   dist?: number | null;
+  registrationOpenNow?: boolean;
 }
 
 function statusLabel(s: string, date?: string | null) {
@@ -1326,7 +1328,7 @@ function statusLabel(s: string, date?: string | null) {
 function NearbyEventCard({ event, riderEmail }: { event: UpcomingEvent; riderEmail?: string | null }) {
   const [, navigate] = useLocation();
   const { label, cls } = statusLabel(event.status, event.date);
-  const canRegister = event.status === "registration_open";
+  const canRegister = registrationIsOpen(event);
 
   return (
     <div className="relative rounded-2xl border border-border bg-card overflow-hidden">

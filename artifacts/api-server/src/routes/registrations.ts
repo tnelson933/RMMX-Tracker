@@ -3,7 +3,7 @@ import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { rentalsOut } from "./rental-transponders";
 import { releaseRentalLink, rentalExpiry } from "../lib/rentalTransponders";
 import { checkMoney, checkOneOf } from "../lib/validateInput";
-import { eventDateReached } from "../lib/eventStatus";
+import { registrationOpenNow } from "../lib/eventStatus";
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { registrationsTable, ridersTable, checkinsTable, eventsTable, clubsTable, compCodesTable, rfidAssignmentsTable, clubSettingsTable, riderAccountsTable, riderPushTokensTable, raceResultsTable, liabilityWaiverSignaturesTable, rentalTranspondersTable } from "@workspace/db";
@@ -1540,6 +1540,8 @@ router.get("/public/events/:eventId/register-info", async (req, res) => {
 
   return res.json({
     ...e,
+    // Through 11:59 PM on the last event day, unless closed earlier (lib/eventStatus.ts).
+    registrationOpenNow: registrationOpenNow(e),
     earlyBirdActive,
     currentEntryFee,
     serviceFeeCents,
@@ -1650,17 +1652,17 @@ router.post("/public/events/:eventId/register", async (req, res) => {
       return res.status(400).json({ error: "This event's acknowledgement form isn't set up yet. Contact the organizer." });
     }
   }
-  // The date check backs up the status sweep: never take a rider registration
-  // on or after the event date, even if the status hasn't been advanced yet.
-  if (events[0].status !== "registration_open" || eventDateReached(events[0])) {
-    return res.status(409).json({ error: "Registration for this event isn't open. Check the event page for registration dates." });
-  }
+  // Open through 11:59 PM on the event's last day at the track (race day included),
+  // unless the organizer closes it earlier (lib/eventStatus.ts).
   const now = new Date();
   if (events[0].registrationOpen && now < new Date(events[0].registrationOpen)) {
     return res.status(409).json({ error: "Registration for this event hasn't opened yet. Check the event page for when it opens." });
   }
   if (events[0].registrationClose && now > new Date(events[0].registrationClose)) {
     return res.status(409).json({ error: "Registration for this event has closed. Contact the event organizer if you still want to race." });
+  }
+  if (!registrationOpenNow(events[0], now)) {
+    return res.status(409).json({ error: "Registration for this event isn't open. Check the event page for registration dates." });
   }
   // Validate each selected class against the event's class list
   if (events[0].raceClasses) {

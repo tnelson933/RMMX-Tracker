@@ -185,9 +185,13 @@ export function quote(info: RegisterInfo, sel: Selection): Quote {
 
 export const dollars = (c: number) => `${c < 0 ? "-" : ""}$${(Math.abs(c) / 100).toFixed(2)}`;
 
-/** Registration is open now by status and its date window (the server checks again). */
-export function registrationIsOpen(info: RegisterInfo, now = new Date()): boolean {
-  if (info.status !== "registration_open") return false;
+/**
+ * Registration is open now by status and its date window (the server checks again).
+ * Race day counts: it runs until 11:59 PM on the event's last day.
+ */
+export function registrationIsOpen(info: Pick<RegisterInfo, "status" | "registrationOpen" | "registrationClose"> & { registrationOpenNow?: boolean }, now = new Date()): boolean {
+  if (typeof info.registrationOpenNow === "boolean") return info.registrationOpenNow;
+  if (info.status !== "registration_open" && info.status !== "race_day") return false;
   if (info.registrationOpen && new Date(info.registrationOpen) > now) return false;
   if (info.registrationClose && new Date(info.registrationClose) < now) return false;
   return true;

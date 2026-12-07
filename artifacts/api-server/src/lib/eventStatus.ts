@@ -30,7 +30,23 @@ const day = (value: string | null | undefined) => (value ? String(value).substri
 
 type EventPlace = { state?: string | null; trackLat?: number | null; trackLng?: number | null };
 
-/** True once the event's start date has arrived at the track: rider registration is over. */
+/**
+ * Whether riders can register right now. Registration runs from its open time
+ * through 11:59 PM on the event's last day at the track, so riders can still
+ * sign up on race day; an earlier close time set by the organizer still wins.
+ */
+export function registrationOpenNow(
+  event: { status: string; date: string; endDate?: string | null; registrationOpen?: string | Date | null; registrationClose?: string | Date | null } & EventPlace,
+  now = new Date(),
+): boolean {
+  if (event.status !== "registration_open" && event.status !== "race_day") return false;
+  if (event.registrationOpen && now < new Date(event.registrationOpen)) return false;
+  if (event.registrationClose && now > new Date(event.registrationClose)) return false;
+  const lastDay = day(event.endDate) ?? day(event.date);
+  return !!lastDay && eventToday(event, now) <= lastDay;
+}
+
+/** True once the event's start date has arrived at the track (racing has begun). */
 export function eventDateReached(event: { date: string } & EventPlace, now = new Date()): boolean {
   const start = day(event.date);
   return !!start && start <= eventToday(event, now);

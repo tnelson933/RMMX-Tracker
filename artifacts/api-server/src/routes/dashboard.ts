@@ -1,4 +1,4 @@
-import { advanceEventStatuses } from "../lib/eventStatus";
+import { advanceEventStatuses, registrationOpenNow } from "../lib/eventStatus";
 import { eventToday } from "@workspace/api-zod";
 import { computeEventOverall } from "../lib/eventOverall";
 import { Router } from "express";
@@ -433,6 +433,8 @@ router.get("/public/upcoming", async (req, res) => {
         status: e.status,
         clubName: e.clubName || "",
         phase: e.date.substring(0, 10) <= e.localToday ? "today" as const : "upcoming" as const,
+        // Riders can register now: race day included, until 11:59 PM on the last day.
+        registrationOpenNow: registrationOpenNow(e),
       }))
   );
 });

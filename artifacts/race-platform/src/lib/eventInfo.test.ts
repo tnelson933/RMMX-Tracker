@@ -37,6 +37,12 @@ test("registration is open only inside its window", () => {
   assert.equal(registrationIsOpen({ status: "registration_open", registrationClose: "2026-11-19T00:00:00Z" }, now), false);
   assert.equal(registrationIsOpen({ status: "registration_open", registrationOpen: "2026-11-21T00:00:00Z" }, now), false);
   assert.equal(registrationIsOpen({ status: "registration_closed" }, now), false);
+  // Race day still takes registrations (until 11:59 PM on the last day, when it stops being race day).
+  assert.equal(registrationIsOpen({ status: "race_day" }, now), true);
+  assert.equal(registrationIsOpen({ status: "race_day", registrationClose: "2026-11-19T00:00:00Z" }, now), false);
+  assert.equal(registrationIsOpen({ status: "completed" }, now), false);
+  // The server's answer wins when it's there.
+  assert.equal(registrationIsOpen({ status: "registration_open", registrationOpenNow: false }, now), false);
 });
 
 test("money drops .00 only for whole dollars", () => {

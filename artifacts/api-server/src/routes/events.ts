@@ -411,6 +411,16 @@ router.patch("/events/:eventId", async (req, res) => {
     if (req.body[f] !== undefined) updates[f] = req.body[f];
   }
   if (updates.isTest !== undefined) updates.isTest = updates.isTest === true;
+  // Closing registration by hand records the close time, so it stays closed on
+  // race day too (race day takes registrations until the close time). Opening
+  // it by hand clears a close time that has already passed.
+  if (req.body.registrationClose === undefined) {
+    const nowIso = new Date().toISOString();
+    const [cur] = await db.select({ registrationClose: eventsTable.registrationClose }).from(eventsTable).where(eq(eventsTable.id, id));
+    const closesAt = cur?.registrationClose ? new Date(cur.registrationClose) : null;
+    if (updates.status === "registration_closed" && (!closesAt || closesAt > new Date())) updates.registrationClose = nowIso;
+    if (updates.status === "registration_open" && closesAt && closesAt <= new Date()) updates.registrationClose = null;
+  }
   if (updates.groupRace !== undefined) updates.groupRace = !!updates.groupRace;
   if (updates.ridersPerGroup !== undefined) updates.ridersPerGroup = normalizeRidersPerGroup(updates.ridersPerGroup);
   if (updates.groupRace === false) updates.ridersPerGroup = null;

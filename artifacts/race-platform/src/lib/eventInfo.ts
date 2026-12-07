@@ -55,12 +55,17 @@ export function firstRaceTime(motos: Array<{ type?: string | null; scheduledTime
   return timed.length ? displayTime(timed[0].scheduledTime) : null;
 }
 
-/** Registration is taking entries right now (same rule as the registration page). */
+/**
+ * Registration is taking entries right now (same rule as the registration page).
+ * Race day counts: registration runs until 11:59 PM on the event's last day,
+ * after which the event is no longer "race_day". The server decides finally.
+ */
 export function registrationIsOpen(
-  e: { status: string; registrationOpen?: string | null; registrationClose?: string | null },
+  e: { status: string; registrationOpen?: string | null; registrationClose?: string | null; registrationOpenNow?: boolean },
   now: Date = new Date(),
 ): boolean {
-  if (e.status !== "registration_open") return false;
+  if (typeof e.registrationOpenNow === "boolean") return e.registrationOpenNow;
+  if (e.status !== "registration_open" && e.status !== "race_day") return false;
   if (e.registrationOpen && now < new Date(e.registrationOpen)) return false;
   if (e.registrationClose && now > new Date(e.registrationClose)) return false;
   return true;

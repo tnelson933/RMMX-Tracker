@@ -1463,7 +1463,10 @@ export default function Register() {
   const closeDate = event.registrationClose ? new Date(event.registrationClose) : null;
   const notYetOpen = openDate && now < openDate;
   const pastClose = closeDate && now > closeDate;
-  const isOpen = event.status === "registration_open" && !notYetOpen && !pastClose;
+  // Race day counts: open until 11:59 PM on the last event day (the server's registrationOpenNow).
+  const isOpen = typeof (event as any).registrationOpenNow === "boolean"
+    ? (event as any).registrationOpenNow as boolean
+    : (event.status === "registration_open" || event.status === "race_day") && !notYetOpen && !pastClose;
 
   const hasLiabilityWaiver = event.requireLiabilityWaiver && !!event.liabilityWaiverPdfUrl;
   const hasAcknowledgement = event.requireWaiver && !!(event.waiverText || event.waiverPdfUrl);

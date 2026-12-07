@@ -111,7 +111,12 @@ interface PublicEvent {
   trackName: string | null;
   status: string;
   clubName: string;
+  /** Riders can register now (race day included, until 11:59 PM on the last day). */
+  registrationOpenNow?: boolean;
 }
+
+/** Older servers don't send registrationOpenNow: fall back to the status. */
+const takesEntries = (e: PublicEvent) => e.registrationOpenNow ?? e.status === "registration_open";
 
 const FILTER_TABS: { key: FilterTab; label: string; icon: string }[] = [
   { key: "today",    label: "Today",    icon: "zap"      },
@@ -359,7 +364,7 @@ function UpcomingCard({ event, colors, isRegistered }: { event: PublicEvent; col
       dateIso={event.date}
       place={placeLabel(event.location, event.state) || null}
       club={event.clubName}
-      status={event.status === "registration_open" ? "open" : null}
+      status={takesEntries(event) ? "open" : null}
       registered={isRegistered}
       onPress={() => router.push(`/event/${event.eventId}` as any)}
     />
@@ -579,7 +584,7 @@ export default function MyRacesScreen() {
     return endStr >= todayStr;
   }) ?? [];
   const registeredEventIds = new Set(schedule?.events.map(e => e.eventId) ?? []);
-  const allOpenEvents = publicEvents.filter(e => e.status === "registration_open");
+  const allOpenEvents = publicEvents.filter(takesEntries);
   // Races the rider is entered in that haven't happened yet, whether or not
   // registration is still open (it usually closes days before the race).
   const raceDayIds = new Set(raceDay.map(e => e.eventId));

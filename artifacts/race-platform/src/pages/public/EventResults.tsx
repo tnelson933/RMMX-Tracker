@@ -1,3 +1,4 @@
+import { registrationIsOpen } from "@/lib/eventInfo";
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { OfficialResultsBadge } from "@/components/OfficialResultsBadge";
@@ -890,7 +891,7 @@ export default function EventResults() {
               <p className="text-muted-foreground max-w-md mx-auto">
                 {liveMode ? "Each race's results show here as soon as it finishes." : "Race classes and results will appear here once the event is underway."}
               </p>
-              {!liveMode && event.status === "registration_open" && (
+              {registrationIsOpen(event as any) && (
                 <Link href={`/register/${eventId}`}>
                   <Button className="font-heading uppercase tracking-wider mt-2">Register Now</Button>
                 </Link>

@@ -416,7 +416,8 @@ export default function EventDetailScreen() {
   const isRaceDay = event.status === "race_day";
   // Open by status and inside the registration window (the same test the register screen and server use).
   const nowMs = Date.now();
-  const isRegOpen = event.status === "registration_open"
+  // Race day counts: registration runs until 11:59 PM on the last event day.
+  const isRegOpen = (event.status === "registration_open" || event.status === "race_day")
     && !(event.registrationOpen && new Date(event.registrationOpen).getTime() > nowMs)
     && !(event.registrationClose && new Date(event.registrationClose).getTime() < nowMs);
   const isFinished = event.status === "completed";
