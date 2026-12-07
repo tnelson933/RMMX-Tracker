@@ -38,7 +38,7 @@ interface ReaderRow {
 interface Club { id: number; name: string }
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "include", ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
+  const res = await fetch(url, { credentials: "include", cache: "no-store", ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? "Something went wrong. Try again.");
@@ -452,42 +452,23 @@ function TransponderList({ onChange }: { onChange: () => void }) {
   );
 }
 
-/** Step-by-step help for finding an RM TrackR reader's machine ID, three ways. */
+/** How to find an RM TrackR reader's machine ID: on the reader's home page, top right. */
 function MachineIdHelp() {
-  const section = "space-y-1.5";
-  const heading = "font-semibold text-foreground";
-  const steps = "list-decimal pl-5 space-y-1";
   return (
     <details className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground [&_summary]:cursor-pointer">
       <summary className="font-heading uppercase text-foreground">How to find a reader's machine ID</summary>
-      <div className="mt-3 space-y-4">
-        <div className={section}>
-          <p className={heading}>On the RM TrackR reader's screen</p>
-          <ol className={steps}>
-            <li>Turn the reader on: press both white power buttons and wait for the home page to load.</li>
-            <li>Look at the top right of the home page, under <span className="font-medium text-foreground">Machine ID</span>. The ID is shown in green, for example <span className="font-mono text-foreground">U575</span>.</li>
-            <li>Type it into the Machine ID box below exactly as shown, then click <span className="font-medium text-foreground">Register reader</span>. Capital or small letters both work.</li>
-          </ol>
-        </div>
-        <div className={section}>
-          <p className={heading}>In RM Connect (on a laptop)</p>
-          <ol className={steps}>
-            <li>Put the laptop and the reader on the same network, and turn the reader on.</li>
-            <li>Open RM Connect. If the reader isn't listed, click <span className="font-medium text-foreground">+ Find readers</span> and add it.</li>
-            <li>When it connects, the reader's card shows <span className="font-mono text-foreground">ID</span> followed by the machine ID. Until then it says "Waiting for the RM TrackR to identify itself".</li>
-          </ol>
-        </div>
-        <div className={section}>
-          <p className={heading}>In the RM Roost desktop app</p>
-          <ol className={steps}>
-            <li>Turn the reader on and connect it to the same network as the computer.</li>
-            <li>Open the desktop app and go to <span className="font-medium text-foreground">Reader Setup</span>. Add the RM TrackR by its IP address if it isn't listed.</li>
-            <li>Once it connects, the reader's row shows its address followed by <span className="font-mono text-foreground">ID</span> and the machine ID.</li>
-          </ol>
-        </div>
-        <p>
-          Tip: a reader that isn't registered yet but has sent reads appears under <span className="font-medium text-foreground">Readers waiting for review</span> on this tab with its machine ID already filled in. Click Register there instead of typing it.
-        </p>
+      <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-start">
+        <ol className="list-decimal pl-5 space-y-1 md:flex-1">
+          <li>Turn the RM TrackR reader on and wait for its home page.</li>
+          <li>Read the <span className="font-medium text-foreground">Machine Id</span> at the top right, for example <span className="font-mono font-semibold text-foreground">U782</span>.</li>
+          <li>Type it into the Machine ID box below and click <span className="font-medium text-foreground">Register reader</span>.</li>
+        </ol>
+        <img
+          src={`${import.meta.env.BASE_URL}help/rm-trackr-machine-id.jpg`}
+          alt="RM TrackR home page. The Machine Id, U782 in this example, is at the top right."
+          className="w-full max-w-sm rounded-md border"
+          loading="lazy"
+        />
       </div>
     </details>
   );

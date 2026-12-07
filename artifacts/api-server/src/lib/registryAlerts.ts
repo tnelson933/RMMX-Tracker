@@ -53,6 +53,14 @@ export function registryAlerts(clubId: number): RegistryAlert[] {
   return [...(byClub.get(clubId) ?? [])];
 }
 
+/** Drops one unit's alerts from every club, e.g. once RM registers that reader. */
+export function clearRegistryAlertsFor(kind: RegistryAlert["kind"], key: string): void {
+  for (const [clubId, list] of byClub) {
+    const kept = list.filter((a) => !(a.kind === kind && a.key === key));
+    if (kept.length === 0) byClub.delete(clubId); else if (kept.length !== list.length) byClub.set(clubId, kept);
+  }
+}
+
 export function clearRegistryAlerts(clubId: number): void {
   byClub.delete(clubId);
 }

@@ -10,7 +10,7 @@ import { readerState } from "../lib/trackrRegistry";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { normalizeReaderMachineId, parsePackingList } from "@workspace/race-day-engine/trackr-registry";
 import { clearRegistryCache } from "../lib/trackrRegistry";
-import { clearRegistryAlerts, registryAlerts } from "../lib/registryAlerts";
+import { clearRegistryAlerts, clearRegistryAlertsFor, registryAlerts } from "../lib/registryAlerts";
 import { rentalsOut } from "./rental-transponders";
 
 /**
@@ -57,7 +57,7 @@ router.get("/admin/trackr-registry/summary", async (req, res) => {
     retired: sql<number>`count(*) filter (where ${trackrReadersTable.status} = 'retired')::int`,
   }).from(trackrReadersTable);
   const [w] = await db.select({ pending: sql<number>`count(*)::int` }).from(trackrReaderSightingsTable)
-    .where(eq(trackrReaderSightingsTable.status, "pending"));
+    .where(and(eq(trackrReaderSightingsTable.status, "pending"), notRegistered));
   return res.json({ transponders: t, readers: r, waitingForReview: w?.pending ?? 0 });
 });
 
@@ -250,6 +250,15 @@ router.delete("/admin/trackr-registry/rental-pool/:id", async (req, res) => {
 
 // ── Readers (by machine ID) ─────────────────────────────────────────────────
 
+/** A registered reader is done: off the review list (pending or rejected) and out of every club's alerts. */
+async function clearReviewFor(machineId: string, tx: Pick<typeof db, "delete"> = db): Promise<void> {
+  await tx.delete(trackrReaderSightingsTable).where(eq(trackrReaderSightingsTable.machineId, machineId));
+  clearRegistryAlertsFor("reader", machineId);
+}
+
+/** Only readers that aren't registered belong on the review list. */
+const notRegistered = sql`not exists (select 1 from ${trackrReadersTable} where ${trackrReadersTable.machineId} = ${trackrReaderSightingsTable.machineId})`;
+
 router.get("/admin/trackr-registry/readers", async (req, res) => {
   if (!await requireRegistryAccess(req, res)) return;
   const rows = await db.select({
@@ -270,11 +279,20 @@ router.post("/admin/trackr-registry/readers", async (req, res) => {
   if (!await requireRegistryAccess(req, res)) return;
   const machineId = normalizeReaderMachineId(req.body?.machineId);
   if (!machineId) return res.status(400).json({ error: "Enter the reader's machine ID as RM Connect or the desktop app shows it (letters and numbers)." });
-  const [row] = await db.insert(trackrReadersTable)
-    .values({ machineId, label: cleanText(req.body?.label, 80), notes: cleanText(req.body?.notes, 500) })
-    .onConflictDoNothing().returning();
-  if (!row) return res.status(409).json({ error: `Reader ${machineId} is already registered.` });
+  const row = await db.transaction(async (tx) => {
+    // Seen before it was registered: keep where and when, for the Readers list.
+    const [seen] = await tx.select().from(trackrReaderSightingsTable).where(eq(trackrReaderSightingsTable.machineId, machineId));
+    const [inserted] = await tx.insert(trackrReadersTable)
+      .values({
+        machineId, label: cleanText(req.body?.label, 80), notes: cleanText(req.body?.notes, 500),
+        lastClubId: seen?.clubId ?? null, lastSeenAt: seen?.lastSeenAt ?? null,
+      })
+      .onConflictDoNothing().returning();
+    await clearReviewFor(machineId, tx);
+    return inserted;
+  });
   clearRegistryCache();
+  if (!row) return res.status(409).json({ error: `Reader ${machineId} is already registered.` });
   return res.status(201).json(row);
 });
 
@@ -290,6 +308,7 @@ router.patch("/admin/trackr-registry/readers/:id", async (req, res) => {
   const [row] = await db.update(trackrReadersTable).set(updates as any).where(eq(trackrReadersTable.id, Number(req.params.id))).returning();
   if (!row) return res.status(404).json({ error: "That reader couldn't be found. Refresh the page and try again." });
   clearRegistryCache();
+  if (row.status === "active") clearRegistryAlertsFor("reader", row.machineId);
   return res.json(row);
 });
 
@@ -319,6 +338,7 @@ router.get("/admin/trackr-registry/sightings", async (req, res) => {
     clubPhone: clubsTable.contactPhone,
   }).from(trackrReaderSightingsTable)
     .leftJoin(clubsTable, eq(clubsTable.id, trackrReaderSightingsTable.clubId))
+    .where(notRegistered)
     .orderBy(asc(trackrReaderSightingsTable.status), desc(trackrReaderSightingsTable.lastSeenAt));
   const clubIds = [...new Set(rows.map((r) => r.clubId).filter((id): id is number => id != null))];
   const organizers = clubIds.length === 0 ? [] : await db.select({ clubId: usersTable.clubId, name: usersTable.name, email: usersTable.email })
@@ -338,7 +358,7 @@ router.post("/admin/trackr-registry/sightings/:id/register", async (req, res) =>
     const inserted = await tx.insert(trackrReadersTable)
       .values({ machineId: s.machineId, label: cleanText(req.body?.label, 80) ?? s.seenAtLabel, lastClubId: s.clubId, lastSeenAt: s.lastSeenAt })
       .onConflictDoNothing().returning();
-    await tx.delete(trackrReaderSightingsTable).where(eq(trackrReaderSightingsTable.id, s.id));
+    await clearReviewFor(s.machineId, tx);
     return inserted;
   });
   clearRegistryCache();
