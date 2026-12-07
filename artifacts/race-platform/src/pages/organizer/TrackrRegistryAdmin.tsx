@@ -16,7 +16,7 @@ import { Camera, Loader2, Radio, ShieldCheck, Upload, UserPlus, X } from "lucide
 // transponders and readers listed here (units RM sold). Super admin only.
 
 interface Summary {
-  transponders: { total: number; inStock: number; sold: number; retired: number; rental: number };
+  transponders: { total: number; rental: number };
   readers: { total: number; retired: number };
   waitingForReview: number;
 }
@@ -27,7 +27,7 @@ interface Sighting {
 }
 interface AccessRow { id: number; name: string; email: string; superAdmin: boolean }
 interface TransponderRow {
-  id: number; transponderNumber: string; status: "in_stock" | "sold" | "retired";
+  id: number; transponderNumber: string;
   clubId: number | null; clubName: string | null; batch: string | null; notes: string | null; createdAt: string;
   rider: { riderId: number; name: string } | null;
 }
@@ -45,12 +45,6 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-const STATUS_LABEL: Record<TransponderRow["status"], string> = { in_stock: "In stock", sold: "Sold", retired: "Retired" };
-const STATUS_TONE: Record<TransponderRow["status"], string> = {
-  in_stock: "bg-blue-50 text-blue-700 border-blue-200",
-  sold: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  retired: "bg-zinc-100 text-zinc-600 border-zinc-300",
-};
 const selectClass = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
 /** A packing list file as text: CSV/TXT as is, Excel through the xlsx library. */
@@ -120,9 +114,8 @@ function RegistryPage({ superAdmin }: { superAdmin: boolean }) {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Transponders" value={summary?.transponders.total} />
-        <Stat label="In stock / sold" value={summary ? `${summary.transponders.inStock} / ${summary.transponders.sold}` : undefined} />
         <Stat label="In rental pools" value={summary?.transponders.rental} />
         <Stat label="Readers" value={summary ? summary.readers.total - summary.readers.retired : undefined} />
       </div>
@@ -170,7 +163,6 @@ function ImportCard({ onDone }: { onDone: () => void }) {
   const { toast } = useToast();
   const [text, setText] = useState("");
   const [batch, setBatch] = useState("");
-  const [status, setStatus] = useState<"in_stock" | "sold">("in_stock");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ added: number; alreadyRegistered: number; invalid: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -278,17 +270,10 @@ function ImportCard({ onDone }: { onDone: () => void }) {
           <Label htmlFor="pl-text">Packing list</Label>
           <Textarea id="pl-text" rows={6} placeholder={"1a2b3c\n1a2b3d\n1a2b3e"} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="pl-batch">Batch name</Label>
             <Input id="pl-batch" placeholder="e.g. December 2026 shipment" value={batch} onChange={(e) => setBatch(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="pl-status">Add them as</Label>
-            <select id="pl-status" className={`${selectClass} w-full`} value={status} onChange={(e) => setStatus(e.target.value as "in_stock" | "sold")}>
-              <option value="in_stock">In stock</option>
-              <option value="sold">Sold</option>
-            </select>
           </div>
           <div className="space-y-1.5">
             <Label>Or upload files</Label>
@@ -370,15 +355,13 @@ function TransponderList({ onChange }: { onChange: () => void }) {
     catch (e: any) { toast({ title: "Couldn't save that", description: e.message, variant: "destructive" }); }
     finally { setBusy(false); }
   };
-  const setUnitStatus = (row: TransponderRow, next: TransponderRow["status"]) =>
-    run(() => getJson(`/api/admin/trackr-registry/transponders/${row.id}`, { method: "PATCH", body: JSON.stringify({ status: next }) }), `${row.transponderNumber} is now ${STATUS_LABEL[next].toLowerCase()}`);
   const assignPool = () => {
     const numbers = (rows ?? []).filter((r) => selected.has(r.id)).map((r) => r.transponderNumber);
     return run(async () => {
-      const r = await getJson<{ added: number; retired: string[]; inOtherPool: string[] }>("/api/admin/trackr-registry/rental-pool", {
+      const r = await getJson<{ added: number; inOtherPool: string[] }>("/api/admin/trackr-registry/rental-pool", {
         method: "POST", body: JSON.stringify({ clubId: Number(poolClub), numbers }),
       });
-      const problems = [...r.retired.map((n) => `${n} is retired`), ...r.inOtherPool.map((n) => `${n} is in another club's pool`)];
+      const problems = r.inOtherPool.map((n) => `${n} is in another club's pool`);
       if (problems.length) throw new Error(`${r.added} added. ${problems.join("; ")}.`);
     }, `Added to ${clubs?.find((c) => String(c.id) === poolClub)?.name ?? "the club"}'s rental pool`);
   };
@@ -390,12 +373,9 @@ function TransponderList({ onChange }: { onChange: () => void }) {
       <CardContent className="p-6 space-y-4">
         <div className="flex flex-wrap gap-2">
           <Input placeholder="Search number or batch" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" aria-label="Search transponders" />
-          <select className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
+          <select className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Show">
             <option value="">All</option>
-            <option value="in_stock">In stock</option>
-            <option value="sold">Sold</option>
             <option value="rental">In a rental pool</option>
-            <option value="retired">Retired</option>
           </select>
         </div>
         {selected.size > 0 && (
@@ -418,7 +398,7 @@ function TransponderList({ onChange }: { onChange: () => void }) {
               <thead className="text-left text-xs uppercase text-muted-foreground border-b">
                 <tr>
                   <th className="py-2 pr-2 w-8"><span className="sr-only">Select</span></th>
-                  <th className="py-2 pr-3">Number</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Rental pool</th>
+                  <th className="py-2 pr-3">Number</th><th className="py-2 pr-3">Rental pool</th>
                   <th className="py-2 pr-3">On rider</th><th className="py-2 pr-3">Batch</th><th className="py-2 text-right">Actions</th>
                 </tr>
               </thead>
@@ -427,18 +407,14 @@ function TransponderList({ onChange }: { onChange: () => void }) {
                   <tr key={r.id} className="border-b last:border-0">
                     <td className="py-2 pr-2"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.transponderNumber}`} /></td>
                     <td className="py-2 pr-3 font-mono font-semibold">{r.transponderNumber}</td>
-                    <td className="py-2 pr-3"><span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_TONE[r.status]}`}>{STATUS_LABEL[r.status]}</span></td>
                     <td className="py-2 pr-3">{r.clubName ?? <span className="text-muted-foreground">–</span>}</td>
                     <td className="py-2 pr-3">{r.rider?.name ?? <span className="text-muted-foreground">–</span>}</td>
                     <td className="py-2 pr-3 text-muted-foreground">{r.batch ?? "–"}</td>
                     <td className="py-2 text-right whitespace-nowrap space-x-1">
-                      <select className={`${selectClass} h-8`} value={r.status} disabled={busy} onChange={(e) => void setUnitStatus(r, e.target.value as TransponderRow["status"])} aria-label={`Status of ${r.transponderNumber}`}>
-                        <option value="in_stock">In stock</option><option value="sold">Sold</option><option value="retired">Retired</option>
-                      </select>
                       {r.clubId != null ? (
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => getJson(`/api/admin/trackr-registry/rental-pool/${r.id}`, { method: "DELETE" }), `${r.transponderNumber} taken out of ${r.clubName}'s pool`)}>Remove from pool</Button>
                       ) : (
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (window.confirm(`Delete ${r.transponderNumber} from the registry? Use this only for a number added by mistake. Retire real units instead.`)) void run(() => getJson(`/api/admin/trackr-registry/transponders/${r.id}`, { method: "DELETE" }), `${r.transponderNumber} deleted`); }}>Delete</Button>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (window.confirm(`Delete ${r.transponderNumber} from the registry? Use this only for a number added by mistake.`)) void run(() => getJson(`/api/admin/trackr-registry/transponders/${r.id}`, { method: "DELETE" }), `${r.transponderNumber} deleted`); }}>Delete</Button>
                       )}
                     </td>
                   </tr>

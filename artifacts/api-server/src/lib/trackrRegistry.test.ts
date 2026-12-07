@@ -69,10 +69,8 @@ test("crossing gate: registered reader and transponder are timed; anything else 
   assert.equal(!unknown.ok && unknown.status, 409);
   assert.equal(!unknown.ok && unknown.message, `Unregistered transponder ${UNKNOWN} seen at Finish. It isn't timed.`);
 
-  // Retired transponder: refused too.
-  const retired = await gateTrackrRead(clubId, { tag: RETIRED, machineId: READER, where: "Finish" }, PAIRED);
-  assert.equal(!retired.ok && retired.status, 409);
-  assert.match(!retired.ok ? retired.message : "", /^Retired transponder/);
+  // A listed transponder is always usable, whatever its old status (owner, 2026-12-07).
+  assert.deepEqual(await gateTrackrRead(clubId, { tag: RETIRED, machineId: READER, where: "Finish" }, PAIRED), { ok: true, trackr: true });
 
   // Unregistered, retired and unidentified readers: 403, whatever the tag.
   for (const machineId of ["NOT-ON-THE-LIST", RETIRED_READER, undefined]) {
@@ -98,7 +96,7 @@ test("crossing gate: registered reader and transponder are timed; anything else 
   clearRegistryAlerts(clubId);
 });
 
-test("number fields: only registered, usable RM TrackRs are accepted", async (t) => {
+test("number fields: only registered RM TrackRs are accepted", async (t) => {
   if (!process.env.DATABASE_URL) return t.skip("DATABASE_URL not set");
   await cleanup();
   await db.insert(trackrTranspondersTable).values([
@@ -109,14 +107,14 @@ test("number fields: only registered, usable RM TrackRs are accepted", async (t)
   assert.equal(await trackrFieldProblem(""), null);
   assert.equal(await trackrFieldProblem(null), null);
   assert.match((await trackrFieldProblem(UNKNOWN))!, /isn't a registered RM TrackR/);
-  assert.match((await trackrFieldProblem(RETIRED))!, /retired/);
+  assert.equal(await trackrFieldProblem(RETIRED), null);
   assert.match((await trackrFieldProblem("not a number"))!, /isn't a registered RM TrackR/);
 
-  // The desktop gets every usable unit, never retired ones.
+  // The desktop gets every listed transponder.
   await db.insert(trackrReadersTable).values({ machineId: READER });
   const snap = await registrySnapshot();
   assert.ok(snap.transponders.includes(OK));
-  assert.ok(!snap.transponders.includes(RETIRED));
+  assert.ok(snap.transponders.includes(RETIRED));
   assert.ok(snap.readers.includes(READER));
 });
 

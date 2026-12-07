@@ -45,14 +45,18 @@ function remember(key: string, value: TrackrUnitState): TrackrUnitState {
   return value;
 }
 
-/** Registry state of a normalized RM TrackR number. */
+/**
+ * Registry state of a normalized RM TrackR number. A listed transponder is
+ * always usable: once RM adds it, it stays in stock (owner, 2026-12-07), so
+ * the old sold/retired status no longer matters.
+ */
 export async function transponderState(number: string): Promise<TrackrUnitState> {
   const key = `t:${number}`;
   const hit = cached(key);
   if (hit) return hit;
-  const [row] = await db.select({ status: trackrTranspondersTable.status }).from(trackrTranspondersTable)
+  const [row] = await db.select({ id: trackrTranspondersTable.id }).from(trackrTranspondersTable)
     .where(eq(trackrTranspondersTable.transponderNumber, number)).limit(1);
-  return remember(key, !row ? "unregistered" : row.status === "retired" ? "retired" : "registered");
+  return remember(key, row ? "registered" : "unregistered");
 }
 
 /** Registry state of a normalized reader machine ID. */
@@ -90,12 +94,12 @@ export async function trackrFieldProblem(raw: unknown): Promise<string | null> {
   return trackrNumberMessage(number, await transponderState(number));
 }
 
-/** Which of these numbers are registered and not retired. */
+/** Which of these numbers are on the registry (every listed one is usable). */
 export async function registeredNumbers(numbers: string[]): Promise<Set<string>> {
   if (numbers.length === 0) return new Set();
-  const rows = await db.select({ n: trackrTranspondersTable.transponderNumber, status: trackrTranspondersTable.status })
+  const rows = await db.select({ n: trackrTranspondersTable.transponderNumber })
     .from(trackrTranspondersTable).where(inArray(trackrTranspondersTable.transponderNumber, numbers));
-  return new Set(rows.filter((r) => r.status !== "retired").map((r) => r.n));
+  return new Set(rows.map((r) => r.n));
 }
 
 const seenWrites = new Map<string, number>();
@@ -142,8 +146,7 @@ export async function gateTrackrRead(clubId: number, origin: ReadOrigin, opts: {
 /** The registry for the desktop app (sync-pull): every usable unit. */
 export async function registrySnapshot() {
   const [transponders, readers] = await Promise.all([
-    db.select({ number: trackrTranspondersTable.transponderNumber }).from(trackrTranspondersTable)
-      .where(sql`${trackrTranspondersTable.status} <> 'retired'`),
+    db.select({ number: trackrTranspondersTable.transponderNumber }).from(trackrTranspondersTable),
     db.select({ machineId: trackrReadersTable.machineId }).from(trackrReadersTable)
       .where(eq(trackrReadersTable.status, "active")),
   ]);

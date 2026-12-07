@@ -47,9 +47,6 @@ router.get("/admin/trackr-registry/summary", async (req, res) => {
   if (!await requireRegistryAccess(req, res)) return;
   const [t] = await db.select({
     total: sql<number>`count(*)::int`,
-    inStock: sql<number>`count(*) filter (where ${trackrTranspondersTable.status} = 'in_stock')::int`,
-    sold: sql<number>`count(*) filter (where ${trackrTranspondersTable.status} = 'sold')::int`,
-    retired: sql<number>`count(*) filter (where ${trackrTranspondersTable.status} = 'retired')::int`,
     rental: sql<number>`count(*) filter (where ${trackrTranspondersTable.clubId} is not null)::int`,
   }).from(trackrTranspondersTable);
   const [r] = await db.select({
@@ -76,7 +73,6 @@ router.get("/admin/trackr-registry/transponders", async (req, res) => {
   const conds = [];
   if (q) conds.push(or(ilike(trackrTranspondersTable.transponderNumber, `%${q.replace(/[%_\\]/g, "")}%`), ilike(trackrTranspondersTable.batch, `%${q.replace(/[%_\\]/g, "")}%`)));
   if (status === "rental") conds.push(sql`${trackrTranspondersTable.clubId} is not null`);
-  else if ((TRACKR_TRANSPONDER_STATUSES as readonly string[]).includes(status)) conds.push(eq(trackrTranspondersTable.status, status as any));
   const rows = await db.select({
     id: trackrTranspondersTable.id,
     transponderNumber: trackrTranspondersTable.transponderNumber,
@@ -110,13 +106,12 @@ router.post("/admin/trackr-registry/transponders/import", async (req, res) => {
     return res.status(400).json({ error: invalid.length ? "None of those are RM TrackR numbers (1 to 9 numbers or letters A–F)." : "Paste or upload the packing list first.", invalid });
   }
   if (numbers.length > 5000) return res.status(400).json({ error: "Add at most 5,000 transponders at a time." });
-  const status = req.body?.status === "sold" ? "sold" : "in_stock";
   const batch = cleanText(req.body?.batch, 80);
   let added = 0;
   for (let i = 0; i < numbers.length; i += 500) {
     const chunk = numbers.slice(i, i + 500);
     const inserted = await db.insert(trackrTranspondersTable)
-      .values(chunk.map((n) => ({ transponderNumber: n, status: status as "in_stock" | "sold", batch })))
+      .values(chunk.map((n) => ({ transponderNumber: n, status: "in_stock" as const, batch })))
       .onConflictDoNothing()
       .returning({ id: trackrTranspondersTable.id });
     added += inserted.length;
@@ -153,25 +148,17 @@ router.post(
 router.patch("/admin/trackr-registry/transponders/:id", async (req, res) => {
   if (!await requireRegistryAccess(req, res)) return;
   const id = Number(req.params.id);
+  // No status: a listed transponder stays in stock and usable (owner, 2026-12-07).
   const updates: Record<string, unknown> = { updatedAt: new Date() };
-  if (req.body?.status !== undefined) {
-    if (!(TRACKR_TRANSPONDER_STATUSES as readonly string[]).includes(req.body.status)) return res.status(400).json({ error: "Choose In stock, Sold or Retired." });
-    updates.status = req.body.status;
-  }
   if (req.body?.notes !== undefined) updates.notes = cleanText(req.body.notes, 500);
   if (req.body?.batch !== undefined) updates.batch = cleanText(req.body.batch, 80);
   const [row] = await db.update(trackrTranspondersTable).set(updates as any).where(eq(trackrTranspondersTable.id, id)).returning();
   if (!row) return res.status(404).json({ error: "That transponder couldn't be found. Refresh the page and try again." });
-  // A retired unit leaves service in its club's rental pool too.
-  if (row.status === "retired" && row.clubId != null) {
-    await db.update(rentalTranspondersTable).set({ retired: true })
-      .where(and(eq(rentalTranspondersTable.clubId, row.clubId), eq(rentalTranspondersTable.transponderNumber, row.transponderNumber)));
-  }
   clearRegistryCache();
   return res.json(row);
 });
 
-// DELETE — for a number added by mistake. Retire real units instead.
+// DELETE — only for a number added by mistake.
 router.delete("/admin/trackr-registry/transponders/:id", async (req, res) => {
   if (!await requireRegistryAccess(req, res)) return;
   const id = Number(req.params.id);
@@ -191,13 +178,11 @@ export async function assignToRentalPool(clubId: number, rawNumbers: string[], l
     .where(inArray(trackrTranspondersTable.transponderNumber, numbers));
   const byNumber = new Map(units.map((u) => [u.transponderNumber, u]));
   const unregistered: string[] = [];
-  const retired: string[] = [];
   const inOtherPool: string[] = [];
   const ok: string[] = [];
   for (const n of numbers) {
     const u = byNumber.get(n);
     if (!u) unregistered.push(n);
-    else if (u.status === "retired") retired.push(n);
     else if (u.clubId != null && u.clubId !== clubId) inOtherPool.push(n);
     else ok.push(n);
   }
@@ -213,7 +198,8 @@ export async function assignToRentalPool(clubId: number, rawNumbers: string[], l
       added = inserted.length;
     });
   }
-  return { added, alreadyListed: ok.length - added, invalid, unregistered, retired, inOtherPool };
+  // retired stays in the reply (always empty) for older pages.
+  return { added, alreadyListed: ok.length - added, invalid, unregistered, retired: [] as string[], inOtherPool };
 }
 
 router.post("/admin/trackr-registry/rental-pool", async (req, res) => {
