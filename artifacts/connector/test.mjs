@@ -783,12 +783,16 @@ test("reader lists keep valid entries once each", () => {
       { readerId: 2, readerToken: "", hardware: "zebra", hardwareAddress: "10.0.0.5" },
       { readerId: 3, readerToken: "c", readerName: "Split", hardware: "toaster", hardwareAddress: "10.0.0.6" },
       { readerId: 4, readerToken: "d", readerName: "Halfway", hardware: "active_transponder", hardwareAddress: "10.0.0.7",
-        activeTiming: { channel: 9, power: 50, loop1Enabled: false, loop2Enabled: true } },
+        activeTiming: { channel: 40, power: 50, loop1Enabled: false, loop2Enabled: true } },
+      { readerId: 5, readerToken: "e", readerName: "Start", hardware: "active_transponder", hardwareAddress: "10.0.0.8",
+        activeTiming: { channel: 31, power: 70, loop1Enabled: true, loop2Enabled: true } },
     ],
   }, keepUrl);
-  assert.deepEqual(migrated.readers.map(r => [r.readerId, r.readerName]), [[1, "Finish"], [4, "Halfway"]]);
+  assert.deepEqual(migrated.readers.map(r => [r.readerId, r.readerName]), [[1, "Finish"], [4, "Halfway"], [5, "Start"]]);
   // An out-of-range channel falls back to the default; valid values are kept.
   assert.deepEqual(migrated.readers[1].activeTiming, { channel: 0, power: 50, loop1Enabled: false, loop2Enabled: true });
+  // A 32-channel reader's channel (6 to 31) survives a restart of RM Connect.
+  assert.deepEqual(migrated.readers[2].activeTiming, { channel: 31, power: 70, loop1Enabled: true, loop2Enabled: true });
   assert.deepEqual(migrateSettings(null, keepUrl).readers, []);
 });
 

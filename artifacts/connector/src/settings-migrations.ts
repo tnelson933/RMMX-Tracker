@@ -49,7 +49,7 @@ function activeTimingFrom(raw: Record<string, any> | null | undefined, legacy?: 
   const isInt = (min: number, max: number) => (v: unknown) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
   const isBool = (v: unknown) => typeof v === "boolean";
   return {
-    channel: pick(raw?.channel ?? raw?.activeTimingChannel, legacy?.("Channel"), DEFAULT_ACTIVE_TIMING.channel, isInt(0, 5)),
+    channel: pick(raw?.channel ?? raw?.activeTimingChannel, legacy?.("Channel"), DEFAULT_ACTIVE_TIMING.channel, isInt(0, 31)),
     power: pick(raw?.power ?? raw?.activeTimingPower, legacy?.("Power"), DEFAULT_ACTIVE_TIMING.power, isInt(0, 100)),
     loop1Enabled: pick(raw?.loop1Enabled ?? raw?.activeTimingLoop1Enabled, legacy?.("Loop1Enabled"), true, isBool),
     loop2Enabled: pick(raw?.loop2Enabled ?? raw?.activeTimingLoop2Enabled, legacy?.("Loop2Enabled"), true, isBool),
