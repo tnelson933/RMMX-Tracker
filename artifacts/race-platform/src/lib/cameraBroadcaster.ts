@@ -88,6 +88,9 @@ export class CameraBroadcaster {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private rotating = false;
   private suppressData = false;
+  /** The video's shape when the current recording began (phones turn mid-stream). */
+  private landscape: boolean | null = null;
+  private orientationTimer: ReturnType<typeof setTimeout> | null = null;
   private wakeLock: { release(): Promise<void> } | null = null;
   private readonly socketUrl: string | null;
   private readonly facingMode: "user" | "environment" | null;
@@ -161,7 +164,10 @@ export class CameraBroadcaster {
 
     const video = this.stream.getVideoTracks()[0];
     const s = video?.getSettings();
-    if (s?.width && s?.height) {
+    this.landscape = this.isLandscape();
+    // A phone (facingMode) is never a 360 camera: a portrait phone's tall frame
+    // would otherwise read as dual fisheye.
+    if (s?.width && s?.height && !this.facingMode) {
       const ratio = s.width / s.height;
       if (ratio < 0.7) this.snap = { ...this.snap, isDualFisheye: true, is360: false };
       else if (!this.snap.isDualFisheye && !this.snap.is360) this.snap = { ...this.snap, is360: ratio > 1.8 };
@@ -171,6 +177,8 @@ export class CameraBroadcaster {
     this.active = true;
     void this.keepScreenOn();
     document.addEventListener("visibilitychange", this.onVisibility);
+    window.addEventListener("resize", this.onOrientation);
+    window.addEventListener("orientationchange", this.onOrientation);
     this.connect(false);
   }
 
@@ -197,6 +205,9 @@ export class CameraBroadcaster {
     this.active = false;
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
     document.removeEventListener("visibilitychange", this.onVisibility);
+    window.removeEventListener("resize", this.onOrientation);
+    window.removeEventListener("orientationchange", this.onOrientation);
+    if (this.orientationTimer) { clearTimeout(this.orientationTimer); this.orientationTimer = null; }
     void this.wakeLock?.release().catch(() => {});
     this.wakeLock = null;
     const recorder = this.recorder;
@@ -229,6 +240,29 @@ export class CameraBroadcaster {
       }
     } catch { /* not supported or not allowed: nothing to do */ }
   }
+
+  /** Landscape by the camera's own frame size, else by the screen. */
+  private isLandscape(): boolean {
+    const s = this.stream?.getVideoTracks()[0]?.getSettings();
+    if (s?.width && s?.height && s.width !== s.height) return s.width > s.height;
+    return window.innerWidth > window.innerHeight;
+  }
+
+  // The phone turned: once the camera has turned too, start a fresh recording
+  // in the new shape. A WebM file keeps one frame size, so changing it mid-file
+  // would freeze viewers; a new file (init) lets them carry on within a second.
+  private onOrientation = () => {
+    if (!this.active || !this.facingMode) return;
+    if (this.orientationTimer) clearTimeout(this.orientationTimer);
+    this.orientationTimer = setTimeout(() => {
+      this.orientationTimer = null;
+      if (!this.active) return;
+      const landscape = this.isLandscape();
+      if (landscape === this.landscape) return;
+      this.landscape = landscape;
+      this.restartRecorder();
+    }, 700);
+  };
 
   private onVisibility = () => {
     if (document.visibilityState === "visible" && this.active) void this.keepScreenOn();

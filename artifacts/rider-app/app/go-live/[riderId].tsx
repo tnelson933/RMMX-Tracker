@@ -9,6 +9,7 @@ import { fonts } from "@/constants/fonts";
 import { useRiderAuth } from "@/context/AuthContext";
 import { NETWORK_ERROR_MESSAGE } from "@/lib/friendlyErrors";
 import { goBack } from "@/lib/navigation";
+import { useFreeRotation } from "@/lib/orientation";
 import { phoneLiveUrl } from "@/lib/riderLive";
 
 /**
@@ -22,6 +23,8 @@ export default function GoLiveScreen() {
   const { riderFetch } = useRiderAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Film in portrait or landscape; the stream turns with the phone.
+  useFreeRotation();
   const [uri, setUri] = useState<string | null>(null);
   const [error, setError] = useState("");
   const liveRef = useRef(false);

@@ -10,6 +10,7 @@ import { fonts } from "@/constants/fonts";
 import { useRiderAuth } from "@/context/AuthContext";
 import { NETWORK_ERROR_MESSAGE } from "@/lib/friendlyErrors";
 import { goBack } from "@/lib/navigation";
+import { useFreeRotation } from "@/lib/orientation";
 import { riderWatchUrl, type RiderLiveStatus } from "@/lib/riderLive";
 
 /**
@@ -17,6 +18,8 @@ import { riderWatchUrl, type RiderLiveStatus } from "@/lib/riderLive";
  * "is racing live" push. Plays in the website's rider-live page (WebView).
  */
 export default function RiderLiveScreen() {
+  // Turn the phone to watch a landscape stream full screen.
+  useFreeRotation();
   const { riderId: raw } = useLocalSearchParams<{ riderId: string }>();
   const riderId = Number(raw);
   const { riderFetch } = useRiderAuth();

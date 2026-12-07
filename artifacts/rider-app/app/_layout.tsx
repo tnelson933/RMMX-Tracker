@@ -34,6 +34,10 @@ import { useColors } from "@/hooks/useColors";
 import { openInApp } from "@/lib/inAppBrowser";
 import { initErrorReporting, reportError, setErrorReportRoute } from "@/lib/errorReport";
 import { routeFromSegments } from "@/lib/errorReportCore";
+import { lockPortrait } from "@/lib/orientation";
+
+// Portrait everywhere except the live video screens (lib/orientation.ts).
+lockPortrait();
 
 /** Race-theme background, shown before the theme preference has loaded. */
 const LAUNCH_BACKGROUND = "#161616";

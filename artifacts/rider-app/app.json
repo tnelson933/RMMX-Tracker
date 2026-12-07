@@ -3,7 +3,7 @@
     "name": "RM Roost",
     "slug": "rider-app",
     "version": "1.0.26",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "rider-app",
     "userInterfaceStyle": "automatic",
