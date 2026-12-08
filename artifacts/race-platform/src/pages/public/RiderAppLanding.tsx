@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { QRCodeSVG } from "qrcode.react";
-import { Bell, ChevronRight, Heart, QrCode, Timer, Trophy, Video, Wrench } from "lucide-react";
+import { ChevronRight, Heart, QrCode, Timer, Trophy, Video, Wrench } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { phonePlatform } from "@/lib/appStores";
 import { StoreButtons } from "@/components/AppStoreButtons";
+import { DemoPhone } from "@/components/rider-demo/DemoPhone";
 
 /**
  * /rider-app: what the free RM Roost rider app does and where to get it.
  * Phones get their own store first; computers get a QR code for /get-app,
- * which sends each phone to its store. No made-up screenshots: the phone
- * shows the app's real layout (tabs and colours) without data.
+ * which sends each phone to its store. The phone is an interactive demo of
+ * the app's screens with made-up riders and races (components/rider-demo).
  */
 
 const FEATURES = [
@@ -21,57 +22,6 @@ const FEATURES = [
   { icon: Video, title: "Go Live", text: "Stream your race from the fence to the riders who follow you." },
   { icon: Wrench, title: "Bike maintenance", text: "Log oil changes and rebuilds by hours, and see what's due next." },
 ];
-
-/** The app's home screen shape in its own colours, without data. */
-function PhoneFrame() {
-  const bar = (w: string, tone = "bg-white/15") => <span className={`block h-2.5 rounded-full ${tone}`} style={{ width: w }} />;
-  const tabs = ["Home", "My Races", "Results", "Train", "Profile"];
-  return (
-    <div aria-hidden className="relative mx-auto w-[260px] sm:w-[280px] select-none">
-      <div className="rounded-[44px] bg-[#0a0a0a] p-3 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
-        <div className="relative rounded-[34px] bg-[#161616] overflow-hidden h-[540px] flex flex-col">
-          <div className="flex justify-center pt-2.5"><span className="h-5 w-24 rounded-full bg-black" /></div>
-          <div className="px-5 pt-4 pb-3 flex items-center justify-between">
-            <img src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="" className="h-7 w-auto" />
-            <Bell size={16} className="text-white/60" />
-          </div>
-          <div className="px-4 space-y-3 flex-1">
-            <div className="rounded-2xl bg-primary p-4 space-y-2.5">
-              <span className="block font-heading font-bold uppercase text-[11px] tracking-[2px] text-white/85">Next gate drop</span>
-              {bar("70%", "bg-white/80")}
-              {bar("45%", "bg-white/45")}
-              <span className="mt-1 inline-flex h-7 w-28 rounded-full bg-white/90" />
-            </div>
-            <div className="rounded-2xl bg-[#242424] p-4 space-y-2.5">
-              <span className="flex items-center gap-2 font-heading font-bold uppercase text-[11px] tracking-[2px] text-white/80">
-                <span className="h-2 w-2 rounded-full bg-primary" /> Live now
-              </span>
-              {[0, 1, 2].map(i => (
-                <span key={i} className="flex items-center gap-3">
-                  <span className="h-6 w-6 rounded-md bg-white/10 shrink-0" />
-                  {bar(`${68 - i * 12}%`)}
-                </span>
-              ))}
-            </div>
-            <div className="rounded-2xl bg-[#242424] p-4 space-y-2.5">
-              <span className="block font-heading font-bold uppercase text-[11px] tracking-[2px] text-white/80">Following</span>
-              {bar("80%")}
-              {bar("55%")}
-            </div>
-          </div>
-          <div className="mt-3 grid grid-cols-5 border-t border-white/10 bg-[#121212] px-1 pt-2 pb-4">
-            {tabs.map((t, i) => (
-              <span key={t} className={`flex flex-col items-center gap-1 text-center leading-tight text-[9px] font-heading font-bold uppercase tracking-[0.3px] ${i === 0 ? "text-white" : "text-white/45"}`}>
-                <span className={`h-1 w-5 rounded-full ${i === 0 ? "bg-primary" : "bg-transparent"}`} />
-                {t}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export default function RiderAppLanding() {
   // The QR code is for people on a computer; phones get the store buttons.
@@ -90,7 +40,7 @@ export default function RiderAppLanding() {
           className="absolute inset-0 opacity-[0.16] mix-blend-screen bg-cover bg-center"
           style={{ backgroundImage: `url(${import.meta.env.BASE_URL}brand/topo.jpg)` }}
         />
-        <div className="container mx-auto px-4 relative z-10 py-10 sm:py-16 grid lg:grid-cols-[1fr_auto] gap-10 lg:gap-16 items-center">
+        <div className="container mx-auto px-4 relative z-10 py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-10 lg:gap-16 items-center">
           <div className="max-w-2xl">
             <div className="flex items-center gap-3 mb-5">
               <span className="w-[6px] self-stretch bg-primary -skew-x-[18deg]" aria-hidden />
@@ -114,8 +64,8 @@ export default function RiderAppLanding() {
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-8">
-            <PhoneFrame />
+          <div className="flex min-w-0 flex-col items-center">
+            <DemoPhone />
           </div>
         </div>
       </section>
