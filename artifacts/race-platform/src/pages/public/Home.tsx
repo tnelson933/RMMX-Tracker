@@ -676,8 +676,16 @@ export default function Home() {
               </h3>
               <p className="text-sm text-muted-foreground mt-1">Events, registration, check-in, timing and results for your club.</p>
             </div>
-            <Link href="/login" className="mt-auto">
-              <Button className="w-full sm:w-auto min-h-[44px] px-8">Organizer Login</Button>
+            <div className="mt-auto flex flex-wrap gap-2">
+              <Link href="/organizers">
+                <Button className="w-full sm:w-auto min-h-[44px] px-6">Get started</Button>
+              </Link>
+              <Link href="/login">
+                <Button variant="outline" className="w-full sm:w-auto min-h-[44px] px-6 bg-white">Organizer Login</Button>
+              </Link>
+            </div>
+            <Link href="/hardware" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+              How the timing hardware works <ChevronRight size={14} aria-hidden />
             </Link>
           </div>
           <DownloadRow

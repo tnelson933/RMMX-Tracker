@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MirrorDialog, SuperAdminRail, MirrorBanner, quitMirror, type MirrorInfo } from "./MirrorControls";
+import { OrganizerInquiriesNavLink } from "./OrganizerInquiriesNavLink";
 
 /** Hick's law: everyday race-day pages up top; setup/admin pages in a "Setup" group
  *  that stays collapsed until opened (and opens itself on one of its pages). */
@@ -269,6 +270,7 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
               <LifeBuoy size={18} />
               Support
             </Link>
+            <OrganizerInquiriesNavLink onClick={close} />
             <Link
               href="/admin/content-reports"
               onClick={close}

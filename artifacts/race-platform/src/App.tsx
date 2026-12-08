@@ -29,6 +29,8 @@ const PublicRacer = lazyPage(() => import("@/pages/public/PublicRacer"));
 // ── Other public pages ──
 const RiderAppLanding = lazyPage(() => import("@/pages/public/RiderAppLanding"));
 const GetApp = lazyPage(() => import("@/pages/public/GetApp"));
+const Organizers = lazyPage(() => import("@/pages/public/Organizers"));
+const Hardware = lazyPage(() => import("@/pages/public/Hardware"));
 const PhoneLive = lazyPage(() => import("@/pages/public/PhoneLive"));
 const RiderLiveWatch = lazyPage(() => import("@/pages/public/RiderLiveWatch"));
 const Login = lazyPage(() => import("@/pages/public/Login"));
@@ -80,6 +82,7 @@ const SupportTickets = lazyPage(() => import("@/pages/organizer/SupportTickets")
 const RaceGasAdmin = lazyPage(() => import("@/pages/organizer/RaceGasAdmin"));
 const TrackrRegistryAdmin = lazyPage(() => import("@/pages/organizer/TrackrRegistryAdmin"));
 const ContentReportsAdmin = lazyPage(() => import("@/pages/organizer/ContentReportsAdmin"));
+const OrganizerInquiriesAdmin = lazyPage(() => import("@/pages/organizer/OrganizerInquiriesAdmin"));
 const StripeConnect = lazyPage(() => import("@/pages/organizer/StripeConnect"));
 const StandalonePractice = lazyPage(() => import("@/pages/organizer/StandalonePractice"));
 const PracticeDisplay = lazyPage(() => import("@/pages/organizer/PracticeDisplay"));
@@ -300,6 +303,12 @@ function Router() {
       <Route path="/get-app">
         <RouteBoundary><GetApp /></RouteBoundary>
       </Route>
+      <Route path="/organizers">
+        <PublicLayout><RouteBoundary><Organizers /></RouteBoundary></PublicLayout>
+      </Route>
+      <Route path="/hardware">
+        <PublicLayout><RouteBoundary><Hardware /></RouteBoundary></PublicLayout>
+      </Route>
       {/* Rider live video: the app's Go Live screen and the viewer (not linked from any public page). */}
       <Route path="/phone-live/:riderId">
         <RouteBoundary variant="screen"><PhoneLive /></RouteBoundary>
@@ -488,6 +497,9 @@ function Router() {
       </Route>
       <Route path="/admin/content-reports">
         <OrganizerOnlyRoute><ContentReportsAdmin /></OrganizerOnlyRoute>
+      </Route>
+      <Route path="/admin/organizer-inquiries">
+        <OrganizerOnlyRoute><OrganizerInquiriesAdmin /></OrganizerOnlyRoute>
       </Route>
       <Route path="/admin/race-gas">
         <OrganizerOnlyRoute><RaceGasAdmin /></OrganizerOnlyRoute>

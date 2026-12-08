@@ -137,7 +137,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
 }
 
 const TRUST = [
-  { icon: Timer, text: "Live RM TrackR & RFID timing" },
+  { icon: Timer, text: "Live Active Transponder Tracking with RM TrackR" },
   { icon: Flag, text: "Official results, posted fast" },
   { icon: Trophy, text: "Series points, always current" },
 ];
@@ -145,7 +145,7 @@ const TRUST = [
 const COLUMNS: Array<[string, Array<[string, string]>]> = [
   ["Race Info", [["Upcoming races", "/"], ["Results", "/results"], ["Series standings", "/leaderboard"]]],
   ["Riders", [["Rider login", "/rider/login"], ["Rider app", "/rider-app"]]],
-  ["Clubs", [["Organizer login", "/login"]]],
+  ["Clubs", [["Run your races on RM Roost", "/organizers"], ["Timing hardware", "/hardware"], ["Organizer login", "/login"]]],
   ["Policies", [["Privacy policy", "/privacy"], ["Terms and conditions", "/terms"], ["Delete my account", "/delete-account"]]],
 ];
 

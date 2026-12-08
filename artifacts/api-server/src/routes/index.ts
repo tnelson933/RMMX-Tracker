@@ -58,6 +58,7 @@ import contentSafetyRouter from "./content-safety";
 import registrationFeeRouter from "./registration-fee";
 import appErrorsRouter from "./app-errors";
 import shareMetaRouter from "./share-meta";
+import organizerInquiriesRouter from "./organizer-inquiries";
 
 const router: IRouter = Router();
 
@@ -120,5 +121,6 @@ router.use(contentSafetyRouter);
 router.use(registrationFeeRouter);
 router.use(appErrorsRouter);
 router.use(shareMetaRouter);
+router.use(organizerInquiriesRouter);
 
 export default router;

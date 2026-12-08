@@ -24,6 +24,8 @@ const EXACT: Record<string, string> = {
   "/delete-account": "Delete Account",
   "/rider-app": "Rider App",
   "/get-app": "Get the App",
+  "/organizers": "Run Your Races on RM Roost",
+  "/hardware": "Timing Hardware",
   "/scan": "Hand Scanner",
   "/pdf-view": "Document",
   "/rider/login": "Rider Login",
@@ -63,6 +65,7 @@ const EXACT: Record<string, string> = {
   "/admin/support": "Admin · Support",
   "/admin/race-gas": "Admin · Race Gas",
   "/admin/content-reports": "Admin · Reports",
+  "/admin/organizer-inquiries": "Admin · Organizer Inquiries",
   "/admin/trackr-registry": "Admin · RM TrackR Registry",
 };
 

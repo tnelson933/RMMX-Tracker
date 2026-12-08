@@ -39,6 +39,7 @@ export const PUBLIC_RULES: PublicRule[] = [
   { pattern: /^\/public\/og\/result\/\d{1,9}\/\d{1,9}\.png$/, methods: READ, reason: "per-rider result share cards: public profiles with a finished result at an event that isn't a draft or test (private/under-18 profiles 404)" },
   { pattern: /^\/public(\/|$)/, reason: "public website and registration" },
   { pattern: /^\/account-deletion-request$/, methods: ["POST"], reason: "public account deletion request" },
+  { pattern: /^\/organizer-inquiries$/, methods: ["POST"], reason: "public \"run your races on RM Roost\" form: validated, honeypot, rate limited in handler; reading inquiries is super admin only" },
   { pattern: /^\/app-errors$/, methods: ["POST"], reason: "rider app JS error reports: allowlisted fields, size-capped, rate limited in handler, logged only" },
   { pattern: /^\/stripe\/webhook$/, methods: ["POST"], reason: "Stripe webhook (signature checked)" },
   { pattern: /^\/stripe\/connect-webhook$/, methods: ["POST"], reason: "Stripe Connect webhook for clubs' own accounts (signature checked)" },
