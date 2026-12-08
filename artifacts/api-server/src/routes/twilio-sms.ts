@@ -57,6 +57,8 @@ router.post("/twilio/sms", async (req, res) => {
 
   // The fix the investigation proposed.
   if (t?.fixStatus === "awaiting_approval" && replyCodeMatches(reply.code, t.fixSmsCodeHash)) {
+    // Data fixes are never decided by text: the SQL must be seen first.
+    if (t.proposedFix?.kind === "data") return res.send(twiml(`RM Roost support #${t.id}: data fixes are approved from the email or RM Roost, where the change is shown.`));
     if (!t.fixTokenExpiresAt || t.fixTokenExpiresAt.getTime() < now) return res.send(twiml(`RM Roost support #${t.id}: that code has expired. Open the ticket in RM Roost to decide.`));
     logger.info({ ticketId: t.id, decision: reply.decision, from: mask(from) }, "[sms] fix decided by text");
     const outcome = await decideFix(t.id, reply.decision, null);
