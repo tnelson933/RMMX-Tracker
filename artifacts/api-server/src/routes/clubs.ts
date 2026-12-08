@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { storedSecret } from "../lib/accountSecurity";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { clubsTable, usersTable, passwordSetupTokensTable, practiceSessionsTable, practiceCrossingsTable, discountCategoriesTable, eventsTable, seriesTable, compCodesTable, pointsTablesTable, clubSettingsTable } from "@workspace/db";
@@ -106,7 +107,7 @@ router.post("/clubs", requireAdmin, async (req, res) => {
 
       const token = crypto.randomBytes(32).toString("hex");
       const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
-      await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token, expiresAt });
+      await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token: storedSecret(token), expiresAt });
 
       const emailResult = await sendSetupEmail({
         to: newUser.email,
@@ -138,7 +139,7 @@ router.post("/clubs", requireAdmin, async (req, res) => {
         const token = crypto.randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
         await db.delete(passwordSetupTokensTable).where(eq(passwordSetupTokensTable.userId, existingUser.id));
-        await db.insert(passwordSetupTokensTable).values({ userId: existingUser.id, token, expiresAt });
+        await db.insert(passwordSetupTokensTable).values({ userId: existingUser.id, token: storedSecret(token), expiresAt });
         const emailResult = await sendSetupEmail({ to: existingUser.email, name: existingUser.name, token, appUrl: getAppUrl(), isNew: false });
         emailSent = emailResult.ok;
         setupUrl = (emailResult as any).setupUrl ?? `${getAppUrl()}/setup-account?token=${token}`;
@@ -248,7 +249,7 @@ router.patch("/clubs/:clubId", async (req, res) => {
           .returning();
         const token = crypto.randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
-        await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token, expiresAt });
+        await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token: storedSecret(token), expiresAt });
         const emailResult = await sendSetupEmail({ to: newUser.email, name: newUser.name, token, appUrl: getAppUrl(), isNew: true });
         emailSent = emailResult.ok;
         setupUrl = (emailResult as any).setupUrl ?? `${getAppUrl()}/setup-account?token=${token}`;
@@ -267,7 +268,7 @@ router.patch("/clubs/:clubId", async (req, res) => {
           const token = crypto.randomBytes(32).toString("hex");
           const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
           await db.delete(passwordSetupTokensTable).where(eq(passwordSetupTokensTable.userId, emailMatch.id));
-          await db.insert(passwordSetupTokensTable).values({ userId: emailMatch.id, token, expiresAt });
+          await db.insert(passwordSetupTokensTable).values({ userId: emailMatch.id, token: storedSecret(token), expiresAt });
           const emailResult = await sendSetupEmail({ to: emailMatch.email, name: emailMatch.name, token, appUrl: getAppUrl(), isNew: false });
           emailSent = emailResult.ok;
           setupUrl = (emailResult as any).setupUrl ?? `${getAppUrl()}/setup-account?token=${token}`;

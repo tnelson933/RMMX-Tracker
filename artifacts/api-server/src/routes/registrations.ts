@@ -21,7 +21,7 @@ import { RM_TRACKR_NAME, RM_TRACKR_OPTION_ID } from "@workspace/db";
 import { canManageRider } from "../lib/riderAccess";
 import { ridersTiedToClub, riderTiedToClub, scopeFromResponse, RIDER_NOT_IN_CLUB_ERROR } from "../lib/clubRiderAccess";
 import { profileMatchingName } from "../lib/registrationIdentity";
-import { riderMobileTokensTable } from "@workspace/db";
+import { riderAccountForMobileToken } from "../lib/riderMobileTokens";
 import { reminderAvailability, reminderStatusText, rentalReplacementCharge, sendRentalReminders, unreturnedRentals, type ReminderStatus } from "../lib/rentalReminders";
 import { teamMembersTable } from "@workspace/db";
 import { isMasked } from "../lib/privacyMask";
@@ -201,9 +201,7 @@ async function requestRiderAccount(req: any): Promise<{ id: number; email: strin
   if (!accountId) {
     const auth = (req.headers.authorization ?? "") as string;
     if (auth.startsWith("Bearer ")) {
-      const [tok] = await db.select({ riderAccountId: riderMobileTokensTable.riderAccountId })
-        .from(riderMobileTokensTable).where(eq(riderMobileTokensTable.token, auth.slice(7).trim()));
-      accountId = tok?.riderAccountId;
+      accountId = (await riderAccountForMobileToken(auth.slice(7))) ?? undefined;
     }
   }
   if (!accountId) return null;

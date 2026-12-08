@@ -1,11 +1,12 @@
 import { rejectIfThrottled, recordFailedLogin, clearFailedLogins } from "../lib/loginThrottle";
+import { endUserSessions, regenerateSession, secretForms, storedSecret } from "../lib/accountSecurity";
 import { mirrorInfo } from "./admin-mirror";
 import { Router } from "express";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { riderAccountsTable, usersTable, passwordSetupTokensTable, clubsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { sendSetupEmail } from "../lib/email";
 import { resetEmailSendsByAddress, resetEmailSendsByEmail, waitText } from "../lib/emailVerification";
 import { canUseOfflineSync } from "../lib/offlineSyncAccess";
@@ -68,6 +69,11 @@ router.post("/auth/login", async (req, res) => {
   }
 
   clearFailedLogins("organizer", email);
+  // New session id on sign-in (no session fixation); a rider sign-in in the same
+  // browser carries over.
+  const riderAccountId = (req.session as any).riderAccountId;
+  await regenerateSession(req);
+  if (riderAccountId) (req.session as any).riderAccountId = riderAccountId;
   (req.session as any).userId = user.id;
 
   if (rememberMe) {
@@ -158,7 +164,7 @@ router.post("/auth/request-setup", async (req, res) => {
 
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000); // 72 hours
-  await db.insert(passwordSetupTokensTable).values({ userId: user.id, token, expiresAt });
+  await db.insert(passwordSetupTokensTable).values({ userId: user.id, token: storedSecret(token), expiresAt });
 
   await sendSetupEmail({
     to: user.email,
@@ -184,7 +190,7 @@ router.post("/auth/complete-setup", async (req, res) => {
   const [record] = await db
     .select()
     .from(passwordSetupTokensTable)
-    .where(eq(passwordSetupTokensTable.token, token));
+    .where(inArray(passwordSetupTokensTable.token, secretForms(String(token))));
 
   if (!record || record.usedAt) {
     return res.status(400).json({ error: "This link is invalid or has already been used." });
@@ -201,11 +207,16 @@ router.post("/auth/complete-setup", async (req, res) => {
       .update(usersTable)
       .set({ passwordHash: hash })
       .where(eq(usersTable.id, record.userId));
+    // This link, and every other setup link for the account, is spent.
     await tx
       .update(passwordSetupTokensTable)
       .set({ usedAt: now })
-      .where(eq(passwordSetupTokensTable.id, record.id));
+      .where(and(eq(passwordSetupTokensTable.userId, record.userId), isNull(passwordSetupTokensTable.usedAt)));
+    // A new password ends the offline sync code too; Offline Mode issues a new one.
+    await tx.update(usersTable).set({ offlineSyncToken: null }).where(eq(usersTable.id, record.userId));
   });
+  // Whoever knew the old password is signed out everywhere (audit S-11).
+  await endUserSessions(record.userId);
 
   return res.json({ ok: true });
 });
@@ -261,15 +272,16 @@ router.post("/auth/offline-token", async (req, res) => {
     return res.status(403).json({ error: "Offline mode needs the Offline Mode permission. Ask your club organizer to grant it." });
   }
 
+  // Shown once; only its digest is stored.
   const token = crypto.randomUUID();
   const [updated] = await db
     .update(usersTable)
-    .set({ offlineSyncToken: token })
+    .set({ offlineSyncToken: storedSecret(token) })
     .where(eq(usersTable.id, userId))
-    .returning({ token: usersTable.offlineSyncToken });
+    .returning({ id: usersTable.id });
 
   if (!updated) return res.status(500).json({ error: "Couldn't create a code right now. Try again in a moment." });
-  return res.json({ token: updated.token });
+  return res.json({ token });
 });
 
 export default router;

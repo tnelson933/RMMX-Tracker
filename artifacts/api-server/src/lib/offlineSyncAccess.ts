@@ -1,5 +1,6 @@
 import { db, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { secretForms, storedSecret } from "./accountSecurity";
 
 /**
  * Who may hold and use an offline sync token (desktop app / local server).
@@ -39,7 +40,14 @@ export async function resolveSyncUser(req: any): Promise<SyncUser | null> {
     const authHeader = (req.headers.authorization ?? "") as string;
     const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
     if (!token) return null;
-    [user] = await db.select(syncUserColumns).from(usersTable).where(eq(usersTable.offlineSyncToken, token));
+    const forms = secretForms(token);
+    if (forms.length === 0) return null;
+    [user] = await db.select({ ...syncUserColumns, stored: usersTable.offlineSyncToken }).from(usersTable).where(inArray(usersTable.offlineSyncToken, forms));
+    // A code issued before digests were stored is rewritten on first use.
+    if (user && (user as any).stored !== storedSecret(token)) {
+      await db.update(usersTable).set({ offlineSyncToken: storedSecret(token) }).where(eq(usersTable.id, user.id));
+    }
+    if (user) delete (user as any).stored;
   }
   if (!user || !canUseOfflineSync(user)) return null;
   return user;
