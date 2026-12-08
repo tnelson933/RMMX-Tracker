@@ -1248,8 +1248,11 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
         // New rider — insert with the client-provided ID.
         // ON CONFLICT DO NOTHING guards against the rare race condition where
         // another transaction inserts the same rider ID concurrently.
+        // The club whose desktop created the rider owns them (as /clubs/:id/sync
+        // does), so they stay on its roster even with no entry left.
         await tx.insert(ridersTable).values({
           id:         riderId,
+          clubId,
           firstName:  r.first_name  != null ? String(r.first_name)  : "",
           lastName:   r.last_name   != null ? String(r.last_name)   : "",
           rfidNumber: r.rfid_number != null ? String(r.rfid_number) : null,
