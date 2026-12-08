@@ -72,7 +72,6 @@ const RiderDetail = lazyPage(() => import("@/pages/organizer/RiderDetail"));
 const RfidManagement = lazyPage(() => import("@/pages/organizer/RfidManagement"));
 const ReaderSetup = lazyPage(() => import("@/pages/organizer/ReaderSetup"));
 const OfflineMode = lazyPage(() => import("@/pages/organizer/OfflineMode"));
-const OfflineSync = lazyPage(() => import("@/pages/organizer/OfflineSync"));
 const Series = lazyPage(() => import("@/pages/organizer/Series"));
 const PointsTables = lazyPage(() => import("@/pages/organizer/PointsTables"));
 const ClubsAdmin = lazyPage(() => import("@/pages/organizer/ClubsAdmin"));
@@ -118,7 +117,7 @@ const SPECTATOR_PAGES = [Results, EventResults, LiveLeaderboard];
 // Event pages first: check-in and race day are what an organizer needs if the
 // signal drops. The export libraries come last (they're used from buttons).
 const ORGANIZER_PRELOADS = [
-  OrganizerLayoutImpl, EventLayout, Dashboard, EventsList, Riders, RiderDetail, OfflineMode, OfflineSync,
+  OrganizerLayoutImpl, EventLayout, Dashboard, EventsList, Riders, RiderDetail, OfflineMode,
   ReaderSetup, RfidManagement, StandalonePractice, PracticeDisplay, Series, PointsTables, Notifications,
   RaceDayDisplayPage, GateSchedulePage, MobileGateSchedulePage, StripeConnect,
   DiscountCodesPage, TeamPage, StaffPage, NoAccessPage,
@@ -440,9 +439,6 @@ function Router() {
       </Route>
       <Route path="/offline-mode">
         <ProtectedRoute permKey="offline_mode"><OfflineMode /></ProtectedRoute>
-      </Route>
-      <Route path="/offline/sync">
-        <ProtectedRoute permKey="offline_mode"><OfflineSync /></ProtectedRoute>
       </Route>
       <Route path="/rfid">
         <ProtectedRoute permKey="reader_setup"><RfidManagement /></ProtectedRoute>
