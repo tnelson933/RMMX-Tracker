@@ -1373,7 +1373,7 @@ function NearbyEventCard({ event, riderEmail }: { event: UpcomingEvent; riderEma
 
         {canRegister && (
           <Button
-            className="w-full mt-3 font-heading uppercase tracking-wider gap-2"
+            className="w-full mt-3 min-h-12 font-heading uppercase tracking-wider gap-2"
             onClick={() => navigate(`/register/${event.eventId}${riderEmail ? `?email=${encodeURIComponent(riderEmail)}` : ""}`)}
           >
             <ExternalLink size={14} />

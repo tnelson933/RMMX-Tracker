@@ -16,6 +16,7 @@ import { RiderAvatar } from "@/components/rider/RacerPhotos";
 import { NumberPlate } from "@/components/rider/ProfileSettings";
 import { riderApi, type FeedItem, type HistoryFilter, type RacerProfile as Racer } from "@/lib/rider-api";
 import { Button } from "@/components/ui/button";
+import { usePulse } from "@/lib/pulse";
 
 /** Secondary button on the dark theme (the shared outline variant has no dark border colour). */
 const OUTLINE_BTN = "border-[#3A3A3A] bg-[#242424] text-white hover:bg-[#2E2E2E]";
@@ -150,6 +151,7 @@ function FullHistory({ riderId, publicPage }: { riderId: number; publicPage: boo
  */
 export function RacerBody({ data, riderId, onToggle, pending, publicPage = false }: { data: Racer; riderId: number; onToggle?: () => void; pending?: boolean; publicPage?: boolean }) {
   const [showHistory, setShowHistory] = useState(false);
+  const followRef = usePulse<HTMLButtonElement>(data.following);
   const [allTracks, setAllTracks] = useState(false);
   const extras = data.extras;
   const series = data.series ?? [];
@@ -187,7 +189,7 @@ export function RacerBody({ data, riderId, onToggle, pending, publicPage = false
             <Button onClick={onToggle} disabled={pending} variant="ghost" className={OUTLINE_BTN}>Unfollow</Button>
           ) : null
         ) : (
-          <Button onClick={onToggle} disabled={pending} variant={data.following ? "ghost" : "default"} className={data.following ? OUTLINE_BTN : undefined} aria-pressed={data.following}>
+          <Button ref={followRef} onClick={onToggle} disabled={pending} variant={data.following ? "ghost" : "default"} className={data.following ? OUTLINE_BTN : undefined} aria-pressed={data.following}>
             {data.following ? "Following" : "Follow"}
           </Button>
         )}

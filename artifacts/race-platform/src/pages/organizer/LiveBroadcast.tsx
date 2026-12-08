@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useBroadcast, isStreaming, formatDuration, type CameraSnapshot } from "@/contexts/BroadcastContext";
 import { supportedBroadcastMime, UNSUPPORTED_BROWSER_MESSAGE } from "@/lib/cameraBroadcaster";
 import { usePublicOrigin } from "@/lib/publicOrigin";
+import { IconSwap } from "@/components/IconSwap";
 
 // Race-day camera panel: one card per camera on this device. Each camera goes
 // live on its own; viewers on the watch page switch between every live camera
@@ -126,7 +127,7 @@ export function LiveBroadcast({ eventId }: { eventId: number }) {
           {watchUrl.replace(/^https?:\/\//, "")} <ExternalLink size={12} />
         </a>
         <button onClick={copyLink} className="p-1 rounded text-muted-foreground hover:text-foreground" title="Copy link">
-          {copied ? <Check size={14} className="text-green-600" /> : <Copy size={14} />}
+          <IconSwap swapKey={copied}>{copied ? <Check size={14} className="text-green-600" /> : <Copy size={14} />}</IconSwap>
         </button>
       </div>
 

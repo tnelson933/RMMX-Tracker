@@ -10,6 +10,7 @@ import { UserPlus } from "lucide-react";
 
 import { RiderAvatar } from "@/components/rider/RacerPhotos";
 import { riderApi } from "@/lib/rider-api";
+import { pulse } from "@/lib/pulse";
 import { SectionHeader } from "./HomeCards";
 
 export function SuggestedRiders() {
@@ -45,7 +46,7 @@ export function SuggestedRiders() {
                 <span className="w-full truncate text-[14px] font-semibold text-white">{r.number ? `#${r.number} ` : ""}{r.name}</span>
               </Link>
               <span className="line-clamp-2 min-h-[32px] text-[12px] leading-4 text-[#A8A8A8]">{r.reason}</span>
-              <button type="button" disabled={isFollowing} onClick={() => follow.mutate(r.id)} aria-pressed={isFollowing}
+              <button type="button" disabled={isFollowing} onClick={e => { const el = e.currentTarget; follow.mutate(r.id); requestAnimationFrame(() => pulse(el)); }} aria-pressed={isFollowing}
                 className={`w-full rounded-full px-3 py-1.5 font-heading text-[13px] font-bold uppercase tracking-[1px] ${isFollowing ? "border border-[#3A3A3A] text-white" : "bg-[#B30000] text-white hover:bg-[#990000]"}`}>
                 {isFollowing ? "Following" : "Follow"}
               </button>

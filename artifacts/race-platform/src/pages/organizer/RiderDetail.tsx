@@ -22,6 +22,7 @@ import { PdfSignedViewer } from "@/components/PdfSignedViewer";
 import { OfficialResultsBadge } from "@/components/OfficialResultsBadge";
 import { useAuth } from "@/contexts/AuthContext";
 import { RiderTranspondersCard } from "@/components/organizer/RiderTranspondersCard";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -957,7 +958,7 @@ export default function RiderDetail() {
     );
   };
 
-  if (isLoading) return <div className="p-8">Loading rider...</div>;
+  if (isLoading) return <PageSkeleton tiles={0} rows={4} />;
   if (riderLoadFailed) {
     const status = (riderLoadError as { status?: number } | null)?.status;
     if (status !== 404) {

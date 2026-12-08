@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { Maximize2, Radio, Volume2, VolumeX } from "lucide-react";
 import { getWatchWsUrl } from "@/components/SideCameraPlayer";
 import { useRelayVideo } from "@/lib/useRelayVideo";
+import { IconSwap } from "@/components/IconSwap";
 
 /**
  * The event's live video on its event page: the relay's first live camera,
@@ -47,7 +48,7 @@ export default function EventStreamPlayer({ eventId }: { eventId: number }) {
             aria-label={muted ? "Turn the video sound on" : "Mute the video"}
             className="flex min-h-11 items-center gap-1.5 rounded-full border border-white/25 bg-black/65 px-3 text-xs font-bold uppercase tracking-wider text-white hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            {muted ? <VolumeX size={15} aria-hidden /> : <Volume2 size={15} aria-hidden />}
+            <IconSwap swapKey={muted}>{muted ? <VolumeX size={15} aria-hidden /> : <Volume2 size={15} aria-hidden />}</IconSwap>
             {muted ? "Sound off" : "Sound on"}
           </button>
         )}

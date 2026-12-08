@@ -4127,12 +4127,12 @@ export default function Motos() {
               {/* Action bar */}
               <div className="p-3 bg-muted/30 border-t flex gap-2 items-center flex-wrap shrink-0">
                 {moto.status === "scheduled" && moto.type !== "enduro_test" && (
-                  <Button size="sm" onClick={() => handleStartMoto(moto)} className="font-heading uppercase text-xs">
+                  <Button size="sm" onClick={() => handleStartMoto(moto)} className="font-heading uppercase min-h-11 flex-1 px-5 text-sm sm:min-h-8 sm:flex-none sm:px-3 sm:text-xs">
                     <Play size={14} className="mr-1" /> {(moto as any).staggeredOrder === 1 && (moto as any).staggeredGroupId ? "Start Group" : moto.type === "practice" ? "Start Practice" : "Start Moto"}
                   </Button>
                 )}
                 {moto.status === "in_progress" && (
-                  <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white font-heading uppercase text-xs shadow-sm" onClick={() => handleFinishClick(moto.id)}>
+                  <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white font-heading uppercase shadow-sm min-h-11 flex-1 px-5 text-sm sm:min-h-8 sm:flex-none sm:px-3 sm:text-xs" onClick={() => handleFinishClick(moto.id)}>
                     <CheckCircle size={14} className="mr-1" /> {(moto as any).staggeredOrder === 1 && (moto as any).staggeredGroupId ? "Finish Group" : moto.type === "practice" ? "Finish Practice" : "Finish Moto"}
                   </Button>
                 )}

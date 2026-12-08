@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { usePublicOrigin } from "@/lib/publicOrigin";
+import { IconSwap } from "@/components/IconSwap";
 
 // Cellular or Wi-Fi hand scanners send reads straight to RM Roost, no laptop.
 // Each one is a reader: place it on the Course Map so its reads count at the
@@ -241,7 +242,7 @@ function ConnectPanel({ scanner, code, origin, now, onNewCode }: {
           <div className="flex items-center gap-1.5 mt-1">
             <code className="flex-1 min-w-0 truncate rounded bg-background border px-2 py-1 font-mono text-[11px]">{uploadUrl}</code>
             <button onClick={copy} className="p-1 rounded text-muted-foreground hover:text-foreground" title="Copy address">
-              {copied ? <Check size={14} className="text-green-600" /> : <Copy size={14} />}
+              <IconSwap swapKey={copied}>{copied ? <Check size={14} className="text-green-600" /> : <Copy size={14} />}</IconSwap>
             </button>
           </div>
           <p className="text-muted-foreground mt-1">Apps that upload later should include the scan time (<span className="font-mono">crossingTime</span> or <span className="font-mono">timestamp</span>); otherwise the arrival time is used.</p>

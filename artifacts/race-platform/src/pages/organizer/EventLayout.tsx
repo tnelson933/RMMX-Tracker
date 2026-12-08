@@ -49,6 +49,7 @@ import Report from "./Report";
 import TransponderRentals from "./TransponderRentals";
 import Cancellations from "./Cancellations";
 import { useListEventCancellations } from "@workspace/api-client-react";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 function ResultsRedirect() {
   const [, params] = useRoute("/events/:eventId/results");
@@ -69,7 +70,7 @@ export default function EventLayout() {
   const { data: cancellationsData } = useListEventCancellations(eventId, { query: { enabled: !!eventId } as any });
   const unverifiedCount = cancellationsData?.unverifiedCount ?? 0;
 
-  if (isLoading) return <div className="p-8">Loading event...</div>;
+  if (isLoading) return <PageSkeleton />;
   if (!event) return <div className="p-8">Event not found</div>;
 
   const basePath = `/events/${eventId}`;

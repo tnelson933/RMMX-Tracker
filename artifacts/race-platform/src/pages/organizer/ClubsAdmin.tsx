@@ -45,6 +45,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { errorText } from "@/lib/friendlyErrors";
 import { RegistrationFeeCard } from "@/components/admin/RegistrationFeeCard";
+import { IconSwap } from "@/components/IconSwap";
 
 const US_STATES = [
   "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA",
@@ -681,7 +682,7 @@ export default function ClubsAdmin() {
                 className="shrink-0 gap-1.5 font-heading uppercase tracking-wider"
                 onClick={() => setupLinkUrl && copyLink(setupLinkUrl)}
               >
-                {copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}
+                <IconSwap swapKey={copied}>{copied ? <Check size={14} /> : <Copy size={14} />}</IconSwap> {copied ? "Copied" : "Copy"}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">

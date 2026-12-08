@@ -16,6 +16,7 @@ import { zodResolver } from "@/lib/zodResolver";
 import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
 import { Users, Search, Plus, ChevronRight, Tag, Download, FileSpreadsheet, FileText, File, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { TableRowsSkeleton } from "@/components/PageSkeleton";
 
 const createRiderSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -495,9 +496,7 @@ export default function RidersList() {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12">Loading riders...</TableCell>
-                </TableRow>
+                <TableRowsSkeleton cols={8} />
               ) : ridersLoadFailed ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-16">

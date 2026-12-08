@@ -35,6 +35,8 @@ const EventLiveSection = lazy(() => import("@/components/event-live/EventLiveSec
 import { EnduroOverallTable, useEnduroOverall, type EnduroOverallData } from "@/components/organizer/OverallStandings";
 import { UpcomingEventView, usePublicEventInfo } from "@/components/UpcomingEventView";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { MORPH_TARGET_PROPS } from "@/lib/viewTransition";
 
 /** Enduro event overall for one class: each test's time, penalties and total. */
 function EnduroOverallSection({ data, raceClass }: { data: EnduroOverallData | undefined; raceClass: string }) {
@@ -591,7 +593,7 @@ export default function EventResults() {
     : null);
 
   if (eventLoading || resultsLoading) {
-    return <div className="container mx-auto px-4 py-8 h-screen flex items-center justify-center">Loading…</div>;
+    return <PageSkeleton tiles={0} rows={8} className="container mx-auto min-h-screen" />;
   }
   if (!event) {
     return <div className="container mx-auto px-4 py-8">Event not found.</div>;
@@ -659,7 +661,7 @@ export default function EventResults() {
                   </Badge>
                 )}
               </div>
-              <h1 className="text-4xl md:text-5xl font-heading font-bold uppercase tracking-tight leading-none mb-4 text-white">
+              <h1 {...MORPH_TARGET_PROPS} className="text-4xl md:text-5xl font-heading font-bold uppercase tracking-tight leading-none mb-4 text-white">
                 {event.name}
               </h1>
               {(results ?? []).length > 0 && (
@@ -893,7 +895,7 @@ export default function EventResults() {
               </p>
               {registrationIsOpen(event as any) && (
                 <Link href={`/register/${eventId}`}>
-                  <Button className="font-heading uppercase tracking-wider mt-2">Register Now</Button>
+                  <Button size="lg" className="font-heading uppercase tracking-wider mt-2 min-h-12 w-full sm:w-auto">Register Now</Button>
                 </Link>
               )}
             </CardContent>

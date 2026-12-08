@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Calendar, ChevronDown, ChevronLeft, ChevronRight, Flag, Loader2, Radio, Search, XCircle } from "lucide-react";
+import { Award, Calendar, ChevronDown, ChevronLeft, ChevronRight, Flag, Radio, Search, XCircle } from "lucide-react";
 import { defaultSide, nextScheduled, splitLivePast } from "@workspace/rider-insights/liveRaces";
 import { RiderLayout } from "@/components/layout/RiderLayout";
 import { localDateString } from "@/lib/eventDates";
 import { EmptyState, RaceEventCard, SectionLabel, type EventCardEvent } from "@/components/rider/web/RaceEventCard";
 import { Segmented } from "@/components/rider/web/Segmented";
+import { ListSkeleton } from "@/components/PageSkeleton";
 
 // Web version of the rider app's Results tab (rider-app/app/(tabs)/results.tsx):
 // Race Events / Series, a search box, Live / Past, and series standings.
@@ -71,8 +72,8 @@ function useDebounced(value: string, ms = 350) {
 
 function Spinner() {
   return (
-    <div className="flex justify-center py-20" role="status" aria-label="Loading">
-      <Loader2 size={24} className="animate-spin text-[#A8A8A8]" />
+    <div className="py-4" role="status" aria-label="Loading">
+      <ListSkeleton rows={6} rowClassName="bg-[#242424]" />
     </div>
   );
 }

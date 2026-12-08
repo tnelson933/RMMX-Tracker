@@ -28,6 +28,7 @@ import { TransponderRequirementTip } from "@/components/organizer/TransponderReq
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
 import { DEFAULT_QUICK_CHECKIN_REQUIREMENTS, QuickCheckinRequirementsDialog, quickCheckinRequirementsSummary, toQuickCheckinRequirements } from "@/components/organizer/QuickCheckinRequirements";
 import { errorText } from "@/lib/friendlyErrors";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 /** The desktop app (Electron) serves this page from its offline server. */
 const IS_DESKTOP = typeof window !== "undefined" && typeof (window as unknown as { electronAPI?: unknown }).electronAPI !== "undefined";
@@ -695,7 +696,7 @@ export default function EventDetail() {
     });
   };
 
-  if (isLoading) return <div className="p-8">Loading...</div>;
+  if (isLoading) return <PageSkeleton />;
   if (!event) return <div className="p-8">Event not found</div>;
 
   const limits = (event.raceClassLimits ?? {}) as Record<string, number | null>;

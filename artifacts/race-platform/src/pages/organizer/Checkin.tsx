@@ -30,6 +30,7 @@ import { getListCheckinsQueryKey, getGetRaceDaySummaryQueryKey, getListRegistrat
 import { CardPaymentPanel, type CardStarted, type CardStartOptions } from "@/components/payments/CardPaymentPanel";
 import { responseErrorMessage } from "@/lib/friendlyErrors";
 import { useToast } from "@/hooks/use-toast";
+import { pulse } from "@/lib/pulse";
 
 type TagKind = "transponder" | "rfid";
 
@@ -259,7 +260,7 @@ function CheckinButton({
 
   return (
     <Button
-      className={`h-10 md:h-16 w-full text-sm md:text-xl font-heading uppercase tracking-widest mt-2 ${
+      className={`h-12 md:h-16 w-full text-base md:text-xl font-heading uppercase tracking-widest mt-2 ${
         hasDuplicate
           ? "bg-red-500/80 text-white cursor-not-allowed"
           : "bg-primary hover:bg-primary/90"
@@ -421,14 +422,28 @@ export default function Checkin() {
       toast({ title: "Check-in saved offline", description: "Will sync automatically when connection returns." });
       return;
     }
+    // Show the rider as checked in right away (Doherty threshold: the desk shouldn't
+    // wait on the network); the server's answer confirms it, or the list rolls back.
+    const listKey = getListCheckinsQueryKey(eventId);
+    void queryClient.cancelQueries({ queryKey: listKey });
+    const before = queryClient.getQueryData(listKey);
+    queryClient.setQueryData(listKey, (rows: unknown) => Array.isArray(rows)
+      ? rows.map((r: any) => r.riderId === riderId
+          ? { ...r, checkedIn: true, rfidNumber: currentRfid ?? r.rfidNumber, bibNumber: bibOverride || r.bibNumber || r.registrationBib }
+          : r)
+      : rows);
+    // After the card re-renders as checked in (a class change would cut the pulse short).
+    setTimeout(() => pulse(document.querySelector(`[data-checkin-rider="${riderId}"]`)), 60);
     checkinMutation.mutate({ eventId, data: { riderId, rfidNumber: currentRfid || undefined, bibNumber: bibOverride || undefined } }, {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListCheckinsQueryKey(eventId) });
+        queryClient.invalidateQueries({ queryKey: listKey });
         queryClient.invalidateQueries({ queryKey: getGetRaceDaySummaryQueryKey(eventId) });
         queryClient.invalidateQueries({ queryKey: getListRegistrationsQueryKey(eventId) });
         toast({ title: "Check-in successful" });
       },
       onError: (err) => {
+        queryClient.setQueryData(listKey, before);
+        queryClient.invalidateQueries({ queryKey: listKey });
         toast({ title: "Check-in failed", description: err.message, variant: "destructive" });
       }
     });
@@ -908,7 +923,7 @@ export default function Checkin() {
                 && !entryPaid && !addonsPaid.includes("transponder_rental") && !(checkin as any).transponderReturned;
               const trackrUnpaid = !!(checkin as any).rmTrackrPurchased && !entryPaid && !addonsPaid.includes("rm_trackr");
               return (
-              <Card key={checkin.riderId} className={`overflow-hidden transition-all ${checkin.checkedIn ? 'border-secondary bg-secondary/5' : pendingRiderIds.has(checkin.riderId) ? 'border-amber-500 bg-amber-500/5' : 'hover:border-primary/50'}`}>
+              <Card key={checkin.riderId} data-checkin-rider={checkin.riderId} className={`overflow-hidden transition-all ${checkin.checkedIn ? 'border-secondary bg-secondary/5' : pendingRiderIds.has(checkin.riderId) ? 'border-amber-500 bg-amber-500/5' : 'hover:border-primary/50'}`}>
                 <CardContent className="p-0 flex h-full">
                   {(() => {
                     // Bib is "locked" (solid, non-editable) ONLY once the rider is checked in.

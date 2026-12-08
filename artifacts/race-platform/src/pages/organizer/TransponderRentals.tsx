@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Search, CheckCircle2, Clock, RefreshCw, Radio, Bell } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { RemindAllPanel, RenterDialog, ReminderMark, type ReminderStatus } from "@/components/organizer/RentalReminders";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 interface RentalRow {
   registrationId: number;
@@ -100,7 +101,7 @@ export default function TransponderRentals() {
     returnMutation.mutate({ regId: row.registrationId, returned: !row.transponderReturned });
   }, [returnMutation]);
 
-  if (isLoading) return <div className="p-8 text-center text-muted-foreground">Loading...</div>;
+  if (isLoading) return <PageSkeleton tiles={0} rows={6} />;
 
   return (
     <div className="bg-gray-50 min-h-full">

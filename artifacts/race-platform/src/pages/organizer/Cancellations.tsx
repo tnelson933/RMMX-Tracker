@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, Clock, Banknote, CreditCard, DollarSign, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 function fmtMoney(amount: number | null | undefined) {
   if (amount == null) return "—";
@@ -33,7 +34,7 @@ export default function Cancellations() {
     },
   });
 
-  if (isLoading) return <div className="p-8 text-muted-foreground">Loading cancellations…</div>;
+  if (isLoading) return <PageSkeleton tiles={0} rows={6} />;
   if (error) return (
     <div className="p-8 flex items-center gap-3 text-destructive">
       <AlertCircle size={20} />

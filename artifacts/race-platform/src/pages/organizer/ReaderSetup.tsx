@@ -21,6 +21,7 @@ import { ConnectionModeChooser } from "@/components/organizer/OfflineHardwareSet
 import { ConnectLaptop } from "@/components/organizer/ConnectLaptop";
 import { HandScanners } from "@/components/organizer/HandScanners";
 import { errorText } from "@/lib/friendlyErrors";
+import { IconSwap } from "@/components/IconSwap";
 
 const BASE_URL = window.location.origin;
 const PING_ENDPOINT_BASE = `${BASE_URL}/api/timing/ping`;
@@ -94,7 +95,7 @@ function CopyButton({ text }: { text: string }) {
   }
   return (
     <button onClick={copy} className="shrink-0 flex items-center gap-1 rounded border bg-background px-2 py-1.5 text-xs font-medium hover:bg-muted transition-colors">
-      {copied ? <Check size={10} className="text-green-500" /> : <Copy size={10} />}
+      <IconSwap swapKey={copied}>{copied ? <Check size={10} className="text-green-500" /> : <Copy size={10} />}</IconSwap>
       {copied ? "Copied" : "Copy"}
     </button>
   );

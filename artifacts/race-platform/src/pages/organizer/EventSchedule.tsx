@@ -48,6 +48,7 @@ import {
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { errorText } from "@/lib/friendlyErrors";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -2465,7 +2466,7 @@ export default function EventSchedule() {
     }
   })();
 
-  if (isLoading) return <div className="p-8 text-muted-foreground">Loading schedule…</div>;
+  if (isLoading) return <PageSkeleton tiles={0} rows={8} />;
 
   return (
     <DndContext

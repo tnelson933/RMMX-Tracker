@@ -7,6 +7,7 @@ import {
   ArrowDown, ArrowUp, BarChart3, Repeat2, Timer, Zap, Route,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { pulse } from "@/lib/pulse";
 import { SectorTimes, type SectorEntry } from "@/components/SectorTimes";
 import { RiderLookupHost, RiderLookupName } from "@/components/RiderLookup";
 
@@ -750,7 +751,7 @@ export function LiveRaceViews({
             </span>
           )}
           {data.status === "completed" && (
-            <span className="flex items-center gap-1.5 text-sm text-white/65">
+            <span className="reveal-mask flex items-center gap-1.5 text-sm text-white/65">
               <Flag size={13} /> Race finished
               <OfficialResultsBadge compact className="ml-1 bg-white/90" official={!!(data as any).resultsOfficial} />
             </span>
@@ -845,6 +846,15 @@ function LegacyLiveLeaderboard() {
             if (oldPos !== undefined && entry.position < oldPos) {
               gainers.push(entry.riderId);
             }
+          }
+
+          // Flash the row of every rider who just completed a lap.
+          const lapped = payload.leaderboard
+            .filter(e => { const before = prevLapsRef.current.get(e.riderId); return before !== undefined && e.laps > before; })
+            .map(e => e.riderId);
+          if (lapped.length) {
+            requestAnimationFrame(() => lapped.forEach(id =>
+              pulse(document.querySelector(`tr[data-rider-id="${id}"]`), "confirm-flash")));
           }
 
           // Update tracking refs
@@ -1001,7 +1011,7 @@ function LegacyLiveLeaderboard() {
               )}
 
               {data.status === "completed" && (
-                <span className="text-white/65 text-sm flex items-center gap-1.5">
+                <span className="reveal-mask text-white/65 text-sm flex items-center gap-1.5">
                   <Flag size={13} /> Race finished
                   <OfficialResultsBadge compact className="ml-1 bg-white/90" official={!!(data as any).resultsOfficial} />
                 </span>

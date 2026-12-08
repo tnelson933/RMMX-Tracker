@@ -16,6 +16,7 @@ import { lazyPage, preloadWhenIdle } from "@/lib/lazyPage";
 // leaderboard doesn't download the organizer portal. Home stays in the main
 // bundle because it's the most common way in.
 import Home from "@/pages/public/Home";
+import { aroundNav } from "@/lib/viewTransition";
 
 // ── Spectator pages (preloaded while idle on the home page) ──
 const Results = lazyPage(() => import("@/pages/public/Results"));
@@ -514,7 +515,7 @@ function App() {
               <OptionalLazy>
                 <OfflineBanner />
               </OptionalLazy>
-              <WouterRouter base={import.meta.env.BASE_URL?.replace(/\/$/, "")}>
+              <WouterRouter base={import.meta.env.BASE_URL?.replace(/\/$/, "")} aroundNav={aroundNav}>
                 {/* Before the routes, so a page's own title (set in its effects) wins. */}
                 <RouteTitle />
                 <Router />

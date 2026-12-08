@@ -24,6 +24,7 @@ import { formatEventDatesFull } from "@/lib/eventDates";
 import { useUserLocation } from "@/hooks/useUserLocation";
 import { haversineDistance } from "@/lib/haversine";
 import { STATE_CENTROIDS, normalizeState } from "@/lib/stateCentroids";
+import { markMorphSource } from "@/lib/viewTransition";
 
 const FALLBACK_TAG = "desktop-v1.0.111";
 const FALLBACK_BASE = `https://github.com/tnelson933/RMMX-Tracker/releases/download/${FALLBACK_TAG}`;
@@ -117,7 +118,7 @@ function UpcomingCard({ event, distanceMi }: { event: UpcomingEventItem; distanc
   const { label, className } = registrationBadge(event.status);
   const regOpen = registrationIsOpen(event);
   return (
-    <Card className="hover-elevate hover:border-primary transition-all h-full overflow-hidden flex flex-col">
+    <Card data-morph-card className="hover-elevate hover:border-primary transition-all h-full overflow-hidden flex flex-col">
       <CardContent className="p-0 flex flex-col flex-1">
         <div className="bg-sidebar px-4 py-2.5 flex items-center justify-between">
           <span className={`text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded ${className}`}>
@@ -131,8 +132,8 @@ function UpcomingCard({ event, distanceMi }: { event: UpcomingEventItem; distanc
           )}
         </div>
         <div className="p-4 flex flex-col flex-1">
-          <Link href={`/results/${event.eventId}`}>
-            <h3 className="font-heading font-bold text-lg leading-tight mb-3 hover:text-primary transition-colors cursor-pointer">
+          <Link href={`/results/${event.eventId}`} transition onClick={markMorphSource}>
+            <h3 data-morph-title className="font-heading font-bold text-lg leading-tight mb-3 hover:text-primary transition-colors cursor-pointer">
               {event.name}
             </h3>
           </Link>
@@ -164,7 +165,7 @@ function UpcomingCard({ event, distanceMi }: { event: UpcomingEventItem; distanc
                   </Button>
                 </Link>
               )}
-              <Link href={`/results/${event.eventId}`}>
+              <Link href={`/results/${event.eventId}`} transition onClick={markMorphSource}>
                 <span className="text-primary text-sm font-heading font-bold flex items-center gap-1 hover:underline">
                   Details <ChevronRight size={14} />
                 </span>
@@ -179,12 +180,12 @@ function UpcomingCard({ event, distanceMi }: { event: UpcomingEventItem; distanc
 
 function PastCard({ result }: { result: RecentResultItem }) {
   return (
-    <Link href={`/results/${result.eventId}`} className="block min-w-0">
+    <Link href={`/results/${result.eventId}`} className="block min-w-0" transition onClick={markMorphSource}>
       <Card className="hover-elevate cursor-pointer hover:border-primary transition-colors h-full group">
         <CardContent className="p-0">
           <div className="bg-muted p-4 border-b">
             <div className="flex justify-between items-start mb-2">
-              <div className="font-heading font-bold text-lg leading-tight group-hover:text-primary transition-colors">
+              <div data-morph-title className="font-heading font-bold text-lg leading-tight group-hover:text-primary transition-colors">
                 {result.eventName}
               </div>
               <div className="bg-primary/10 text-primary px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider whitespace-nowrap ml-2">

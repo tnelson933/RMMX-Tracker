@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -182,7 +183,7 @@ export default function Dashboard() {
     }
   };
 
-  if (isLoading) return <div className="p-8">Loading dashboard...</div>;
+  if (isLoading) return <PageSkeleton tiles={4} />;
   if (!clubId) return <div className="p-8">No club associated with your account.</div>;
 
   return (

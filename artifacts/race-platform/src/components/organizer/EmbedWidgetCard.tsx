@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Copy, Check, Code2, ExternalLink } from "lucide-react";
 import { usePublicOrigin } from "@/lib/publicOrigin";
+import { IconSwap } from "@/components/IconSwap";
 
 interface Props {
   eventId: number;
@@ -98,7 +99,7 @@ export function EmbedWidgetCard({ eventId }: Props) {
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Embed Code</span>
             <Button variant="outline" size="sm" onClick={copy} className="h-7 gap-1.5 text-xs">
-              {copied ? <Check size={12} className="text-green-500" /> : <Copy size={12} />}
+              <IconSwap swapKey={copied}>{copied ? <Check size={12} className="text-green-500" /> : <Copy size={12} />}</IconSwap>
               {copied ? "Copied!" : "Copy"}
             </Button>
           </div>
