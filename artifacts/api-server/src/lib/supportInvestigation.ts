@@ -348,7 +348,7 @@ async function runInvestigation(ticket: SupportTicket, appUrl: string): Promise<
   const token = actionable ? newApprovalToken() : null;
   // A data fix runs SQL as written, so it's approved only where the SQL is shown
   // (the email or the web page): no text-message code for it.
-  const smsCode = actionable && fix.kind === "code" ? newReplyCode() : null;
+  const smsCode = actionable && fix?.kind === "code" ? newReplyCode() : null;
   const [saved] = await db.update(supportTicketsTable).set({
     investigationStatus: fix ? "done" : "failed",
     investigationFinishedAt: new Date(),
