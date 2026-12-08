@@ -36,11 +36,11 @@ const PARTS = [
     ],
   },
   {
-    key: "connect" as const, step: 4, title: "RM Connect on a laptop",
-    alt: "Laptop at the track running RM Connect",
+    key: "desktop" as const, step: 4, title: "RM Roost desktop app",
+    alt: "Laptop at the track running the RM Roost Desktop Scoring App",
     body: [
-      "RM Connect is a free app for a laptop at the track. It pairs with your club once, finds the reader, and sends every crossing to RM Roost as it happens.",
-      "No internet at your track? Use the RM Roost Desktop Scoring App instead: it connects to the reader itself, scores the races offline, and syncs results when you're back online.",
+      "Download the RM Roost Desktop Scoring App to a Windows or Mac laptop at the track. The reader connects straight to it, and it runs your whole race day: check-in, scoring, lap times and results.",
+      "It doesn't need internet. When the laptop is online, every crossing reaches RM Roost within seconds, so riders and fans follow along live. If the signal drops, scoring keeps going and everything syncs when you're back online.",
     ],
   },
   {
@@ -73,7 +73,7 @@ export default function Hardware() {
         <HardwareFlow />
         <p className="text-sm text-muted-foreground mt-4 flex items-center gap-2">
           <Wifi size={16} className="text-primary shrink-0" aria-hidden />
-          When the track has internet, every crossing shows up live on phones and the website.
+          When the laptop has internet, every crossing shows up live on phones and the website within seconds.
         </p>
       </section>
 
@@ -97,11 +97,11 @@ export default function Hardware() {
         <div className="grid md:grid-cols-2 gap-4">
           <div className="rounded-[12px] bg-[#F2F2F2] p-5">
             <h3 className="font-heading font-bold uppercase text-[17px] text-[#242424] flex items-center gap-2"><Smartphone size={18} className="text-primary" aria-hidden /> Track has internet</h3>
-            <p className="text-sm text-[#333] mt-2">RM Connect sends crossings to RM Roost. Riders, families and fans follow live on their phones, and you run race day from any browser.</p>
+            <p className="text-sm text-[#333] mt-2">The desktop app sends every crossing to RM Roost within seconds. Riders, families and fans follow live on their phones and the website.</p>
           </div>
           <div className="rounded-[12px] bg-[#F2F2F2] p-5">
             <h3 className="font-heading font-bold uppercase text-[17px] text-[#242424] flex items-center gap-2"><CloudOff size={18} className="text-primary" aria-hidden /> No signal at the track</h3>
-            <p className="text-sm text-[#333] mt-2">The Desktop Scoring App connects to the reader directly and runs the whole race day on the laptop. Results sync to RM Roost when you're back online.</p>
+            <p className="text-sm text-[#333] mt-2">The desktop app keeps running the whole race day on the laptop by itself. Results sync to RM Roost when you're back online.</p>
           </div>
         </div>
       </section>
@@ -114,7 +114,7 @@ export default function Hardware() {
             ["RM TrackR active transponders", "One per bike, plus a few rentals for race day."],
             ["Timing loop", "One at the finish line; more for split times."],
             ["RM TrackR Reader", "One per track."],
-            ["A laptop", "Running RM Connect or the Desktop Scoring App (both free)."],
+            ["A laptop", "Windows or Mac, running the free RM Roost Desktop Scoring App."],
           ].map(([t, d]) => (
             <li key={t} className="rounded-[12px] bg-[#F2F2F2] p-4">
               <div className="font-heading font-bold uppercase text-[15px] text-[#242424]">{t}</div>
@@ -138,12 +138,12 @@ export default function Hardware() {
             </Link>
             <a href={`${import.meta.env.BASE_URL}#home-organizers`}>
               <Button variant="outline" className="min-h-[44px] px-6 border-2 border-white/80 text-white bg-transparent hover:bg-white/10 w-full">
-                <Download size={16} className="mr-1" aria-hidden /> Get the apps
+                <Download size={16} className="mr-1" aria-hidden /> Download RM Roost
               </Button>
             </a>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground mt-3 flex items-center gap-1.5"><Monitor size={14} aria-hidden /> RM Connect and the Desktop Scoring App download from the bottom of the home page.</p>
+        <p className="text-xs text-muted-foreground mt-3 flex items-center gap-1.5"><Monitor size={14} aria-hidden /> The Desktop Scoring App downloads for Windows and Mac from the bottom of the home page.</p>
       </section>
     </div>
   );

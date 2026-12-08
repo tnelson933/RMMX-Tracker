@@ -8,7 +8,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
  * picture, replace both files with the same names. (Not public/hardware/: a
  * folder named like the /hardware page makes the server redirect the page.)
  */
-export type HardwareKey = "transponder" | "loop" | "reader" | "connect" | "live";
+export type HardwareKey = "transponder" | "loop" | "reader" | "desktop" | "live";
 
 const src = (key: HardwareKey, small = false) => `${import.meta.env.BASE_URL}hardware-images/${key}${small ? "-sm" : ""}.webp`;
 
@@ -36,11 +36,11 @@ export const FLOW_STEPS: readonly { key: HardwareKey; title: string; text: strin
   { key: "transponder", title: "RM TrackR on the bike", text: "An active transponder with its own number for each rider." },
   { key: "loop", title: "Loop at the finish line", text: "A cable under the dirt detects every pass." },
   { key: "reader", title: "RM TrackR Reader", text: "Records the exact time of each crossing." },
-  { key: "connect", title: "RM Connect", text: "A laptop at the track sends crossings to RM Roost." },
+  { key: "desktop", title: "RM Roost desktop app", text: "Runs race day on a laptop at the track, with or without internet." },
   { key: "live", title: "Live results", text: "Laps and positions on phones and the website." },
 ];
 
-/** transponder → loop → reader → RM Connect → live results, with arrows (down on phones, across on wide screens). */
+/** transponder → loop → reader → RM Roost desktop app → live results, with arrows (down on phones, across on wide screens). */
 export function HardwareFlow({ compact = false }: { compact?: boolean }) {
   return (
     <ol className="flex flex-col lg:flex-row items-stretch gap-2 lg:gap-0" aria-label="How a lap gets from the bike to live results">
