@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Settings, Play, CheckCircle, Flag, RefreshCw, Radio, ExternalLink, Copy, Check, Trash2, Video, PlusCircle, Plus, Users, Zap, GripVertical, Maximize2, Timer, Search, Clock, LayoutList, LayoutGrid, Trophy, Printer, ChevronLeft, ChevronRight, Wand2, Link2, Pencil, X, Pause, BadgeCheck, RotateCcw } from "lucide-react";
+import { Settings, Play, CheckCircle, Flag, RefreshCw, Radio, ExternalLink, Copy, Check, Trash2, Video, PlusCircle, Plus, Users, Zap, GripVertical, Maximize2, Timer, Search, Clock, LayoutList, LayoutGrid, Trophy, Printer, ChevronLeft, ChevronRight, Wand2, Link2, Pencil, X, Pause, BadgeCheck, RotateCcw, MoreHorizontal } from "lucide-react";
 import {
   DndContext, DragOverlay, useDraggable, useDroppable,
   PointerSensor, useSensor, useSensors,
@@ -44,6 +44,7 @@ import {
   shouldPlayAcceptedCrossing,
 } from "@/lib/liveTimingAudio";
 import { responseErrorMessage, errorText } from "@/lib/friendlyErrors";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 type RawCrossing = {
   id: number;
@@ -1246,6 +1247,42 @@ function formatMinLapTime(ms: number): string {
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
+
+type MotoMenuItem = { label: string; icon: React.ReactNode; onSelect: () => void; destructive?: boolean; disabled?: boolean; hidden?: boolean };
+
+/**
+ * Hick's law: a moto shows only its everyday controls (Start, Finish, Pause,
+ * Review). Rarer ones (Restart, Reopen, Add heat, Regenerate lineup) live here.
+ * Non-modal, and items run after the menu closes, so a dialog an item opens
+ * isn't dismissed by the menu closing.
+ */
+function MotoMoreMenu({ items, className, label = "More moto actions" }: { items: MotoMenuItem[]; className?: string; label?: string }) {
+  const shown = items.filter(i => !i.hidden);
+  if (!shown.length) return null;
+  const normal = shown.filter(i => !i.destructive);
+  const destructive = shown.filter(i => i.destructive);
+  const row = (i: MotoMenuItem) => (
+    <DropdownMenuItem key={i.label} disabled={i.disabled} onSelect={() => setTimeout(i.onSelect, 0)}
+      className={`gap-2 ${i.destructive ? "text-destructive focus:text-destructive" : ""}`}>
+      {i.icon}{i.label}
+    </DropdownMenuItem>
+  );
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" title={label} aria-label={label}
+          className={className ?? "text-sidebar-foreground/60 hover:text-sidebar-foreground transition-colors p-1 rounded hover:bg-white/10"}>
+          <MoreHorizontal size={16} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onCloseAutoFocus={e => e.preventDefault()}>
+        {normal.map(row)}
+        {normal.length > 0 && destructive.length > 0 && <DropdownMenuSeparator />}
+        {destructive.map(row)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 export default function Motos() {
   const [match, params] = useRoute("/events/:eventId/motos");
@@ -3408,12 +3445,6 @@ export default function Motos() {
                       <BadgeCheck size={12} /> {(moto as any).resultsFinalizedAt ? "Results" : "Review & finalize"}
                     </Button>
                   )}
-                  {moto.status === "completed" && ((moto as any).timeLimitMs == null || moto.type === "enduro_test") && (
-                    <Button size="icon" variant="ghost" title="Reopen" aria-label="Reopen" onClick={() => handleReopen(moto)}
-                      className="h-7 w-7 text-sidebar-foreground/70 hover:text-white">
-                      <RotateCcw size={13} />
-                    </Button>
-                  )}
                   {/* Start/Finish/Restart — compact pill in header */}
                   {moto.status === "scheduled" && moto.type !== "enduro_test" && (
                     <Button size="sm" onClick={() => handleStartMoto(moto)} className="font-heading uppercase text-xs h-7 px-2.5 gap-1">
@@ -3435,32 +3466,22 @@ export default function Motos() {
                       <Play size={12} /> Continue
                     </Button>
                   )}
-                  {moto.status === "in_progress" && (
-                    <Button size="sm" variant="outline" className="font-heading uppercase text-xs h-7 px-2 gap-1" onClick={() => setRestartDialog({ open: true, motoId: moto.id, motoName: moto.name })}>
-                      <RefreshCw size={12} /> Restart
-                    </Button>
-                  )}
-                  {/* Icon buttons */}
-                  <button
-                    onClick={() => handleQuickAddHeat(moto)}
-                    disabled={createMotoMutation.isPending}
-                    className="text-sidebar-foreground/50 hover:text-green-400 transition-colors p-1 rounded hover:bg-white/10 disabled:opacity-40"
-                    title={`Add another ${moto.type === "main" ? "main" : isSupercrossFormat ? "heat" : "heat"} for ${moto.raceClass}`}
-                  >
-                    <Plus size={14} />
-                  </button>
-                  {moto.type !== "practice" && moto.status !== "completed" && (
-                    <button
-                      onClick={() => {
+                  {/* Rarer actions behind More (Hick's law) */}
+                  <MotoMoreMenu items={[
+                    { label: `Add another ${moto.type === "main" ? "main" : "heat"} for ${moto.raceClass}`, icon: <Plus size={14} />,
+                      onSelect: () => handleQuickAddHeat(moto), disabled: createMotoMutation.isPending },
+                    { label: "Regenerate lineup", icon: <Wand2 size={14} />, hidden: moto.type === "practice" || moto.status === "completed",
+                      onSelect: () => {
                         setPerMotoDialog({ open: true, motoId: moto.id, motoName: moto.name, motoClass: moto.raceClass ?? "" });
                         setPerMotoGateMethod("random");
-                      }}
-                      className="text-sidebar-foreground/50 hover:text-violet-400 transition-colors p-1 rounded hover:bg-white/10"
-                      title="Regenerate lineup"
-                    >
-                      <Wand2 size={14} />
-                    </button>
-                  )}
+                      } },
+                    { label: "Reopen", icon: <RotateCcw size={14} />,
+                      hidden: !(moto.status === "completed" && ((moto as any).timeLimitMs == null || moto.type === "enduro_test")),
+                      onSelect: () => handleReopen(moto) },
+                    { label: moto.type === "practice" ? "Restart practice" : "Restart moto", icon: <RefreshCw size={14} />, destructive: true,
+                      hidden: moto.status !== "in_progress",
+                      onSelect: () => setRestartDialog({ open: true, motoId: moto.id, motoName: moto.name }) },
+                  ]} />
                   <button
                     onClick={() => setExpandedMotoId(moto.id)}
                     className="text-sidebar-foreground/50 hover:text-sidebar-foreground transition-colors p-1 rounded hover:bg-white/10"
@@ -3693,11 +3714,7 @@ export default function Motos() {
                       <Play size={14} className="mr-1" /> Continue Moto
                     </Button>
                   )}
-                  {moto.status === "in_progress" && (
-                    <Button size="sm" variant="ghost" className="text-muted-foreground font-heading uppercase text-xs" onClick={() => setRestartDialog({ open: true, motoId: moto.id, motoName: moto.name })}>
-                      <RefreshCw size={14} className="mr-1" /> Restart Moto
-                    </Button>
-                  )}
+                  {/* Restart lives in the card's ⋯ menu (Hick's law). */}
 
                   {(moto.status === "in_progress" || (moto.type === "enduro_test" && moto.status !== "completed")) && (
                     <form
@@ -4146,11 +4163,6 @@ export default function Motos() {
                     <Play size={14} className="mr-1" /> {moto.type === "practice" ? "Continue Practice" : "Continue Moto"}
                   </Button>
                 )}
-                {moto.status === "in_progress" && (
-                  <Button size="sm" variant="outline" className="font-heading uppercase text-xs" onClick={() => setRestartDialog({ open: true, motoId: moto.id, motoName: moto.name })}>
-                    <RefreshCw size={14} className="mr-1" /> {moto.type === "practice" ? "Restart Practice" : "Restart Moto"}
-                  </Button>
-                )}
 
                 {(moto.status === "in_progress" || (moto.type === "enduro_test" && moto.status !== "completed")) && (
                   <form
@@ -4195,6 +4207,10 @@ export default function Motos() {
                   <Button size="sm" variant="ghost" className="text-muted-foreground px-2" onClick={() => copyLiveLink(moto.id)}>
                     {copiedId === moto.id ? <Check size={13} className="text-green-500" /> : <Copy size={13} />}
                   </Button>
+                  <MotoMoreMenu className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    items={[{ label: moto.type === "practice" ? "Restart practice" : "Restart moto", icon: <RefreshCw size={14} />, destructive: true,
+                      hidden: moto.status !== "in_progress",
+                      onSelect: () => setRestartDialog({ open: true, motoId: moto.id, motoName: moto.name }) }]} />
                 </div>
               </div>
             </DialogContent>

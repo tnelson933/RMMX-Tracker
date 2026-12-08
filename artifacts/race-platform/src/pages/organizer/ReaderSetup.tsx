@@ -1151,23 +1151,7 @@ export default function ReaderSetup() {
           One laptop can run several readers. Leave RM Connect running on race day: readers start and stop with each moto, and reconnect on their own if the network drops.
         </p>
         {!isDesktop && <ConnectLaptop />}
-        <div className="flex flex-wrap gap-2">
-          <a href={connectorDl.windows} title="Windows 10/11">
-            <Button size="sm" className="font-heading uppercase tracking-wider gap-1.5 h-8 px-4 text-xs">
-              <Download size={13} /> Windows
-            </Button>
-          </a>
-          <a href={connectorDl.macArm} title="macOS Apple Silicon (M1 and newer)">
-            <Button variant="outline" size="sm" className="font-heading uppercase tracking-wider gap-1.5 h-8 px-4 text-xs">
-              <Download size={13} /> Mac (Apple Silicon)
-            </Button>
-          </a>
-          <a href={connectorDl.macX64} title="macOS Intel">
-            <Button variant="outline" size="sm" className="font-heading uppercase tracking-wider gap-1.5 h-8 px-4 text-xs">
-              <Download size={13} /> Mac (Intel)
-            </Button>
-          </a>
-        </div>
+        <ConnectorDownloads dl={connectorDl} />
         <details className="rounded-lg border bg-muted/30 p-3 text-sm">
           <summary className="cursor-pointer font-semibold">Reader not showing up in RM Connect?</summary>
           <div className="mt-3 space-y-3 text-muted-foreground">
@@ -1891,6 +1875,60 @@ export default function ReaderSetup() {
         </div>
       </details>
 
+    </div>
+  );
+}
+
+/** Which RM Connect build fits this computer. Browsers can't reliably tell an Intel
+ *  Mac from Apple Silicon, so Macs get Apple Silicon first with Intel one click away. */
+function detectDesktopOs(): "windows" | "mac" | null {
+  const ua = navigator.userAgent;
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return null;
+  if (/Windows/i.test(ua)) return "windows";
+  if (/Macintosh|Mac OS X/i.test(ua)) return "mac";
+  return null;
+}
+
+/** Hick's law: one download button for this computer; the others behind "Other downloads". */
+function ConnectorDownloads({ dl }: { dl: { windows: string; macArm: string; macX64: string } }) {
+  const os = detectDesktopOs();
+  const all = [
+    { key: "windows", href: dl.windows, label: "Windows", title: "Windows 10/11" },
+    { key: "macArm", href: dl.macArm, label: "Mac (Apple Silicon)", title: "macOS Apple Silicon (M1 and newer)" },
+    { key: "macX64", href: dl.macX64, label: "Mac (Intel)", title: "macOS Intel" },
+  ];
+  const primaryKey = os === "windows" ? "windows" : os === "mac" ? "macArm" : null;
+  if (!primaryKey) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        {all.map((d, i) => (
+          <a key={d.key} href={d.href} title={d.title}>
+            <Button variant={i === 0 ? "default" : "outline"} size="sm" className="font-heading uppercase tracking-wider gap-1.5 h-8 px-4 text-xs">
+              <Download size={13} /> {d.label}
+            </Button>
+          </a>
+        ))}
+      </div>
+    );
+  }
+  const primary = all.find(d => d.key === primaryKey)!;
+  const others = all.filter(d => d.key !== primaryKey);
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <a href={primary.href} title={primary.title}>
+        <Button size="sm" className="font-heading uppercase tracking-wider gap-1.5 h-9 px-5 text-xs">
+          <Download size={14} /> Download RM Connect for {primary.label}
+        </Button>
+      </a>
+      <span className="text-xs text-muted-foreground">
+        Other downloads:{" "}
+        {others.map((d, i) => (
+          <span key={d.key}>
+            {i > 0 && " · "}
+            <a href={d.href} title={d.title} className="underline underline-offset-2 hover:text-foreground">{d.label}</a>
+          </span>
+        ))}
+      </span>
     </div>
   );
 }

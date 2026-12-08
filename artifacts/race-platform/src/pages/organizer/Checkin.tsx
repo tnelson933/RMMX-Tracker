@@ -1076,14 +1076,7 @@ export default function Checkin() {
                               return gate ? <span className="ml-1 text-amber-800 font-bold">· ${Number(transponderRentalFee).toFixed(2)} due</span> : null;
                             })()}
                           </button>
-                        ) : !groupRace && transponderRentalEnabled && transponderRentalFee != null && !(checkin as any).rmTrackrPurchased && (
-                            <button
-                              onClick={() => setRentalTarget({ registrationId: checkin.registrationId!, riderName: checkin.riderName })}
-                              className="flex items-center gap-1 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded hover:bg-red-100 transition-colors"
-                            >
-                              + Add Transponder Rental
-                            </button>
-                        )}
+                        ) : null /* Not rented: "+ Add Transponder Rental" is offered with the sell options below. */}
                         {/* RM TrackR: purchased and awaiting a transponder, or sell one here */}
                         {(checkin as any).rmTrackrPurchased ? (
                           (checkin as any).rmTrackrFulfilledAt ? (
@@ -1131,32 +1124,52 @@ export default function Checkin() {
                             </button>
                           );
                         })()}
-                        {/* One button sells whichever of the RM TrackR and RFID tag this rider can still buy */}
+                        {/* One button rents or sells whichever tag this rider can still get (Hick's law:
+                            one chip instead of two). Renting alone keeps its own red button. */}
                         {(() => {
-                          if (isOffline || checkin.registrationId == null || groupRace) return null;
-                          const regId = checkin.registrationId;
-                          const canSellTrackr = offered.transponder && trackrPrice != null && !held.transponder
+                          if (groupRace) return null;
+                          const canRent = transponderRentalEnabled && transponderRentalFee != null
                             && !(checkin as any).transponderRental && !(checkin as any).rmTrackrPurchased;
-                          const canSellRfid = offered.rfid && rfidStickerFee != null && !held.rfid && !(checkin as any).rfidStickerPurchased;
+                          const rent = () => setRentalTarget({ registrationId: checkin.registrationId!, riderName: checkin.riderName });
+                          const regId = checkin.registrationId;
+                          const sellable = !isOffline && regId != null;
+                          const canSellTrackr = sellable && offered.transponder && trackrPrice != null && !held.transponder
+                            && !(checkin as any).transponderRental && !(checkin as any).rmTrackrPurchased;
+                          const canSellRfid = sellable && offered.rfid && rfidStickerFee != null && !held.rfid && !(checkin as any).rfidStickerPurchased;
+                          if (canRent && !canSellTrackr && !canSellRfid) {
+                            return (
+                              <button
+                                onClick={rent}
+                                className="flex items-center gap-1 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded hover:bg-red-100 transition-colors"
+                              >
+                                + Add Transponder Rental
+                              </button>
+                            );
+                          }
                           if (!canSellTrackr && !canSellRfid) return null;
-                          const label = canSellTrackr && canSellRfid ? "RM TrackR or RFID" : canSellTrackr ? "RM TrackR" : "RFID Tag";
+                          const label = canRent ? "Rent or sell a tag" : canSellTrackr && canSellRfid ? "Sell RM TrackR or RFID" : canSellTrackr ? "Sell RM TrackR" : "Sell RFID Tag";
                           // Non-modal, and the dialog opens after the menu closes, so closing the menu doesn't dismiss it.
                           return (
                             <DropdownMenu modal={false}>
                               <DropdownMenuTrigger asChild>
                                 <button className="flex items-center gap-1 text-xs font-semibold text-primary bg-primary/5 border border-primary/30 px-2 py-0.5 rounded hover:bg-primary/10 transition-colors">
-                                  + Sell {label}
+                                  + {label}
                                 </button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="start" onCloseAutoFocus={e => e.preventDefault()}>
+                                {canRent && (
+                                  <DropdownMenuItem onSelect={() => setTimeout(rent, 0)}>
+                                    Transponder rental<span className="ml-auto pl-4 text-muted-foreground">${Number(transponderRentalFee).toFixed(2)}</span>
+                                  </DropdownMenuItem>
+                                )}
                                 {canSellTrackr && (
                                   <DropdownMenuItem onSelect={() => setTimeout(() => setTrackrTarget({ registrationId: regId, riderName: checkin.riderName }), 0)}>
-                                    {RM_TRACKR_NAME}<span className="ml-auto pl-4 text-muted-foreground">${trackrPrice!.toFixed(2)}</span>
+                                    {canRent ? `Sell ${RM_TRACKR_NAME}` : RM_TRACKR_NAME}<span className="ml-auto pl-4 text-muted-foreground">${trackrPrice!.toFixed(2)}</span>
                                   </DropdownMenuItem>
                                 )}
                                 {canSellRfid && (
                                   <DropdownMenuItem onSelect={() => setTimeout(() => setStickerTarget({ registrationId: regId, riderName: checkin.riderName }), 0)}>
-                                    RFID Tag<span className="ml-auto pl-4 text-muted-foreground">${rfidStickerFee!.toFixed(2)}</span>
+                                    {canRent ? "Sell RFID Tag" : "RFID Tag"}<span className="ml-auto pl-4 text-muted-foreground">${rfidStickerFee!.toFixed(2)}</span>
                                   </DropdownMenuItem>
                                 )}
                               </DropdownMenuContent>

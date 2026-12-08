@@ -37,23 +37,29 @@ import {
   LifeBuoy,
   Fuel,
   Flag,
+  ChevronDown,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MirrorDialog, SuperAdminRail, MirrorBanner, quitMirror, type MirrorInfo } from "./MirrorControls";
 
-const NAV_ITEMS = [
+/** Hick's law: everyday race-day pages up top; setup/admin pages in a "Setup" group
+ *  that stays collapsed until opened (and opens itself on one of its pages). */
+const SETUP_OPEN_KEY = "rm-nav-setup-open";
+
+const NAV_ITEMS: { href: string; label: string; icon: typeof LayoutDashboard; permKey: string; tourId?: string; group?: "setup" }[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permKey: "dashboard", tourId: undefined },
   { href: "/events", label: "Events", icon: CalendarDays, permKey: "events", tourId: "nav-events" },
   { href: "/practice", label: "Practice", icon: Timer, permKey: "practice", tourId: "nav-practice" },
   { href: "/riders", label: "Riders", icon: Users, permKey: "riders", tourId: "nav-riders" },
-  { href: "/series", label: "Series", icon: Trophy, permKey: "series", tourId: "nav-series" },
-  { href: "/points-tables", label: "Points Scoring Tables", icon: ListOrdered, permKey: "points_tables", tourId: undefined },
-  { href: "/payments", label: "Payments", icon: CreditCard, permKey: "payments", tourId: "nav-payments" },
-  { href: "/discount-codes", label: "Discount Codes", icon: Tag, permKey: "discount_codes", tourId: "nav-discount-codes" },
-  { href: "/notifications", label: "Notifications", icon: Bell, permKey: "notifications", tourId: "nav-notifications" },
+  { href: "/series", label: "Series", icon: Trophy, permKey: "series", tourId: "nav-series" , group: "setup"},
+  { href: "/points-tables", label: "Points Scoring Tables", icon: ListOrdered, permKey: "points_tables", tourId: undefined , group: "setup"},
+  { href: "/payments", label: "Payments", icon: CreditCard, permKey: "payments", tourId: "nav-payments" , group: "setup"},
+  { href: "/discount-codes", label: "Discount Codes", icon: Tag, permKey: "discount_codes", tourId: "nav-discount-codes" , group: "setup"},
+  { href: "/notifications", label: "Notifications", icon: Bell, permKey: "notifications", tourId: "nav-notifications" , group: "setup"},
   { href: "/race-day-display", label: "Race Day Display", icon: Monitor, permKey: "gate_schedule", tourId: "nav-race-day-display" },
-  { href: "/rfid/setup", label: "Reader Setup", icon: Wifi, permKey: "reader_setup", tourId: "nav-rfid" },
-  { href: "/offline-mode", label: "Offline Mode", icon: WifiOff, permKey: "offline_mode", tourId: "nav-offline" },
+  { href: "/rfid/setup", label: "Reader Setup", icon: Wifi, permKey: "reader_setup", tourId: "nav-rfid" , group: "setup"},
+  { href: "/offline-mode", label: "Offline Mode", icon: WifiOff, permKey: "offline_mode", tourId: "nav-offline" , group: "setup"},
 ];
 
 export function OrganizerLayout({ children }: { children: React.ReactNode }) {
@@ -107,6 +113,13 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
   };
 
   const close = () => setSidebarOpen(false);
+  const [setupPref, setSetupPref] = useState(() => {
+    try { return localStorage.getItem(SETUP_OPEN_KEY) === "1"; } catch { return false; }
+  });
+  const toggleSetup = () => setSetupPref(v => {
+    try { localStorage.setItem(SETUP_OPEN_KEY, v ? "0" : "1"); } catch { /* private mode */ }
+    return !v;
+  });
 
   // For staff: only show nav items they have permissions for
   // For organizer/admin: show all nav items
@@ -114,6 +127,33 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
     if (!isStaff) return true;
     return permissions.includes(item.permKey);
   });
+  const everydayItems = visibleNavItems.filter(i => i.group !== "setup");
+  const setupItems = visibleNavItems.filter(i => i.group === "setup");
+  const onSetupPage = setupItems.some(i => location.startsWith(i.href))
+    || (isOrganizer && (location.startsWith("/team") || location.startsWith("/staff")));
+  // The product tour points at Setup pages, so it opens the group too.
+  const setupOpen = setupPref || onSetupPage || showTour;
+  const renderNavItem = (item: (typeof NAV_ITEMS)[number]) => {
+    const isActive = location.startsWith(item.href);
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={close}
+        {...(item.tourId ? { "data-tour": item.tourId } : {})}
+        className={`flex items-center gap-3 px-3 py-2 rounded-md font-medium text-sm transition-colors ${
+          isActive
+            ? "bg-sidebar-primary text-sidebar-primary-foreground"
+            : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        }`}
+      >
+        <Icon size={18} />
+        {item.label}
+      </Link>
+    );
+  };
+
 
   const SidebarContent = () => (
     <>
@@ -140,59 +180,29 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav className="flex-1 min-h-0 py-4 flex flex-col gap-1 px-3 overflow-y-auto">
-        {visibleNavItems.map((item) => {
-          const isActive = location.startsWith(item.href);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={close}
-              {...(item.tourId ? { "data-tour": item.tourId } : {})}
-              className={`flex items-center gap-3 px-3 py-2 rounded-md font-medium text-sm transition-colors ${
-                isActive
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              }`}
+        {everydayItems.map(renderNavItem)}
+
+        {(setupItems.length > 0 || isOrganizer) && (
+          <>
+            <button
+              type="button"
+              onClick={toggleSetup}
+              aria-expanded={setupOpen}
+              className="mt-3 flex items-center gap-3 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider text-sidebar-foreground/50 hover:text-sidebar-foreground transition-colors"
             >
-              <Icon size={18} />
-              {item.label}
-            </Link>
-          );
-        })}
-
-        {/* Admin link — visible to organizers in both cloud and desktop modes (not staff, not super_admin) */}
-        {isOrganizer && (
-          <Link
-            href="/team"
-            onClick={close}
-            data-tour="nav-admin"
-            className={`flex items-center gap-3 px-3 py-2 rounded-md font-medium text-sm transition-colors ${
-              location.startsWith("/team")
-                ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            }`}
-          >
-            <UsersRound size={18} />
-            Admin
-          </Link>
-        )}
-
-        {/* Staff link — visible to organizers only */}
-        {isOrganizer && (
-          <Link
-            href="/staff"
-            onClick={close}
-            data-tour="nav-staff"
-            className={`flex items-center gap-3 px-3 py-2 rounded-md font-medium text-sm transition-colors ${
-              location.startsWith("/staff")
-                ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            }`}
-          >
-            <UsersRound size={18} />
-            Staff
-          </Link>
+              <SlidersHorizontal size={14} />
+              Setup
+              <ChevronDown size={14} className={`ml-auto transition-transform duration-200 motion-reduce:transition-none ${setupOpen ? "rotate-180" : ""}`} />
+            </button>
+            {setupOpen && (
+              <div className="flex flex-col gap-1 animate-in fade-in-0 slide-in-from-top-1 duration-150 motion-reduce:animate-none">
+                {setupItems.map(renderNavItem)}
+                {/* Admin and Staff: organizers only (not staff, not super_admin) */}
+                {isOrganizer && renderNavItem({ href: "/team", label: "Admin", icon: UsersRound, permKey: "", tourId: "nav-admin" })}
+                {isOrganizer && renderNavItem({ href: "/staff", label: "Staff", icon: UsersRound, permKey: "", tourId: "nav-staff" })}
+              </div>
+            )}
+          </>
         )}
 
         {isAdmin && (

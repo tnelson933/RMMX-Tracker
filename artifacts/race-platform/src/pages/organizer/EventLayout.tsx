@@ -2,7 +2,8 @@ import { Switch, Route, Redirect, useRoute, useLocation } from "wouter";
 import { Link } from "wouter";
 import { Component, type ReactNode } from "react";
 import { useGetEvent } from "@workspace/api-client-react";
-import { ChevronLeft, Users, CheckCircle, Flag, FileText, Settings, Activity, CalendarDays, AlertTriangle, Radio, XCircle, Route as RouteIcon } from "lucide-react";
+import { ChevronLeft, Users, CheckCircle, Flag, FileText, Settings, Activity, CalendarDays, AlertTriangle, Radio, XCircle, Route as RouteIcon, ChevronDown } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 class PageErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -91,19 +92,23 @@ export default function EventLayout() {
         </div>
         
         {/* Horizontal Sub-nav */}
-        {/* Compact so every tab fits; wraps rather than scrolling on narrow screens. */}
+        {/* Compact so every tab fits; wraps rather than scrolling on narrow screens.
+            Hick's law: everyday tabs first, in race-day order; occasional pages under More.
+            Cancellations stays out front because its badge flags work to do. */}
         <div className="flex flex-wrap gap-x-0.5 gap-y-1 mt-5">
           <NavLink href={`${basePath}`} exact icon={<Settings size={16} />}>Overview</NavLink>
           <NavLink href={`${basePath}/registrations`} icon={<Users size={16} />}>Registrations</NavLink>
           <NavLink href={`${basePath}/checkin`} icon={<CheckCircle size={16} />}>Check-In</NavLink>
-          <NavLink href={`${basePath}/schedule`} icon={<CalendarDays size={16} />}>Schedule</NavLink>
-          <NavLink href={`${basePath}/course`} icon={<RouteIcon size={16} />}>Course Map</NavLink>
           <NavLink href={`${basePath}/motos`} icon={<Flag size={16} />}>Race Day Management</NavLink>
-          <NavLink href={`${basePath}/report`} icon={<FileText size={16} />}>Report</NavLink>
+          <NavLink href={`${basePath}/schedule`} icon={<CalendarDays size={16} />}>Schedule</NavLink>
           <NavLink href={`${basePath}/cancellations`} icon={<XCircle size={16} />} badge={unverifiedCount > 0 ? unverifiedCount : undefined}>Cancellations</NavLink>
-          {(event as any).transponderRentalEnabled && (
-            <NavLink href={`${basePath}/transponder-rentals`} icon={<Radio size={16} />}>Transponder Rentals</NavLink>
-          )}
+          <MoreTabs items={[
+            { href: `${basePath}/course`, icon: <RouteIcon size={14} />, label: "Course Map" },
+            { href: `${basePath}/report`, icon: <FileText size={14} />, label: "Report" },
+            ...((event as any).transponderRentalEnabled
+              ? [{ href: `${basePath}/transponder-rentals`, icon: <Radio size={14} />, label: "Transponder Rentals" }]
+              : []),
+          ]} />
         </div>
       </div>
       
@@ -140,11 +145,7 @@ function NavLink({ href, children, icon, exact = false, badge }: { href: string,
   return (
     <Link
       href={href}
-      className={`relative flex items-center gap-1.5 px-2 py-2 rounded-t font-heading uppercase text-xs font-bold tracking-wide transition-colors whitespace-nowrap border-b-2 [&>svg]:w-3.5 [&>svg]:h-3.5 ${
-        active
-          ? "bg-background text-foreground border-primary"
-          : "text-sidebar-foreground/60 hover:text-white hover:bg-white/10 border-transparent"
-      }`}
+      className={`${TAB_CLASS} ${active ? TAB_ACTIVE : TAB_IDLE}`}
     >
       {icon} {children}
       {badge != null && badge > 0 && (
@@ -153,5 +154,30 @@ function NavLink({ href, children, icon, exact = false, badge }: { href: string,
         </span>
       )}
     </Link>
+  );
+}
+
+const TAB_CLASS = "relative flex items-center gap-1.5 px-2 py-2 rounded-t font-heading uppercase text-xs font-bold tracking-wide transition-colors whitespace-nowrap border-b-2 [&>svg]:w-3.5 [&>svg]:h-3.5";
+const TAB_ACTIVE = "bg-background text-foreground border-primary";
+const TAB_IDLE = "text-sidebar-foreground/60 hover:text-white hover:bg-white/10 border-transparent";
+
+/** The "More" tab: occasional event pages. Shows the open page's name when one of them is open. */
+function MoreTabs({ items }: { items: { href: string; icon: React.ReactNode; label: string }[] }) {
+  const [location, navigate] = useLocation();
+  const current = items.find(i => location === i.href || location.startsWith(i.href + "/"));
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger className={`${TAB_CLASS} ${current ? TAB_ACTIVE : TAB_IDLE}`}>
+        {current ? <>{current.icon} {current.label}</> : "More"}
+        <ChevronDown size={14} aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {items.map(i => (
+          <DropdownMenuItem key={i.href} className="gap-2" onSelect={() => navigate(i.href)}>
+            {i.icon}{i.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

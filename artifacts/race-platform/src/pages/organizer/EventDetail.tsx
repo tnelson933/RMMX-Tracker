@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { StateSelect } from "@/components/ui/StateSelect";
+import { AdvancedSection } from "@/components/organizer/AdvancedSection";
 import { useRoute, useLocation } from "wouter";
 import { usePublicOrigin } from "@/lib/publicOrigin";
 import { EmbedWidgetCard } from "@/components/organizer/EmbedWidgetCard";
@@ -703,17 +704,9 @@ export default function EventDetail() {
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-8">
-      {/* Page header — event name + delete */}
+      {/* Page header — event name (Delete Event is at the bottom of the page) */}
       <div className="flex items-center justify-between">
         <h1 className="font-heading font-bold uppercase tracking-tight text-xl">{event.name}</h1>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 font-heading uppercase tracking-wider"
-          onClick={() => setDeleteConfirmOpen(true)}
-        >
-          <Trash2 size={14} className="mr-1.5" /> Delete Event
-        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -1032,6 +1025,7 @@ export default function EventDetail() {
                       <span className="font-semibold text-foreground">Timing:</span> use RM TrackR loops, RFID readers, or both. Set up your readers in Reader Setup and place them on the event's Course Map; riders need a tag for each kind of reader you use.
                     </div>
 
+                    <AdvancedSection title="Race format & check-in" active={[form.watch("groupRace") && "Group race", form.watch("requireTransponder") && "Transponder required", form.watch("quickCheckinEnabled") && "Quick Check-In"].filter(Boolean) as string[]}>
                     {/* Group race: each registration is a team that shares one result. */}
                     <FormField
                       control={form.control}
@@ -1174,6 +1168,8 @@ export default function EventDetail() {
                         </FormItem>
                       )}
                     />
+
+                    </AdvancedSection>
 
                     {/* Race Classes */}
                     <div className="border-t pt-4">
@@ -1398,6 +1394,7 @@ export default function EventDetail() {
                     </div>
 
                     <div className="space-y-3">
+                      <AdvancedSection title="Rider requirements" active={[form.watch("requireAma") && "AMA #", form.watch("requireClubId") && "Club ID", form.watch("requireWaiver") && "Waiver", form.watch("requireLiabilityWaiver") && "Liability waiver", form.watch("noDuplicateBibs") && "No duplicate bibs"].filter(Boolean) as string[]}>
                       {/* Require AMA# checkbox */}
                       <div className="flex items-center gap-2">
                         <FormField
@@ -1525,6 +1522,8 @@ export default function EventDetail() {
                         );
                       })()}
 
+                      </AdvancedSection>
+
                       {/* Scoring Format dropdown */}
                       <FormField
                         control={form.control}
@@ -1639,6 +1638,7 @@ export default function EventDetail() {
                       />
                     </div>
 
+                    <AdvancedSection title="Early sign-up, rentals & add-ons" active={[watchPaymentEnabled && watchEarlyBirdEnabled && "Early sign-up", watchTransponderRentalEnabled && "Transponder rentals", watchPaymentEnabled && Number(form.watch("rfidStickerFee") || 0) > 0 && "Sticker fee"].filter(Boolean) as string[]}>
                     {/* Early sign-up incentive period */}
                     {stripeReady && watchPaymentEnabled && (
                       <div className="space-y-3 pl-0.5">
@@ -1815,6 +1815,8 @@ export default function EventDetail() {
                       )}
                     </div>
 
+                    </AdvancedSection>
+
                     <div className="border-t pt-4">
                       <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-1.5"><Clock size={12} /> Registration Window</p>
                       <div className="grid grid-cols-2 gap-4">
@@ -1847,6 +1849,7 @@ export default function EventDetail() {
                       </div>
                     </div>
 
+                    <AdvancedSection title="Brand contingencies">
                     {/* Brand Contingencies */}
                     {!isAdmin && (() => {
                       const allKnown = [...new Set([...libraryContingencies, ...editContingencyBrands])];
@@ -1911,6 +1914,8 @@ export default function EventDetail() {
                         </div>
                       );
                     })()}
+
+                    </AdvancedSection>
 
                     {filteredSeriesList.length > 0 && (
                       <div className="border-t pt-4 space-y-1.5">
@@ -2414,6 +2419,18 @@ export default function EventDetail() {
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      {/* Rare and destructive: kept out of the way at the bottom (Hick's law). */}
+      <div className="flex justify-end border-t pt-6">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 font-heading uppercase tracking-wider"
+          onClick={() => setDeleteConfirmOpen(true)}
+        >
+          <Trash2 size={14} className="mr-1.5" /> Delete Event
+        </Button>
       </div>
 
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>

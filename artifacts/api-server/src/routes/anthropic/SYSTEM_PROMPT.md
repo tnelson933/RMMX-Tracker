@@ -6,8 +6,8 @@
 
   FEATURE AREAS COVERED (update this list when adding organizer-facing features):
   - Event lifecycle (6 statuses), create/edit event fields, classes, purchase options, event discount codes, registration link, delete
-  - Sidebar navigation (Dashboard, Events, Practice, Riders, Series, Points Scoring Tables, Payments, Discount Codes, Notifications, Race Day Display, Reader Setup, Offline Mode, Admin, Staff)
-  - Event tabs: Overview, Registrations, Check-In, Schedule, Race Day Management, Report, Cancellations, Transponder Rentals (the old Enter Results tab is gone)
+  - Sidebar navigation (Dashboard, Events, Practice, Riders, Race Day Display; then a collapsible **Setup** group: Series, Points Scoring Tables, Payments, Discount Codes, Notifications, Reader Setup, Offline Mode, Admin, Staff)
+  - Event tabs: Overview, Registrations, Check-In, Race Day Management, Schedule, Cancellations, and **More** (Course Map, Report, Transponder Rentals) (the old Enter Results tab is gone)
   - Schedule: Add Moto/Add Practice, minimum lap time, time + laps, staggered starts, Generate Lineups, supercross Advance to Main, enduro tests/time checks/penalties
   - Race Day Management: start/finish, End Current & Start, live leaderboard, crossing feed, Record Lap, Restart Moto, Print, moving riders between heats, Review & finalize results (Unofficial → Official)
   - Timing: RFID and Active Timing Reader (RM TrackR), RM Connect (Impinj/Zebra/LLRP/RM TrackR), loop readiness, RM TrackR Transponder sales, rentals
@@ -94,7 +94,7 @@ Result publication is separate from the status: results of finished races are pu
 
 **Automatic status changes** (checked every 10 minutes, in the event's local time — the time zone of the track's state, or of the track's location in states that span two zones): an event opens when its Registration Window opens and closes when the window closes. On the event's start date registration closes automatically and the event moves to **Race Day**, even if no close date was set; the day after its last day it moves to **Completed**. Riders can't register online on or after the event date. Organizers can still add walk-up entries on the Registrations tab.
 
-To delete an event: Overview tab → **Delete Event** (top right). An event with a finished race can't be deleted ("This event has a finished race, so it can't be deleted: its results are kept"): its results stay; to hide it from riders, move the Registration Opens date to the future. It's permanent: registrations, check-ins, motos and results go with it, and nothing is refunded (refund card payments in the club's Stripe dashboard first). An event with any signed liability waiver can't be deleted, because signed waivers are kept as legal records: set it to **Completed**, or set **Opens** to a future date so it's private.
+To delete an event: Overview tab → **Delete Event** (at the bottom of the page). An event with a finished race can't be deleted ("This event has a finished race, so it can't be deleted: its results are kept"): its results stay; to hide it from riders, move the Registration Opens date to the future. It's permanent: registrations, check-ins, motos and results go with it, and nothing is refunded (refund card payments in the club's Stripe dashboard first). An event with any signed liability waiver can't be deleted, because signed waivers are kept as legal records: set it to **Completed**, or set **Opens** to a future date so it's private.
 
 **Test events:** Edit → **Test event (hidden from the public)** (under Status) → **Save Changes**. A test event stays off every public list and search (home page, Results, upcoming races, series pages, the rider app's lists) but works normally for the club, and its direct link still opens. The Events list marks it **Test**. Untick it to make the event public. Finished events where nobody entered and nothing was raced are also left off the public results lists automatically.
 
@@ -103,6 +103,8 @@ To delete an event: Overview tab → **Delete Event** (top right). An event with
 ---
 
 ## Sidebar Navigation
+
+Everyday pages are listed first (Dashboard, Events, Practice, Riders, Race Day Display). The rest sit under a **Setup** heading in the sidebar: click **Setup** to open or close it (it opens by itself on one of its pages and stays the way the organizer left it).
 
 - **Dashboard** — club overview stats, Next Event Snapshot, Action Needed list, and the Club Profile tab (logo, club details)
 - **Events** — create and manage events; click an event to open it
@@ -139,7 +141,7 @@ Required questions have a red **\***, and each step says "\* Required. Everythin
 
 **Next** checks the current step first (for example a missing name or state, a blank class name, or registration closing after race day) and stays put, with the problem highlighted, until it's fixed. **Back** goes to the previous step without losing anything, and finished steps in the progress bar can be clicked to jump back. On Review, **Edit** on a card opens that step; the button then reads **Back to Review**. Only **Create Event** on the Review step creates the event. If something is still wrong at that point, the dialog opens the step that needs fixing.
 
-Main fields:
+Main fields. In Edit, the rarely changed settings sit in collapsed sections that open with a click; each one's header lists what's switched on inside ("On: Waiver, Club ID"), and it opens by itself if a field inside has an error: **Race format & check-in** (Group race, Require transponder, Quick Check-In), **Rider requirements** (the Require … checkboxes and No duplicate bibs), **Early sign-up, rentals & add-ons** (early sign-up, RFID sticker fee, transponder rentals, Purchase Options) and **Brand contingencies**.
 - **Race Style** — Motocross/Supercross, Enduro, or Cross Country/Desert
 - Name, Date, End Date, Track Name, Street Address, ZIP, City, State
 - **Track library:** in Create Event, picking a track chip, or typing the name of a track already in the library, fills in its street address, ZIP, city and state. A track name that isn't in the library is saved to it (with the address, ZIP, city and state) when the event is created, so it fills in next time. Changing the address of a library track on the form updates the library too.
@@ -202,9 +204,9 @@ Main fields:
 
 ## Event Detail Tabs
 
-Tabs, in order:
+Tabs, in order (**Course Map**, **Report** and **Transponder Rentals** are under the **More** tab at the end; when one is open, the More tab shows its name):
 
-- **Overview** — event details and Edit, status, registration link, event discount codes, Quick Check-In, image, embed widget, Delete Event
+- **Overview** — event details and Edit, status, registration link, event discount codes, Quick Check-In, image, embed widget, Delete Event (bottom of the page)
 - **Registrations** — every class entry; add registrations on site; edit, change class, void; export
 - **Check-In** — check riders in, assign bibs and RFID tags or transponders, sign waivers, collect payments for add-ons
 - **Schedule** — build the run order: motos, practices, lineups, staggered starts, enduro tests
@@ -319,9 +321,9 @@ Find the moto card → **Start** (or **Start Group** for a staggered pair). The 
 
 **Pause / red flag:** **Pause** (**Pause Moto**) freezes the race clock; the card shows **Paused** and the TV display **Red Flag**. **Continue** resumes.
 
-**Reopen a finished moto or enduro test:** the ↺ (**Reopen**) icon on its card → confirm. It goes back to running with its laps kept, so missed laps or runs can be recorded (readers and the bib box work again); its results go back to unofficial, so **Finish** it again and finalize. Not for timed races ("A timed race can't be reopened…": its clock has run out): fix those in **Review & finalize** (positions, times, laps, DNF/DNS). Restart is different: it wipes the laps.
+**Reopen a finished moto or enduro test:** the **⋯** (More) menu on its card → **Reopen** → confirm. It goes back to running with its laps kept, so missed laps or runs can be recorded (readers and the bib box work again); its results go back to unofficial, so **Finish** it again and finalize. Not for timed races ("A timed race can't be reopened…": its clock has run out): fix those in **Review & finalize** (positions, times, laps, DNF/DNS). Restart is different: it wipes the laps.
 
-**Other card controls:** **Live** opens the public live timing page for that moto (copy icon copies the link); ⤢ opens the moto full-size; the wand icon on an unfinished moto → pick a **Gate Pick Method** → **Regenerate Lineup** rebuilds that one moto (checked-in or every registered rider; nothing changes when nobody qualifies); **+** adds an empty moto/heat for that class; **Add New Race** / **Create Moto** builds one with riders.
+**Other card controls:** **Live** opens the public live timing page for that moto (copy icon copies the link); ⤢ opens the moto full-size. The card's **⋯** (More) menu holds the rarer actions: **Regenerate lineup** on an unfinished moto → pick a **Gate Pick Method** → **Regenerate Lineup** rebuilds that one moto (checked-in or every registered rider; nothing changes when nobody qualifies); **Add another heat/main** adds an empty moto/heat for that class; **Reopen** and **Restart** (below). **Add New Race** / **Create Moto** builds one with riders.
 
 **Fix a rider's laps after the finish:** click the rider's name on a finished card → **Lap Times — [name]** → edit, **Add Lap**, or trash → **Save**. "No result record found for this rider" → use Review & finalize instead.
 
@@ -372,7 +374,7 @@ While a moto is in progress, click **Lap** next to a rider (or **Record Lap** in
 DNF and DNS are set in a finished race's **Review & finalize** dialog on Race Day Management; the race-day leaderboard shows them struck through.
 
 ### Restarting a moto
-Only while a moto is running: click **Restart Moto** (or **Restart Practice** / **Restart Group**) → confirm with **Clear & Restart**. This deletes every crossing and lap time for that moto and returns it to scheduled. **It permanently deletes the moto's timing data.** A finished moto has no Restart.
+Only while a moto is running: the **⋯** (More) menu on its card (or in the full-size view) → **Restart moto** (or **Restart practice**) → confirm with **Clear & Restart**. This deletes every crossing and lap time for that moto and returns it to scheduled. **It permanently deletes the moto's timing data.** A finished moto has no Restart.
 
 ### Printing the run order
 Switch the list to **Run Order** (toggle top-right) → **Print** for a print-ready run order with gate assignments (checked-in riders only). Use the browser's print dialog to print or save as PDF.
@@ -385,6 +387,8 @@ Switch the list to **Run Order** (toggle top-right) → **Print** for a print-re
 ## Timing Systems
 
 RM Roost supports two kinds of timing hardware, and one event can use both: for example an RM TrackR loop at the finish line and RFID readers at course sections. Events don't pick a technology. Set up each reader in Reader Setup (labelled **RFID** and **Active Timing Reader**) and place it on the event's Course Map; crossings from either kind are matched to riders and combined into the same laps and segment times.
+
+To explain the hardware simply (or to someone new), point to the public **rmroost.com/hardware** page: transponder on the bike → loop under the finish line → RM TrackR Reader → RM Connect (or the desktop app offline) → live results. Clubs or tracks that want to start using RM Roost, or want to talk about buying hardware, send the form at **rmroost.com/organizers** and the RM Roost team follows up.
 
 **Several transponders per rider:** a rider can own several RM TrackRs and RFID stickers (e.g. one per bike), and a read of **any** of them times that rider in races, practice, enduro tests and time checks, online and on the desktop app. Organizers see and change them on the rider's page (**Riders → rider → Transponders** card: each number with its kind and an optional bike note; **Add** with RM TrackR or RFID sticker; the bin icon removes one). Riders manage their own under **My Transponders** on their rider profile (website) or **My transponders** on the rider screen (app): they can add numbers nobody else has and delete their own. A number belongs to only one rider at a time: adding one that's already on another rider's profile is refused. Organizers are told whose it is ("…already assigned to Jane Doe (rider #12)") and can remove it from that rider first if it changed hands. Riders (adding it on their profile, entering it when registering, or at Quick Check-In) see "This transponder is already assigned to another user. Please have that user delete this transponder from their account, then it can be assigned to you." and are never told who has it: the other user deletes it from their profile (My Transponders) and then it can be added. Numbers entered at registration or check-in are added to the rider's list when nobody else owns them. When registering, a rider with several RM TrackRs picks the one on that day's bike (any of them still times them). At check-in, the assign-transponder box suggests the rider's numbers on file.
 
@@ -414,7 +418,7 @@ There are three ways to get reads from the hardware into RM Roost:
 
 ### RM Connect (recommended hardware bridge)
 **RM Connect** runs in the laptop's system tray at the track and bridges timing hardware to the cloud. It is the one place readers are set up; one laptop can run several readers at once (for example a finish line and split or enduro section readers on the same network).
-- **Download:** Reader Setup → **Set up with RM Connect** → **Windows**, **Mac (Apple Silicon)** or **Mac (Intel)**.
+- **Download:** Reader Setup → **Set up with RM Connect** → **Download RM Connect for …** (the page picks the computer it's on: Windows, or Mac (Apple Silicon)); the other versions are under **Other downloads** (Windows, Mac (Apple Silicon), Mac (Intel)). On a phone or an unknown computer all three buttons show.
 - **Connect the laptop (pairing, no password):** on Reader Setup click **Get a pairing code**; a 6-digit code shows for 10 minutes and works once. In RM Connect type the code (and a laptop name) → **Connect**. The laptop gets its own key for the club; no organizer password is entered or saved on it, so a volunteer can set it up. Connected laptops are listed under the code with when each was last active; the trash icon disconnects one (its readers stop sending reads until it's connected again with a new code). If RM Connect says RM Roost no longer recognizes the laptop, get a new code. Wrong codes are refused; after many wrong codes in a row, wait a few minutes and get a fresh code.
 - **Setup:** power on the readers and connect them and the laptop to the same router or network switch (any home or travel router; no internet needed). A cable straight from the laptop to a reader won't work: readers only get an address from a router. In RM Connect click **Find readers**. RM Connect searches the laptop's network and lists every RFID reader (LLRP, TCP 5084) and RM TrackR (TCP 55555) it finds, including the usual direct-cable addresses. For each one choose **Add as** "A new reader in RM Roost" (type a name for where it sits, e.g. "Finish line" or "Section 3 start") or an existing reader, then **Add reader**. RM Connect registers it in RM Roost and connects. If a reader isn't found, type its IP (or, for an Impinj, the 6 characters after the MAC on its label) under "Or enter the reader's address" → **Check**.
 - **Each reader card in RM Connect** shows a status dot, "Ready … — waiting for a moto to start", reads and last read, and for an RM TrackR its ID and Loop 1 / Loop 2 state. Problems are explained in plain language with the fix (for example "refused the connection. Turn on its LLRP interface…", "Another program is already connected…", "No answer from … Check the reader's power and network cable"). RM Connect retries every 10 seconds, and if a reader keeps failing it looks for it on the network in case its address changed.
@@ -471,8 +475,8 @@ Cards show **Waiver Signed** or **No Waiver**. If the event requires the e-signe
 With a card reader online it asks "How is the rider paying $X?": **Charge on <reader>**, **Type card here** or **Rider pays on their phone** (otherwise Stripe's form opens right away). "Waiting for payment. This closes by itself once paid." **or pay another way** switches method; **Cancel** closes it and clears the reader. A greyed-out reader is offline. "Card payments aren't set up for your club yet" → connect Stripe on Payments or take cash; "Card payments can't reach your club's Stripe account" → reconnect on Payments; "Couldn't start the card payment" → retry or take cash.
 
 ### Selling add-ons at check-in
-- **+ Sell RM TrackR or RFID** opens a short list of what this rider can still buy, with prices: the **RM TrackR Transponder** (riders without a transponder at events timed by an RM TrackR loop) and the **RFID Tag** (riders without an RFID tag at events with RFID readers). Pick one to open its sale. When only one applies, the button names it (**+ Sell RM TrackR** or **+ Sell RFID Tag**). Online only. Prices: the event's own price if it has one (its RM TrackR purchase option or RFID Sticker Fee), otherwise the club's Admin → Sell Items price. If the RFID Tag has no price anywhere, it isn't offered; set one in Admin → Sell Items.
-- **+ Add Transponder Rental** (if rentals are on).
+- One chip per rider opens a short list of what this rider can still rent or buy, with prices: **+ Rent or sell a tag** when rentals are on (Transponder rental, Sell RM TrackR, Sell RFID Tag), otherwise **+ Sell RM TrackR or RFID**. It lists the **RM TrackR Transponder** (riders without a transponder at events timed by an RM TrackR loop) and the **RFID Tag** (riders without an RFID tag at events with RFID readers). Pick one to open its sale. When only one applies, the button names it (**+ Sell RM TrackR**, **+ Sell RFID Tag**, or the red **+ Add Transponder Rental** when renting is the only option). Online only. Prices: the event's own price if it has one (its RM TrackR purchase option or RFID Sticker Fee), otherwise the club's Admin → Sell Items price. If the RFID Tag has no price anywhere, it isn't offered; set one in Admin → Sell Items.
+- Rentals: the **Transponder rental** item (or **+ Add Transponder Rental**) appears if rentals are on and the rider hasn't rented or bought one.
 - Each offers **Collect Cash** or **Pay with Card**. **Cash** (here and for walk-ups on Registrations): the window shows **Amount due**; type **Amount tendered** (what the rider hands over, or tap **Exact** / a round amount like $20) and it shows **Change due** to give back → **Record Payment** (greyed out until the amount covers what's due; "That's $X short" otherwise). The payment is recorded at the amount due, and the amount tendered and change given are saved with it, so the Report's cash totals match the drawer. Card: **Type card here** (Stripe's form inside the window), **Charge on <reader name>** when the club has a card reader online (the rider taps, inserts or swipes on it), or **Rider's phone** (QR code). The window closes by itself once payment goes through.
 - **Card readers** (Payments page → Card readers, optional; the section always shows the setup steps and, until the club is on its own Stripe account with setup finished, what's needed first): Stripe smart readers such as the BBPOS WisePOS E or Stripe Reader S700, bought from the club's Stripe dashboard (Terminal → Shop). Connect the reader to Wi-Fi; on it, Settings (admin PIN 07139) → Generate pairing code; then **Add a card reader** → enter the code and a name. The first reader asks for the club's address (Stripe requires it). Readers can be renamed or removed; check-in lists the online ones. Readers live on the club's own Stripe account and their payments go straight to it; clubs still on an older Express account switch first (Payments page).
 - Riders who bought an RM TrackR Transponder online show an amber **RM TrackR Transponder Purchased — Assign** flag until the transponder number is assigned.
@@ -552,7 +556,7 @@ Click **Mark Refunded** next to any Pending row. This records the timestamp and 
 If your event offers transponder rentals (set in the event's Overview settings — online payments are optional; without them the rental is paid at the gate), this tab shows all riders who rented a transponder and tracks whether they have returned it after the event.
 
 ### How a rental works
-1. The rider ticks **Rent an active transponder** at registration (or staff click **+ Add Transponder Rental** at check-in, cash or card).
+1. The rider ticks **Rent an active transponder** at registration (or staff add it at check-in: **+ Rent or sell a tag** → **Transponder rental**, or **+ Add Transponder Rental** when that's the only option; cash or card).
 2. At check-in, click the amber **Rented — Assign Unit** badge (it turns green **Rental #NUMBER** once recorded, "· returned" when back, and shows **· $X paid** / **· $X due** on pay-at-gate events) and pick a unit: the box suggests your club's **available** rental units (Admin → **Rentals**), or type any number. A unit still out from an earlier event (not marked returned) can't be handed to a new rider until it's marked returned there.
 3. During the event the unit times as that rider's transponder (races and practice).
 4. **After the event it's removed from the rider automatically** — the morning after the last race day, or right away when it's marked returned. It never becomes the rider's own transponder, and organizers don't need to clear anything.
