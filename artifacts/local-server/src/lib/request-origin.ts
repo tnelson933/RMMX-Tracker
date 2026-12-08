@@ -37,6 +37,32 @@ export function isAllowedBrowserOrigin(origin: string, requestHost: string | und
   );
 }
 
+/**
+ * True when a request's Host header names this server the way a legitimate
+ * caller does: a loopback name (localhost, *.localhost, 127.0.0.1, [::1]) or an
+ * IP address, with any port. A DNS-rebinding page reaches 127.0.0.1 under its
+ * own domain name, so its requests carry that name in Host and are refused.
+ */
+export function isAllowedHostHeader(host: string | undefined): boolean {
+  if (typeof host !== "string" || host === "") return false;
+  let hostname: string;
+  try {
+    hostname = new URL(`http://${host}`).hostname;
+  } catch {
+    return false;
+  }
+  return isLoopbackHost(hostname) || isIpLiteral(hostname);
+}
+
+/** Refuses requests addressed to any other host name (DNS rebinding). Mounted first. */
+export const rejectForeignHost: RequestHandler = (req, res, next) => {
+  if (isAllowedHostHeader(req.headers.host)) {
+    next();
+    return;
+  }
+  res.status(421).json({ error: "This server only answers requests addressed to this computer." });
+};
+
 export function corsOptionsFor(req: Request) {
   const origin = req.headers.origin;
   return {

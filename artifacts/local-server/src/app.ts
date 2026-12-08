@@ -4,12 +4,17 @@ import session from "express-session";
 import path from "path";
 import router from "./routes/index";
 import { initDb } from "./db-init";
-import { corsOptionsFor } from "./lib/request-origin";
+import { corsOptionsFor, rejectForeignHost } from "./lib/request-origin";
 import { CLOUD_URL } from "./lib/cloud-url";
 
 initDb();
 
 const app = express();
+
+// Before anything else: answer only requests addressed to this computer by a
+// loopback name or an IP address, so a web page using DNS rebinding can't
+// drive the race server (or its cloud pass-through) from the timing laptop.
+app.use(rejectForeignHost);
 
 // Only reflect CORS for the app's own origin (the desktop renderer or a LAN
 // device that opened this server) and loopback dev origins. Other web pages in
