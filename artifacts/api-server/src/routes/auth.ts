@@ -6,13 +6,16 @@ import { Router } from "express";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { riderAccountsTable, usersTable, passwordSetupTokensTable, clubsTable } from "@workspace/db";
+import { usersTable, passwordSetupTokensTable, clubsTable } from "@workspace/db";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { sendSetupEmail } from "../lib/email";
 import { resetEmailSendsByAddress, resetEmailSendsByEmail, waitText } from "../lib/emailVerification";
 import { canUseOfflineSync } from "../lib/offlineSyncAccess";
 
 const router = Router();
+
+const ORGANIZER_LOGIN_FAILED =
+  "That email and password don't match an organizer account. Check the spelling and that Caps Lock is off, or use \"Forgot your password?\" below. Riders sign in with Rider Login.";
 
 function getAppUrl(): string {
   if (process.env.APP_URL) return process.env.APP_URL;
@@ -34,14 +37,9 @@ router.post("/auth/login", async (req, res) => {
 
   if (!user) {
     recordFailedLogin(req, "organizer", email);
-    // Point riders who landed on the organizer login to the right place.
-    const [riderAccount] = await db.select({ id: riderAccountsTable.id }).from(riderAccountsTable)
-      .where(eq(riderAccountsTable.email, normalizedEmail));
-    return res.status(401).json({
-      error: riderAccount
-        ? `${normalizedEmail} is a rider account, not an organizer account. Use Rider Login instead.`
-        : `There's no organizer account for ${normalizedEmail}. Check the spelling. Organizer accounts are created by invitation, so ask your club admin to invite you; riders should use Rider Login.`,
-    });
+    // Same answer as a wrong password, so the login can't be used to find out
+    // who has an organizer or rider account (audit S-17).
+    return res.status(401).json({ error: ORGANIZER_LOGIN_FAILED });
   }
 
   if (!user.passwordHash) {
@@ -54,7 +52,7 @@ router.post("/auth/login", async (req, res) => {
   if (!valid) {
     recordFailedLogin(req, "organizer", email);
     return res.status(401).json({
-      error: "That password doesn't match this account. Check that Caps Lock is off, or use \"Forgot your password?\" below to reset it.",
+      error: ORGANIZER_LOGIN_FAILED,
     });
   }
 
