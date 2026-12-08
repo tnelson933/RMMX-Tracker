@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import session from "express-session";
 import path from "path";
+import { randomBytes } from "crypto";
 import router from "./routes/index";
 import { initDb } from "./db-init";
 import { corsOptionsFor, rejectForeignHost } from "./lib/request-origin";
@@ -24,8 +25,11 @@ app.use(cors((req, callback) => callback(null, corsOptionsFor(req))));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// The desktop passes a secret derived for this install. Run on its own without
+// one, the server makes a random secret per run (sign-ins end on restart)
+// rather than a fixed one anyone could use to forge a session (audit S-19).
 const sessionSecret =
-  process.env.SESSION_SECRET ?? "local-race-server-dev-secret";
+  process.env.SESSION_SECRET || randomBytes(32).toString("hex");
 
 app.use(
   session({
