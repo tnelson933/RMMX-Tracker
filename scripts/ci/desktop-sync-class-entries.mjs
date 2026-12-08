@@ -79,7 +79,9 @@ try {
     "INSERT INTO events (id, club_id, name, date, state) VALUES ($1, $2, 'CI Sync National', '2026-08-27', 'CO')",
     [EVENT_ID, CLUB_ID],
   );
-  await db.query("INSERT INTO riders (id, first_name, last_name) VALUES ($1, 'Avery', 'Rider')", [RIDER_ID]);
+  // No rider row here: like a walk-up made on the desktop, the rider reaches the
+  // cloud in the same push as their first entry (desktop-push only accepts
+  // entries for riders tied to the club or created in that push).
 
   const port = await freePort();
   server = spawn(process.execPath, ["--enable-source-maps", apiEntry], {
@@ -105,11 +107,11 @@ try {
     await new Promise((r) => setTimeout(r, 250));
   }
 
-  const push = async (registrations) => {
+  const push = async (registrations, riders) => {
     const res = await fetch(`${base}/clubs/${CLUB_ID}/desktop-push`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${syncToken}` },
-      body: JSON.stringify({ registrations }),
+      body: JSON.stringify(riders ? { riders, registrations } : { registrations }),
     });
     const body = await res.json().catch(() => ({}));
     assert.equal(res.status, 200, `desktop-push answered ${res.status}: ${JSON.stringify(body)}`);
@@ -125,7 +127,7 @@ try {
   )).rows;
 
   // The desktop queues each new entry as it is made, so they arrive in separate pushes.
-  await push([entry(DESKTOP_REG_IDS[0], "250 B", "11")]);
+  await push([entry(DESKTOP_REG_IDS[0], "250 B", "11")], [{ id: RIDER_ID, first_name: "Avery", last_name: "Rider" }]);
   await push([entry(DESKTOP_REG_IDS[1], "450 A", "11")]);
   const afterTwoPushes = await rows();
   assert.deepEqual(

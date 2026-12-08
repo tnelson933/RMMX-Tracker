@@ -26,6 +26,7 @@ import { rejectIfThrottled, recordFailedLogin, clearFailedLogins } from "../lib/
 import { eventDateReached, scheduleShowsEvent } from "../lib/eventStatus";
 import { eventToday } from "@workspace/api-zod";
 import { recordRockyQuestion } from "../lib/rockyUsage";
+import { MAX_TRAINING_PLAN_IMAGES, riderAiQuota } from "../lib/riderAiQuota";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "crypto";
@@ -2725,7 +2726,7 @@ async function generateExerciseImageBuffer(exerciseName: string, equipment: stri
   }
 }
 
-router.post("/rider/training-plan", requireRiderAuth, async (req, res) => {
+router.post("/rider/training-plan", requireRiderAuth, riderAiQuota("training_plan"), async (req, res) => {
   const { goal, durationMinutes, workoutType } = req.body as {
     goal?: string;
     durationMinutes?: number;
@@ -2801,6 +2802,8 @@ Total session time: ${durationMinutes} minutes.`;
       }
     }
 
+    // One picture per exercise costs money; the rest keep their text only.
+    exerciseRefs.splice(MAX_TRAINING_PLAN_IMAGES);
     if (exerciseRefs.length > 0) {
       const imageBuffers = await Promise.allSettled(
         exerciseRefs.map(ref => generateExerciseImageBuffer(ref.name, ref.equipment))
@@ -2832,7 +2835,7 @@ Total session time: ${durationMinutes} minutes.`;
 });
 
 // POST /rider/mechanic-chat — AI mechanic and riding coach conversational agent
-router.post("/rider/mechanic-chat", requireRiderAuth, async (req, res) => {
+router.post("/rider/mechanic-chat", requireRiderAuth, riderAiQuota("mechanic_chat"), async (req, res) => {
   const riderAccountId = (req.session as any).riderAccountId;
   const { messages, riderContext, riderMemory } = req.body;
 
@@ -3367,7 +3370,7 @@ router.delete("/rider/maintenance/:riderId/history/:historyId", requireRiderAuth
 });
 
 // POST /rider/maintenance/:riderId/ai-generate — AI-generate a maintenance schedule for the rider's bike
-router.post("/rider/maintenance/:riderId/ai-generate", requireRiderAuth, async (req, res) => {
+router.post("/rider/maintenance/:riderId/ai-generate", requireRiderAuth, riderAiQuota("maintenance_plan"), async (req, res) => {
   const riderAccountId = (req.session as any).riderAccountId;
   if (!riderAccountId) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
 

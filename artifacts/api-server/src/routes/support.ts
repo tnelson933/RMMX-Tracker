@@ -21,7 +21,7 @@ async function superAdminId(req: any, res: any): Promise<number | null> {
 }
 
 const TOKEN_MESSAGES = {
-  invalid: "This link isn't valid. Open the ticket in RM Roost instead.",
+  invalid: "This link isn't valid or was already used. Open the ticket in RM Roost instead.",
   expired: "This link has expired. Open the ticket in RM Roost instead.",
   already_decided: "This request was already handled.",
 } as const;

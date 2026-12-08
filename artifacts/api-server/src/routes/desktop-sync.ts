@@ -50,6 +50,7 @@ import { queueRaceGasCredits } from "../lib/raceGasCredits";
 import { teamMemberRiderId } from "../lib/teams";
 import { practiceCourseFor, resolveTrackId } from "../lib/trackCourse";
 import { rentalTranspondersTable } from "@workspace/db";
+import { ridersTiedToClub } from "../lib/clubRiderAccess";
 import { newOrgPushContext, ORG_PUSH_CAPABILITY, pushOrgAfterEvents, pushOrgBeforeEvents, usableCategoryId, usableScoringTableId, type OrgPushContext } from "../lib/desktopOrgPush";
 import { rentalsOut } from "./rental-transponders";
 import { recalculateSeriesPoints, scoreMotoPoints } from "./results";
@@ -1088,6 +1089,33 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
     }
     if (motosDeleted > 0) { results["motos_deleted"] = motosDeleted; total += motosDeleted; }
 
+    // ── which riders this push may attach to the club's entries ──────────────
+    // A check-in, registration or tag row may only name a rider already tied to
+    // this club (clubRiderAccess) or a brand-new rider this push creates. An id
+    // that exists in the cloud but belongs elsewhere (an offline id collision, or
+    // a forged id) is refused: otherwise the entry would tie another club's rider
+    // to this club and expose or change their profile.
+    const pushRiderIds = new Set<number>();
+    for (const table of ["checkins", "registrations", "rfid_assignments"]) {
+      for (const row of (payload[table] ?? []) as Array<{ rider_id?: unknown }>) {
+        const id = Number(row?.rider_id);
+        if (Number.isInteger(id) && id > 0) pushRiderIds.add(id);
+      }
+    }
+    const pushTiedRiderIds = await ridersTiedToClub(pushRiderIds, clubId);
+    const newPushRiderIds = new Set<number>();
+    {
+      const payloadRiderIds = ((payload["riders"] ?? []) as Array<{ id?: unknown }>)
+        .map((r) => Number(r?.id)).filter((id) => Number.isInteger(id) && id > 0);
+      if (payloadRiderIds.length) {
+        const existingRows = await tx.select({ id: ridersTable.id }).from(ridersTable)
+          .where(inArray(ridersTable.id, payloadRiderIds));
+        const existingIds = new Set(existingRows.map((r) => r.id));
+        for (const id of payloadRiderIds) if (!existingIds.has(id)) newPushRiderIds.add(id);
+      }
+    }
+    const pushRiderAllowed = (riderId: number) => pushTiedRiderIds.has(riderId) || newPushRiderIds.has(riderId);
+
     // ── checkins ──────────────────────────────────────────────────────────────
     const checkins = (payload["checkins"] ?? []) as Array<{
       id?: unknown;
@@ -1108,6 +1136,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
       if (!eventId || !riderId) { skip("checkins", c, "missing event_id or rider_id"); continue; }
 
       if (!await isClubEvent(eventId)) { skip("checkins", c, "event not found for this club"); continue; }
+      if (!pushRiderAllowed(riderId)) { skip("checkins", c, "rider not linked to this club"); continue; }
 
       const [existing] = await tx
         .select({ id: checkinsTable.id })
@@ -1219,8 +1248,11 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
         // New rider — insert with the client-provided ID.
         // ON CONFLICT DO NOTHING guards against the rare race condition where
         // another transaction inserts the same rider ID concurrently.
+        // The club whose desktop created the rider owns them (as /clubs/:id/sync
+        // does), so they stay on its roster even with no entry left.
         await tx.insert(ridersTable).values({
           id:         riderId,
+          clubId,
           firstName:  r.first_name  != null ? String(r.first_name)  : "",
           lastName:   r.last_name   != null ? String(r.last_name)   : "",
           rfidNumber: r.rfid_number != null ? String(r.rfid_number) : null,
@@ -1300,6 +1332,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
       if (!eventId || !riderId) { skip("registrations", r, "missing event_id or rider_id"); continue; }
 
       if (!await isClubEvent(eventId)) { skip("registrations", r, "event not found for this club"); continue; }
+      if (!pushRiderAllowed(riderId)) { skip("registrations", r, "rider not linked to this club"); continue; }
 
       // Registration rows are class entries: match the pushed row by id when it
       // is this event's row for this rider, otherwise fall back to (event, rider,
@@ -1485,6 +1518,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
       if (!riderId || !eventId || !rfidNumber) { skip("rfid_assignments", a, "missing rider_id, event_id or rfid_number"); continue; }
 
       if (!await isClubEvent(eventId)) { skip("rfid_assignments", a, "event not found for this club"); continue; }
+      if (!pushRiderAllowed(riderId)) { skip("rfid_assignments", a, "rider not linked to this club"); continue; }
 
       const [existing] = await tx
         .select({ id: rfidAssignmentsTable.id })
