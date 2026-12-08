@@ -51,6 +51,8 @@ const STAFF_RULES: RouteRule[] = [
   // ── Event-nested organizer data: requires events (NOT gate_schedule) ───────
   // These MUST come before the general ^/events rule so that the broad
   // gate_schedule-read rule does not accidentally match these sub-paths.
+  // Comp codes can be 100% off entries: they need Discount Codes, not just Events (audit S-12).
+  { pattern: /^\/events\/\d+\/comp-codes/, permissions: ["discount_codes"] },
   { pattern: /^\/events\/\d+\/registrations/, permissions: ["events"] },
   { pattern: /^\/events\/\d+\/checkins/, permissions: ["events"] },
   { pattern: /^\/events\/\d+\/results/, permissions: ["events"] },
