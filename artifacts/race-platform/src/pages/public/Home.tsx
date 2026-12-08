@@ -25,6 +25,7 @@ import { useUserLocation } from "@/hooks/useUserLocation";
 import { haversineDistance } from "@/lib/haversine";
 import { STATE_CENTROIDS, normalizeState } from "@/lib/stateCentroids";
 import { markMorphSource } from "@/lib/viewTransition";
+import { HeroRoost } from "@/components/public/HeroRoost";
 
 const FALLBACK_TAG = "desktop-v1.0.111";
 const FALLBACK_BASE = `https://github.com/tnelson933/RMMX-Tracker/releases/download/${FALLBACK_TAG}`;
@@ -416,14 +417,9 @@ export default function Home() {
 
   return (
     <div className="flex flex-col gap-12 sm:gap-14 pb-16">
-      {/* Hero — brand charcoal with topo texture and red rule. Kept short on phones so races show above the fold. */}
-      <section className="relative overflow-hidden bg-[#242424] text-white border-b-[3px] border-primary">
-        <div
-          aria-hidden
-          className="absolute inset-0 opacity-[0.18] mix-blend-screen bg-cover bg-center"
-          style={{ backgroundImage: `url(${import.meta.env.BASE_URL}brand/topo.jpg)` }}
-        />
-        <div className="container mx-auto px-4 relative z-10 py-7 sm:py-14">
+      {/* Hero — motocross video behind the headline (HeroRoost). Kept short on phones so races show above the fold. */}
+      <HeroRoost>
+        <div className="container mx-auto px-4 py-9 sm:py-20 lg:py-28">
           <div className="max-w-3xl">
             <div className="flex items-center gap-3 mb-3 sm:mb-5">
               <span className="w-[6px] self-stretch bg-primary -skew-x-[18deg]" aria-hidden />
@@ -452,7 +448,7 @@ export default function Home() {
             </div>
           </div>
         </div>
-      </section>
+      </HeroRoost>
 
       {/* Search across today, upcoming and results */}
       <div className="container mx-auto px-4 -mb-4 sm:-mb-6">
