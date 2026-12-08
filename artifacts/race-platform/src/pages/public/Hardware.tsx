@@ -1,34 +1,17 @@
 import { Link } from "wouter";
 import { ChevronRight, CloudOff, Download, Monitor, Smartphone, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  BikeArt, HardwareFlow, LaptopArt, LoopArt, PhoneArt, PhotoSlot, ReaderArt,
-} from "@/components/public/HardwareArt";
+import { HardwareFlow, HardwareImage } from "@/components/public/HardwareArt";
 
 /**
  * /hardware: how RM Roost timing hardware works, in plain words. RM TrackR is
  * the hardware this page is about; RFID stickers get one line at the end. Wording stays
- * vendor-neutral (no third-party timing brands).
+ * vendor-neutral (no third-party timing brands). Pictures: components/public/HardwareArt.tsx.
  */
-
-// PHOTO SLOTS: when the owner supplies real hardware photos, put them in
-// race-platform/public/hardware/ and set the paths here (e.g. "/hardware/transponder.jpg").
-// Until then each slot shows the drawing as a finished panel.
-const HARDWARE_PHOTOS: Record<"transponder" | "loop" | "reader" | "connect" | "live", string | null> = {
-  transponder: null,
-  loop: null,
-  reader: null,
-  connect: null,
-  live: null,
-};
-const photo = (k: keyof typeof HARDWARE_PHOTOS) => {
-  const p = HARDWARE_PHOTOS[k];
-  return p ? `${import.meta.env.BASE_URL}${p.replace(/^\//, "")}` : null;
-};
 
 const PARTS = [
   {
-    key: "transponder" as const, Art: BikeArt, step: 1, title: "RM TrackR active transponder",
+    key: "transponder" as const, step: 1, title: "RM TrackR active transponder",
     alt: "RM TrackR active transponder mounted on a dirt bike",
     body: [
       "A small active transponder mounted on the bike, usually on the front fork. Active means it has its own power and sends its own signal, so every pass is picked up at full race speed, in the mud and in a tight pack.",
@@ -37,7 +20,7 @@ const PARTS = [
     ],
   },
   {
-    key: "loop" as const, Art: LoopArt, step: 2, title: "Timing loop at the finish line",
+    key: "loop" as const, step: 2, title: "Timing loop at the finish line",
     alt: "Timing loop cable buried under the finish line",
     body: [
       "A cable laid across the track, just under the dirt at the finish line. It creates a detection field: every time a transponder passes over it, the reader hears it.",
@@ -45,7 +28,7 @@ const PARTS = [
     ],
   },
   {
-    key: "reader" as const, Art: ReaderArt, step: 3, title: "RM TrackR Reader",
+    key: "reader" as const, step: 3, title: "RM TrackR Reader",
     alt: "RM TrackR Reader box at the side of the track",
     body: [
       "The box at the side of the track that the loops plug into. It hears each RM TrackR as it crosses and records which one it was and the exact time.",
@@ -53,7 +36,7 @@ const PARTS = [
     ],
   },
   {
-    key: "connect" as const, Art: LaptopArt, step: 4, title: "RM Connect on a laptop",
+    key: "connect" as const, step: 4, title: "RM Connect on a laptop",
     alt: "Laptop at the track running RM Connect",
     body: [
       "RM Connect is a free app for a laptop at the track. It pairs with your club once, finds the reader, and sends every crossing to RM Roost as it happens.",
@@ -61,7 +44,7 @@ const PARTS = [
     ],
   },
   {
-    key: "live" as const, Art: PhoneArt, step: 5, title: "Live results everywhere",
+    key: "live" as const, step: 5, title: "Live results everywhere",
     alt: "Phone showing live race positions",
     body: [
       "Laps, positions and gaps update live on the RM Roost website, the free rider app, the announcer screen and any TV at the track.",
@@ -96,9 +79,9 @@ export default function Hardware() {
 
       {/* Each part */}
       <section className="container mx-auto px-4 mt-14 space-y-12" aria-label="Each piece of hardware">
-        {PARTS.map(({ key, Art, step, title, alt, body }, i) => (
+        {PARTS.map(({ key, step, title, alt, body }, i) => (
           <article key={key} className={`grid md:grid-cols-2 gap-6 md:gap-10 items-center ${i % 2 ? "md:[&>*:first-child]:order-2" : ""}`}>
-            <PhotoSlot src={photo(key)} alt={alt} Art={Art} />
+            <HardwareImage k={key} alt={alt} />
             <div>
               <div className="font-heading font-bold uppercase text-sm tracking-[2px] text-primary">Step {step}</div>
               <h3 className="font-heading font-extrabold uppercase text-[24px] sm:text-[28px] text-[#242424] leading-tight mt-1 text-balance">{title}</h3>
