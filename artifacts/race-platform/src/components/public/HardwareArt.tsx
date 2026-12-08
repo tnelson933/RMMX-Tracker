@@ -3,13 +3,14 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 /**
  * Pictures of the timing hardware for the public /hardware and /organizers
  * pages. The owner supplied the images (2026-12-08). Each is a 4:3 WebP in
- * race-platform/public/hardware/: `<key>.webp` (1152 × 864) for the large
+ * race-platform/public/hardware-images/: `<key>.webp` (1152 × 864) for the large
  * pictures and `<key>-sm.webp` (480 × 360) for the step strip. To change a
- * picture, replace both files with the same names.
+ * picture, replace both files with the same names. (Not public/hardware/: a
+ * folder named like the /hardware page makes the server redirect the page.)
  */
 export type HardwareKey = "transponder" | "loop" | "reader" | "connect" | "live";
 
-const src = (key: HardwareKey, small = false) => `${import.meta.env.BASE_URL}hardware/${key}${small ? "-sm" : ""}.webp`;
+const src = (key: HardwareKey, small = false) => `${import.meta.env.BASE_URL}hardware-images/${key}${small ? "-sm" : ""}.webp`;
 
 /** A hardware picture at 4:3, on a white panel (the images have white backgrounds). */
 export function HardwareImage({ k, alt }: { k: HardwareKey; alt: string }) {
