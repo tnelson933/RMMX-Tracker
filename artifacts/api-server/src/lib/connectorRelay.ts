@@ -145,7 +145,8 @@ export function getConnectorStatus(clubId: number): ConnectorStatus[] {
 }
 
 export function attachConnectorWebSocket(httpServer: Server): void {
-  const wss = new WebSocketServer({ noServer: true });
+  // Room for a large offline crossing flush; far below ws's 100 MiB default.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
 
   httpServer.on("upgrade", (req: IncomingMessage, socket, head) => {
     const url = req.url ?? "";

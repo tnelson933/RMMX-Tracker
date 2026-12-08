@@ -47,6 +47,7 @@ process environment or add a reviewed development-only loader.
 | `AI_INTEGRATIONS_ANTHROPIC_API_KEY` | Current managed proxy credential; not a portable direct Anthropic key |
 | `AI_INTEGRATIONS_OPENAI_BASE_URL` | Current OpenAI-compatible proxy base |
 | `AI_INTEGRATIONS_OPENAI_API_KEY` | Current managed OpenAI proxy credential |
+| `RIDER_AI_DAILY_GLOBAL_LIMIT` | Optional. Rider app AI questions (coach chat, training and maintenance plans) allowed per 24 hours across all riders; default 3000. Per-account daily limits are in `lib/riderAiQuota.ts` |
 
 Server-side AI variables must never become `VITE_*` or `EXPO_PUBLIC_*`.
 A Claude programming subscription does not automatically replace the running

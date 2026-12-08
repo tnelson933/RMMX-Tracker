@@ -406,8 +406,12 @@ async function alertOwner(t: SupportTicket, fixToken: string | null, smsCode: st
 
 /** Can this emailed fix token decide the ticket's proposed fix? */
 export function checkFixToken(t: SupportTicket, token: string | null | undefined, now = new Date()): "ok" | "invalid" | "expired" | "already_decided" {
-  if (t.fixStatus !== "awaiting_approval") return "already_decided";
-  return checkApprovalToken({ status: "open", approvalTokenHash: t.fixTokenHash, approvalTokenExpiresAt: t.fixTokenExpiresAt }, token, now);
+  // Token first (public route): checkApprovalToken verifies it before any status answer.
+  return checkApprovalToken({
+    status: t.fixStatus === "awaiting_approval" ? "open" : "decided",
+    approvalTokenHash: t.fixTokenHash,
+    approvalTokenExpiresAt: t.fixTokenExpiresAt,
+  }, token, now);
 }
 
 /** Apply or decline the proposed fix, once. */

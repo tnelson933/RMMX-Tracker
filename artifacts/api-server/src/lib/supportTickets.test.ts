@@ -22,9 +22,22 @@ test("only the right, unexpired token decides an open ticket, once", () => {
   assert.equal(checkApprovalToken(open, "", now), "invalid");
   assert.equal(checkApprovalToken(open, null, now), "invalid");
   assert.equal(checkApprovalToken(open, token, new Date(expiresAt.getTime() + 1)), "expired");
-  // Deciding clears the hash; a second use is reported as already handled.
-  assert.equal(checkApprovalToken({ status: "approved", approvalTokenHash: null, approvalTokenExpiresAt: null }, token, now), "already_decided");
+  // Deciding clears the hash, so the old link is simply invalid.
+  assert.equal(checkApprovalToken({ status: "approved", approvalTokenHash: null, approvalTokenExpiresAt: null }, token, now), "invalid");
   assert.equal(checkApprovalToken({ ...open, approvalTokenHash: null }, token, now), "invalid");
+  // A matching token on a ticket that is no longer open is reported as handled.
+  assert.equal(checkApprovalToken({ ...open, status: "approved" }, token, now), "already_decided");
+});
+
+test("a decided ticket never answers anything but invalid to a wrong token (public route)", () => {
+  const now = new Date("2026-10-29T12:00:00Z");
+  const { hash, expiresAt } = newApprovalToken(now);
+  for (const status of ["approved", "declined", "resolved", "investigating"]) {
+    const t = { status, approvalTokenHash: hash, approvalTokenExpiresAt: expiresAt };
+    assert.equal(checkApprovalToken(t, "guess", now), "invalid", status);
+    assert.equal(checkApprovalToken(t, "", now), "invalid", status);
+    assert.equal(checkApprovalToken({ ...t, approvalTokenHash: null }, "guess", now), "invalid", status);
+  }
 });
 
 test("a club can send 5 tickets a day", () => {

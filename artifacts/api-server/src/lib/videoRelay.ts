@@ -187,7 +187,8 @@ export function onCameraStarted(listener: StartListener): void {
 // ── WebSocket plumbing ──────────────────────────────────────────────────────
 
 export function attachVideoWebSocket(httpServer: Server) {
-  const wss = new WebSocketServer({ noServer: true });
+  // Above MAX_GOP_BYTES so a whole keyframe group fits; far below ws's 100 MiB default.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
 
   httpServer.on("upgrade", (req: IncomingMessage, socket, head) => {
     const url = new URL(req.url ?? "", "http://relay");

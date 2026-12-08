@@ -1,8 +1,9 @@
 import { Router } from "express";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { replaceRiderTransponders, type SyncedTransponder } from "../lib/riderTransponders";
 import { db } from "@workspace/db";
 import { resolveSyncUser } from "../lib/offlineSyncAccess";
+import { ridersTiedToClub } from "../lib/clubRiderAccess";
 import {
   usersTable,
   eventsTable,
@@ -124,6 +125,8 @@ router.post("/clubs/:clubId/sync", async (req, res) => {
     registrationsInserted: 0,
     ridersUpdated:         0,
     skipped:               0,
+    /** Rows refused because their rider isn't tied to this club (see clubRiderAccess). */
+    refusedRiderIds:       [] as number[],
     /** Transponders the desktop added that another rider already owns (left with them). */
     transponderConflicts:  [] as Array<{ riderId: number; number: string; ownerRiderId: number }>,
   };
@@ -152,6 +155,10 @@ router.post("/clubs/:clubId/sync", async (req, res) => {
     }
   }
 
+  // The watermarks only say which rows the desktop got from the cloud. They come
+  // from the client, so every id-based UPDATE below is also scoped to this club's
+  // events (or, for event-less tag rows, to a rider tied to this club): a forged
+  // watermark can never reach another club's rows.
   const checkinWatermark      = watermarks["checkins"]          ?? 0;
   const rfidWatermark         = watermarks["rfid_assignments"]   ?? 0;
   const registrationWatermark = watermarks["registrations"]      ?? 0;
@@ -207,6 +214,15 @@ router.post("/clubs/:clubId/sync", async (req, res) => {
           supplied[field] = r[field];
         }
       }
+      if (cloudId && supplied.email !== undefined) {
+        // Email is the rider profile ownership key (riderAccess.ts). As on
+        // PATCH /riders/:id, only the club that added the rider may change it.
+        const [existing] = await tx.select({ email: ridersTable.email, clubId: ridersTable.clubId })
+          .from(ridersTable).where(eq(ridersTable.id, cloudId));
+        const current = (existing?.email ?? "").trim().toLowerCase();
+        const next = (supplied.email == null ? "" : String(supplied.email)).trim().toLowerCase();
+        if (existing && existing.clubId !== clubId && next !== current) delete supplied.email;
+      }
       if (cloudId) {
         // Empty strings and nulls are intentional profile edits; only omitted
         // fields are excluded from the update.
@@ -235,9 +251,28 @@ router.post("/clubs/:clubId/sync", async (req, res) => {
     }
     const cloudRiderId = (id: number) => resolvedRiderIds.get(id) ?? id;
 
+    // Every check-in, tag and registration must be for a rider this club may act
+    // on: one resolved or created by this sync, or one already tied to the club.
+    // Otherwise a numeric id (an unmapped local id, or a forged one) could attach
+    // another club's rider to this club and expose or change their profile.
+    const syncedRiderIds = new Set(resolvedRiderIds.values());
+    const otherRiderIds = new Set<number>();
+    for (const row of [...checkins, ...rfidAssignments, ...registrations]) {
+      const id = cloudRiderId(Number(row.riderId));
+      if (!syncedRiderIds.has(id)) otherRiderIds.add(id);
+    }
+    const tiedRiderIds = await ridersTiedToClub(otherRiderIds, clubId);
+    const riderAllowed = (id: number) => syncedRiderIds.has(id) || tiedRiderIds.has(id);
+    const refuse = (riderId: number) => {
+      results.skipped++;
+      if (!results.refusedRiderIds.includes(riderId)) results.refusedRiderIds.push(riderId);
+    };
+
     // ── Checkins ──────────────────────────────────────────────────────────────
     for (const c of checkins) {
       c.riderId = cloudRiderId(Number(c.riderId));
+      if (!c.eventId) { results.skipped++; continue; }
+      if (!riderAllowed(c.riderId)) { refuse(c.riderId); continue; }
       const checkedIn  = Boolean(c.checkedIn);
       const rfidLinked = Boolean(c.rfidLinked);
       const checkedInAt = c.checkedInAt ? new Date(c.checkedInAt) : null;
@@ -253,7 +288,7 @@ router.post("/clubs/:clubId/sync", async (req, res) => {
             rfidLinked,
             bibNumber:  c.bibNumber  ?? null,
           })
-          .where(eq(checkinsTable.id, c.id));
+          .where(and(eq(checkinsTable.id, c.id), eq(checkinsTable.eventId, c.eventId)));
         results.checkinsUpdated++;
       } else {
         // Locally-created row — find by natural key, then INSERT or UPDATE
@@ -299,12 +334,16 @@ router.post("/clubs/:clubId/sync", async (req, res) => {
     // Always upsert by natural key (rider_id, event_id) — avoids ID conflicts
     for (const r of rfidAssignments) {
       r.riderId = cloudRiderId(Number(r.riderId));
+      if (!riderAllowed(r.riderId)) { refuse(r.riderId); continue; }
       if (r.id <= rfidWatermark) {
-        // Cloud-originated — UPDATE rfid_number by id
+        // Cloud-originated — UPDATE rfid_number by id, within this club's event
+        // (or, with no event, only the same allowed rider's row).
         await tx
           .update(rfidAssignmentsTable)
           .set({ rfidNumber: r.rfidNumber })
-          .where(eq(rfidAssignmentsTable.id, r.id));
+          .where(r.eventId != null
+            ? and(eq(rfidAssignmentsTable.id, r.id), eq(rfidAssignmentsTable.eventId, r.eventId))
+            : and(eq(rfidAssignmentsTable.id, r.id), isNull(rfidAssignmentsTable.eventId), eq(rfidAssignmentsTable.riderId, r.riderId)));
         results.rfidUpserted++;
       } else {
         // Locally-created — find by (rider_id, event_id), INSERT or UPDATE
@@ -340,6 +379,8 @@ router.post("/clubs/:clubId/sync", async (req, res) => {
     // ── Registrations ─────────────────────────────────────────────────────────
     for (const r of registrations) {
       r.riderId = cloudRiderId(Number(r.riderId));
+      if (!r.eventId) { results.skipped++; continue; }
+      if (!riderAllowed(r.riderId)) { refuse(r.riderId); continue; }
       if (r.id <= registrationWatermark) {
         // Cloud-originated — UPDATE only race-day fields (bib + status)
         await tx

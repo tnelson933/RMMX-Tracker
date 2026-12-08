@@ -31,17 +31,27 @@ export function newApprovalToken(now = new Date()): { token: string; hash: strin
   return { token, hash: hashApprovalToken(token), expiresAt: new Date(now.getTime() + APPROVAL_TOKEN_TTL_MS) };
 }
 
-/** Can this emailed token decide the ticket? */
+/** Does this token match the stored hash? (Timing-safe; false when either is missing.) */
+export function approvalTokenMatches(storedHash: string | null | undefined, token: string | null | undefined): boolean {
+  if (!token || !storedHash) return false;
+  const given = Buffer.from(hashApprovalToken(token), "hex");
+  const stored = Buffer.from(storedHash, "hex");
+  return given.length === stored.length && timingSafeEqual(given, stored);
+}
+
+/**
+ * Can this emailed token decide the ticket?
+ * The token is checked FIRST: the emailed-link route is public, so every answer
+ * other than "invalid" lets the caller see the ticket. A decided ticket's hash is
+ * cleared, so its old link answers "invalid" too.
+ */
 export function checkApprovalToken(
   ticket: Pick<SupportTicket, "status" | "approvalTokenHash" | "approvalTokenExpiresAt">,
   token: string | null | undefined,
   now = new Date(),
 ): "ok" | "invalid" | "expired" | "already_decided" {
+  if (!approvalTokenMatches(ticket.approvalTokenHash, token)) return "invalid";
   if (ticket.status !== "open") return "already_decided";
-  if (!token || !ticket.approvalTokenHash) return "invalid";
-  const given = Buffer.from(hashApprovalToken(token), "hex");
-  const stored = Buffer.from(ticket.approvalTokenHash, "hex");
-  if (given.length !== stored.length || !timingSafeEqual(given, stored)) return "invalid";
   if (!ticket.approvalTokenExpiresAt || ticket.approvalTokenExpiresAt.getTime() < now.getTime()) return "expired";
   return "ok";
 }

@@ -248,7 +248,7 @@ importers:
         version: 2.5.0
       openai:
         specifier: ^6.41.0
-        version: 6.41.0(ws@8.21.0)(zod@4.6.7)
+        version: 6.41.0(ws@8.23.1)(zod@4.6.7)
       pino:
         specifier: ^9.14.0
         version: 9.14.0
@@ -259,8 +259,8 @@ importers:
         specifier: ^17.7.0
         version: 17.7.0
       ws:
-        specifier: ^8.21.0
-        version: 8.21.0
+        specifier: ^8.23.1
+        version: 8.23.1
     devDependencies:
       '@types/connect-pg-simple':
         specifier: ^7.0.3
@@ -1104,7 +1104,7 @@ importers:
     dependencies:
       openai:
         specifier: ^6.27.0
-        version: 6.41.0(ws@8.21.3)(zod@4.6.7)
+        version: 6.41.0(ws@8.23.1)(zod@4.6.7)
       p-limit:
         specifier: ^7.3.0
         version: 7.3.0
@@ -9365,6 +9365,18 @@ packages:
       utf-8-validate:
         optional: true
 
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xcode@3.0.1:
     resolution: {integrity: sha512-kCz5k7J7XbJtjABOvkc5lJmkiDh8VhjVCGNiqdKCscmVpdVUpEAyXv1xmCLkQJ5dsHqx3IPO4XW+NTDhU/fatA==}
     engines: {node: '>=10.0.0'}
@@ -17114,14 +17126,9 @@ snapshots:
       is-docker: 2.2.1
       is-wsl: 2.2.0
 
-  openai@6.41.0(ws@8.21.0)(zod@4.6.7):
+  openai@6.41.0(ws@8.23.1)(zod@4.6.7):
     optionalDependencies:
-      ws: 8.21.0
-      zod: 4.6.7
-
-  openai@6.41.0(ws@8.21.3)(zod@4.6.7):
-    optionalDependencies:
-      ws: 8.21.3
+      ws: 8.23.1
       zod: 4.6.7
 
   ora@3.4.0:
@@ -18489,7 +18496,7 @@ snapshots:
       pg: 8.20.0
       pg-node-migrations: 0.0.8
       stripe: 22.5.0(@types/node@25.6.2)
-      ws: 8.21.0
+      ws: 8.21.3
       yesql: 7.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -19260,6 +19267,8 @@ snapshots:
   ws@8.21.1: {}
 
   ws@8.21.3: {}
+
+  ws@8.23.1: {}
 
   xcode@3.0.1:
     dependencies:

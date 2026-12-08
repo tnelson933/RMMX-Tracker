@@ -27,3 +27,14 @@ test("a fix token works once, only while the fix awaits approval", () => {
   assert.equal(checkFixToken(t, token, new Date(expiresAt.getTime() + 1)), "expired");
   assert.equal(checkFixToken({ ...t, fixStatus: "applied" }, token, now), "already_decided");
 });
+
+test("a fix that isn't awaiting approval answers invalid to a wrong or missing token", () => {
+  const now = new Date("2026-10-29T12:00:00Z");
+  const { hash, expiresAt } = newApprovalToken(now);
+  for (const fixStatus of [null, "applied", "declined", "applying", "failed"]) {
+    const t = { fixStatus, fixTokenHash: hash, fixTokenExpiresAt: expiresAt } as any;
+    assert.equal(checkFixToken(t, "guess", now), "invalid", String(fixStatus));
+    assert.equal(checkFixToken(t, "", now), "invalid", String(fixStatus));
+    assert.equal(checkFixToken({ ...t, fixTokenHash: null }, "guess", now), "invalid", String(fixStatus));
+  }
+});
