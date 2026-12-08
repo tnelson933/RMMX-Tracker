@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { waiverSignLimit } from "../lib/routeLimits";
 import { createHash } from "crypto";
 import { db } from "@workspace/db";
 import { eventsTable, clubSettingsTable, liabilityWaiverSignaturesTable, usersTable, ridersTable, registrationsTable } from "@workspace/db";
@@ -12,7 +13,7 @@ const router = Router();
 
 // POST /api/public/events/:eventId/liability-waiver/sign
 // Public — no auth required. Creates a tamper-evident e-signature record.
-router.post("/public/events/:eventId/liability-waiver/sign", async (req, res) => {
+router.post("/public/events/:eventId/liability-waiver/sign", waiverSignLimit, async (req, res) => {
   const eventId = Number(req.params.eventId);
   const { signerName, signerEmail, consentToEsign, signerType, minorRiderName, registrationId } = req.body;
 

@@ -1,4 +1,5 @@
 import { eventToday } from "@workspace/api-zod";
+import { publicRegistrationLimit } from "../lib/routeLimits";
 import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { rentalsOut } from "./rental-transponders";
 import { releaseRentalLink, rentalExpiry } from "../lib/rentalTransponders";
@@ -1562,7 +1563,7 @@ router.get("/public/events/:eventId/register-info", async (req, res) => {
 });
 
 // ── Public: self-service rider registration ───────────────────────────────────
-router.post("/public/events/:eventId/register", async (req, res) => {
+router.post("/public/events/:eventId/register", publicRegistrationLimit, async (req, res) => {
   const eventId = Number(req.params.eventId);
   const { firstName, lastName, email, phone, dateOfBirth, emergencyContact, emergencyPhone, hometown, homeState, streetAddress, city, zip, raceClass, bibNumber, amaNumber, clubIdNumber, statsEmailOptIn, sponsors, rentTransponder, myLapsTransponderNumber, selectedPurchaseOptions, compCode, waiverAcknowledgedAt, purchaseRfidSticker, riderId: hintedRiderId } = req.body;
 

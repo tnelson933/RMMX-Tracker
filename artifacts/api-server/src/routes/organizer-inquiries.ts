@@ -1,4 +1,5 @@
 import { Router, type Request } from "express";
+import { clientAddress } from "../lib/clientAddress";
 import { db, organizerInquiriesTable, usersTable } from "@workspace/db";
 import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import {
@@ -23,8 +24,7 @@ const PER_EMAIL_PER_DAY = 3;
 
 /** Rate-limit key only (never stored or logged). */
 function clientKey(req: Request): string {
-  const cf = req.headers["cf-connecting-ip"];
-  return `${req.ip ?? "unknown"}|${typeof cf === "string" ? cf.trim() : ""}`;
+  return clientAddress(req);
 }
 
 /** Public: send an inquiry. Super admins are emailed; a failed email never fails the inquiry. */

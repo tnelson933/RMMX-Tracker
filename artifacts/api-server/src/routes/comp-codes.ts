@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { compCodeCheckLimit } from "../lib/routeLimits";
 import { db } from "@workspace/db";
 import { compCodesTable, eventsTable, ridersTable, clubsTable, registrationsTable } from "@workspace/db";
 import { eq, and, isNull, sql } from "drizzle-orm";
@@ -196,7 +197,7 @@ function validateCodeRow(
 }
 
 // ── Public: validate discount code ───────────────────────────────────────────
-router.post("/public/events/:eventId/validate-comp-code", async (req, res) => {
+router.post("/public/events/:eventId/validate-comp-code", compCodeCheckLimit, async (req, res) => {
   const eventId = Number(req.params.eventId);
   const { code } = req.body;
   if (!code) return res.status(400).json({ error: "Enter a code." });

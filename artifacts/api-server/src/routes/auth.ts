@@ -1,4 +1,5 @@
 import { rejectIfThrottled, recordFailedLogin, clearFailedLogins } from "../lib/loginThrottle";
+import { clientAddress } from "../lib/clientAddress";
 import { endUserSessions, regenerateSession, secretForms, storedSecret } from "../lib/accountSecurity";
 import { mirrorInfo } from "./admin-mirror";
 import { Router } from "express";
@@ -147,8 +148,7 @@ router.post("/auth/request-setup", async (req, res) => {
 
   // Limited per email (1 a minute, 5 an hour) and per caller, counted whether or
   // not the account exists, so it can't flood an inbox or reveal who has one.
-  const cf = req.headers["cf-connecting-ip"];
-  const caller = `${req.ip ?? "unknown"}|${typeof cf === "string" ? cf.trim() : ""}`;
+  const caller = clientAddress(req);
   const waitMs = Math.max(resetEmailSendsByAddress.waitMs(caller), resetEmailSendsByEmail.waitMs(`organizer:${trimmed}`));
   if (waitMs > 0) {
     res.setHeader("Retry-After", String(Math.ceil(waitMs / 1000)));

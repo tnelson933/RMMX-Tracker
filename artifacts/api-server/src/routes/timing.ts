@@ -1,4 +1,5 @@
 import { teamTagRider, teamNamesByRider } from "../lib/teams";
+import { announcerSpeechLimit } from "../lib/routeLimits";
 import { gateTrackrRead } from "../lib/trackrRegistry";
 import { riderIdForTransponder } from "../lib/riderTransponders";
 import { Router } from "express";
@@ -2576,7 +2577,7 @@ export async function resetSharedAnnouncer(motoId: number) {
 }
 
 // POST /timing/announce-moto-start — hype intro when organizer starts a moto
-router.post("/timing/announce-moto-start", async (req, res) => {
+router.post("/timing/announce-moto-start", announcerSpeechLimit, async (req, res) => {
   try {
     const { motoName, motoType, raceClass, lineup } = req.body as {
       motoName: string;
@@ -2612,7 +2613,7 @@ router.post("/timing/announce-moto-start", async (req, res) => {
 });
 
 // POST /timing/announce — generate AI voice announcement for current leaderboard
-router.post("/timing/announce", async (req, res) => {
+router.post("/timing/announce", announcerSpeechLimit, async (req, res) => {
   try {
     const {
       lapCompleted,

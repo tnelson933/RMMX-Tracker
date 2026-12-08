@@ -1,4 +1,5 @@
 import { Router, type Request } from "express";
+import { clientAddress } from "../lib/clientAddress";
 import { logger } from "../lib/logger";
 import { parseAppErrorReport, ReportRateLimiter, UpdateErrorCounter } from "../lib/appErrorReport";
 
@@ -10,8 +11,7 @@ const perUpdate = new UpdateErrorCounter();
 
 /** Rate-limit key only (never logged): proxy address plus Cloudflare's visitor address. */
 function clientKey(req: Request): string {
-  const cf = req.headers["cf-connecting-ip"];
-  return `${req.ip ?? "unknown"}|${typeof cf === "string" ? cf.trim() : ""}`;
+  return clientAddress(req);
 }
 
 // Rider app JS error reports (rider-app lib/errorReport.ts). Public: errors can

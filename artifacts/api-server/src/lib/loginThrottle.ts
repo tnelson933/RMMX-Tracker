@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { clientAddress } from "./clientAddress";
 
 // Limits password guessing on sign-in. Kept in memory: the API runs as a single
 // instance, and a restart only resets the counters.
@@ -15,15 +16,6 @@ const MAX_FAILURES_PER_ACCOUNT_AND_ADDRESS = 10;
 const MAX_FAILURES_PER_ACCOUNT = 100;
 const MAX_FAILURES_PER_ADDRESS = 50;
 
-/**
- * The caller's address: the proxy's view plus the visitor address Cloudflare
- * forwards (req.ip alone is a Cloudflare edge shared by many organizers). A
- * forged header can't move a caller out of its real address.
- */
-function clientAddress(req: Request): string {
-  const cf = req.headers["cf-connecting-ip"];
-  return `${req.ip ?? "unknown"}|${typeof cf === "string" ? cf.trim() : ""}`;
-}
 
 type Bucket = { failures: number[] };
 const byAccount = new Map<string, Bucket>();

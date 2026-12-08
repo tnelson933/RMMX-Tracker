@@ -1,9 +1,10 @@
 import { Router } from "express";
+import { deletionRequestLimit } from "../lib/routeLimits";
 import { sendDeletionRequestEmail } from "../lib/email";
 
 const router = Router();
 
-router.post("/account-deletion-request", async (req, res) => {
+router.post("/account-deletion-request", deletionRequestLimit, async (req, res) => {
   const { email, reason } = req.body ?? {};
 
   if (!email || typeof email !== "string" || !email.includes("@")) {

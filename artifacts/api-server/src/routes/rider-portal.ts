@@ -1,4 +1,6 @@
 import { teamsForRiders, teamMotoBreakdown, teamRegistrationId } from "../lib/teams";
+import { riderSignupLimit } from "../lib/routeLimits";
+import { clientAddress } from "../lib/clientAddress";
 import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { checkBirthDate, isEmail } from "../lib/validateInput";
 import { releaseCompCodeIfCheckoutInactive } from "./registrations";
@@ -301,7 +303,7 @@ function presentedMobileToken(req: any): string | null {
 
 
 // POST /rider/auth/register
-router.post("/rider/auth/register", async (req, res) => {
+router.post("/rider/auth/register", riderSignupLimit, async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: "Enter both your email address and your password." });
@@ -486,8 +488,7 @@ function getRiderAppUrl(): string {
 
 /** The caller's address for send limits (the proxy's view plus Cloudflare's visitor address). */
 function callerAddress(req: any): string {
-  const cf = req.headers["cf-connecting-ip"];
-  return `${req.ip ?? "unknown"}|${typeof cf === "string" ? cf.trim() : ""}`;
+  return clientAddress(req);
 }
 
 // POST /rider/auth/forgot-password
