@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 
+import { ConfirmPulse } from "@/components/ConfirmPulse";
 import { PressableScale } from "@/components/PressableScale";
 import { haptics } from "@/lib/haptics";
 
@@ -88,6 +89,7 @@ export function SuggestedRiders({ refreshKey, onFollowed }: { refreshKey: number
               <Text numberOfLines={2} style={{ minHeight: 30, color: colors.mutedForeground, fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, textAlign: "center" }}>
                 {r.reason}
               </Text>
+              <ConfirmPulse on={isFollowing} style={{ alignSelf: "stretch" }}>
               <PressableScale onPress={() => { if (!isFollowing) void follow(r.id); }} disabled={isFollowing} accessibilityRole="button"
                 accessibilityLabel={isFollowing ? `Following ${r.name}` : `Follow ${r.name}`} accessibilityState={{ selected: isFollowing }}
                 scaleTo={0.94}
@@ -99,6 +101,7 @@ export function SuggestedRiders({ refreshKey, onFollowed }: { refreshKey: number
                   {isFollowing ? "Following" : "Follow"}
                 </Text>
               </PressableScale>
+              </ConfirmPulse>
             </PressableScale>
           );
         })}

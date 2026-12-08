@@ -3,6 +3,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, BackHandler, KeyboardTypeOptions, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { FadeInDown, ReduceMotion, ZoomIn } from "react-native-reanimated";
+import { haptics } from "@/lib/haptics";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { PdfViewer } from "@/components/PdfViewer";
 import { useRiderAuth } from "@/context/AuthContext";
@@ -500,6 +502,7 @@ export default function RegisterScreen() {
   const finish = (d: Done) => {
     setPending(null);
     setDone(d);
+    haptics.success();
     void refreshProfiles().catch(() => {});
   };
 
@@ -683,10 +686,13 @@ export default function RegisterScreen() {
     return (
       <View style={[s.root, { paddingTop: insets.top + 40, paddingHorizontal: 20 }]}>
         <View style={{ alignItems: "center", gap: 10, marginBottom: 24 }}>
-          <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.successTint, alignItems: "center", justifyContent: "center" }}>
+          {/* Success moment: the check springs in, the title follows (static with reduced motion). */}
+          <Animated.View entering={ZoomIn.springify().damping(12).reduceMotion(ReduceMotion.System)}
+            style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.successTint, alignItems: "center", justifyContent: "center" }}>
             <Feather name="check" size={40} color={colors.success} />
-          </View>
-          <Text style={{ fontSize: 26, color: colors.foreground, fontFamily: "Barlow_800ExtraBold_Italic", textTransform: "uppercase" }}>You're in!</Text>
+          </Animated.View>
+          <Animated.Text entering={FadeInDown.delay(120).duration(260).reduceMotion(ReduceMotion.System)}
+            style={{ fontSize: 26, color: colors.foreground, fontFamily: "Barlow_800ExtraBold_Italic", textTransform: "uppercase" }}>You're in!</Animated.Text>
           <Text style={[s.note, { textAlign: "center" }]}>{done.riderName} is registered for {done.eventName}.</Text>
         </View>
         <Card colors={colors}>

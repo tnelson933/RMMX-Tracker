@@ -112,6 +112,15 @@ const LeaderRow = React.memo(function LeaderRow({
   const flash = useSharedValue(0);
   const gained = useSharedValue(1);
   const prevPos = useRef(entry.position);
+  const prevLaps = useRef(entry.laps);
+  // Your own rider completing a lap (without changing place) gets a soft white flash.
+  useEffect(() => {
+    const before = prevLaps.current;
+    prevLaps.current = entry.laps;
+    if (!isLive || !isOwnRider || entry.laps <= before || prevPos.current !== entry.position) return;
+    gained.set(2);
+    flash.set(withSequence(withTiming(1, POS_FLASH_IN), withDelay(260, withTiming(0, POS_FLASH_OUT))));
+  }, [entry.laps, isLive, isOwnRider]);
   useEffect(() => {
     const before = prevPos.current;
     prevPos.current = entry.position;
@@ -122,7 +131,9 @@ const LeaderRow = React.memo(function LeaderRow({
     if (isOwnRider) haptics.light();
   }, [entry.position, isLive, isOwnRider]);
   const flashStyle = useAnimatedStyle(() => ({
-    backgroundColor: gained.get() === 1
+    backgroundColor: gained.get() === 2
+      ? `rgba(255,255,255,${0.18 * flash.get()})`
+      : gained.get() === 1
       ? `rgba(34,197,94,${0.32 * flash.get()})`
       : `rgba(239,68,68,${0.32 * flash.get()})`,
   }));

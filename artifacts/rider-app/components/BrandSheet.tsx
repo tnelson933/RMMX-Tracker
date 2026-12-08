@@ -6,6 +6,7 @@
  * on, it fades instead of sliding.
  */
 import { Feather } from "@expo/vector-icons";
+import { BlurView } from "expo-blur";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View,
@@ -81,7 +82,10 @@ export function BrandSheet({ visible, onClose, title, subtitle, children, dismis
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={requestClose}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.55)" }, backdropStyle]}>
+          {/* Stage the focus: dim the screen behind, and on iOS blur it too (Android's blur is
+              costly on older phones, so it keeps the plain dim). */}
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === "ios" ? "rgba(0,0,0,0.4)" : "rgba(0,0,0,0.55)" }, backdropStyle]}>
+            {Platform.OS === "ios" && <BlurView intensity={18} tint="dark" style={StyleSheet.absoluteFill} />}
             <Pressable style={{ flex: 1 }} onPress={requestClose} accessibilityRole="button" accessibilityLabel="Close" />
           </Animated.View>
           <Animated.View
