@@ -67,6 +67,10 @@ router.post("/users", async (req, res) => {
   if (!email || !name || !role) {
     return res.status(400).json({ error: "Enter a name and email address, and choose a role." });
   }
+  // Only the roles this page offers (audit S-21); club organizers are made from the Clubs page.
+  if (!["staff", "super_admin", "club_organizer"].includes(String(role))) {
+    return res.status(400).json({ error: "Choose a role from the list." });
+  }
 
   const trimmedEmail = String(email).toLowerCase().trim();
   const existing = await db
@@ -134,8 +138,8 @@ router.post("/users/:userId/resend-invite", async (req, res) => {
 
   const emailResult = await sendSetupEmail({ to: user.email, name: user.name, token, appUrl: getAppUrl(), isNew: !user.passwordHash });
 
-  const url = `${getAppUrl()}/setup-account?token=${token}`;
-  return res.json({ ok: true, emailSent: emailResult.ok, setupUrl: emailResult.setupUrl ?? url });
+  // The link goes by email; it's only shown here when the email couldn't be sent (audit S-21).
+  return res.json({ ok: true, emailSent: emailResult.ok, setupUrl: emailResult.ok ? undefined : emailResult.setupUrl });
 });
 
 export default router;
