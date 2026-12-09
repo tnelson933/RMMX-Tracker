@@ -492,7 +492,7 @@ export function priceRegistration(r: PublicRegistration, code: DiscountClaim) {
 
 /** Saves one entry per class; if a simultaneous submission won the last spot (or this rider's entry), undoes it and refuses. */
 export async function insertEntries(r: PublicRegistration, req: Request, rider: RiderRow, code: DiscountClaim, price: RegistrationPrice, limits: Record<string, number | null>) {
-  const { amaNumber, bibNumber, clubIdNumber, eventId, normalizedTransponderNumber, raceClassList, serverWaiverSnapshot, sponsors, statsEmailOptIn, team, waiverAcknowledgedAt } = r;
+  const { amaNumber, bibNumber, clubIdNumber, event, eventId, normalizedTransponderNumber, raceClassList, serverWaiverSnapshot, sponsors, statsEmailOptIn, team, waiverAcknowledgedAt } = r;
   const { releaseCompCodeUse, validatedCompCode } = code;
   const { discountShareCents, purchaseOptsList, regStatus, trackrQty, wantsRental, wantsRfidSticker } = price;
   // Insert one registration row per class
@@ -542,6 +542,19 @@ export async function insertEntries(r: PublicRegistration, req: Request, rider: 
     const classLimit = limits[reg.raceClass];
     if (earlierDuplicate > 0) lostRace.push(`Already registered for ${reg.raceClass} at this event.`);
     else if (classLimit != null && classLimit > 0 && aheadInClass >= classLimit) lostRace.push(`${reg.raceClass} is full (${classLimit} rider limit reached)`);
+  }
+  // The same for a bib at an event that forbids duplicates: two riders who picked
+  // the same number at the same moment both pass the bib check; the earlier keeps it.
+  if (!lostRace.length && event.noDuplicateBibs && bibNumber) {
+    const firstId = Math.min(...insertedRegs.map(reg => reg.id));
+    const [earlierBib] = await db.select({ id: registrationsTable.id }).from(registrationsTable).where(and(
+      eq(registrationsTable.eventId, eventId),
+      eq(registrationsTable.bibNumber, String(bibNumber)),
+      ne(registrationsTable.riderId, rider.id),
+      ne(registrationsTable.status, "void"),
+      lt(registrationsTable.id, firstId),
+    )).limit(1);
+    if (earlierBib) lostRace.push(`Bib #${bibNumber} is already taken for this event`);
   }
   if (lostRace.length) {
     await db.delete(registrationsTable).where(inArray(registrationsTable.id, insertedRegs.map(r => r.id)));
