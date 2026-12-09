@@ -4,7 +4,7 @@ import { seriesTable, eventsTable, registrationsTable, clubsTable } from "@works
 import { eq, inArray, and } from "drizzle-orm";
 import { computeSeriesStandings } from "../lib/seriesStandings";
 import { scoringTableUsable } from "../lib/scoringTables";
-import { recalculateSeriesPoints } from "./results";
+import { recalculateSeriesPoints } from "../services/scoring/points";
 import { SCORING_STYLE_MISMATCH, seriesMismatchesEvents } from "../lib/seriesScoringMatch";
 
 const router = Router();

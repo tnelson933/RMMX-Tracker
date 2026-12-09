@@ -1,7 +1,7 @@
 import { eventToday } from "@workspace/api-zod";
 import { publicRegistrationLimit } from "../lib/routeLimits";
 import { trackrFieldProblem } from "../lib/trackrRegistry";
-import { rentalsOut } from "./rental-transponders";
+import { rentalsOut } from "../services/rentals/rentalsOut";
 import { releaseRentalLink, rentalExpiry } from "../lib/rentalTransponders";
 import { checkMoney, checkOneOf } from "../lib/validateInput";
 import { registrationOpenNow } from "../lib/eventStatus";

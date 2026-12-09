@@ -52,8 +52,8 @@ import { practiceCourseFor, resolveTrackId } from "../lib/trackCourse";
 import { rentalTranspondersTable } from "@workspace/db";
 import { ridersTiedToClub } from "../lib/clubRiderAccess";
 import { newOrgPushContext, ORG_PUSH_CAPABILITY, pushOrgAfterEvents, pushOrgBeforeEvents, usableCategoryId, usableScoringTableId, type OrgPushContext } from "../lib/desktopOrgPush";
-import { rentalsOut } from "./rental-transponders";
-import { recalculateSeriesPoints, scoreMotoPoints } from "./results";
+import { rentalsOut } from "../services/rentals/rentalsOut";
+import { recalculateSeriesPoints, scoreMotoPoints } from "../services/scoring/points";
 import { motoNeedsScoringAfterPush, positionsNeedSorting } from "@workspace/race-day-engine/points";
 import { rescoreUsers } from "./points-tables";
 

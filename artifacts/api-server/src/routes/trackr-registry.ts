@@ -19,7 +19,8 @@ import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { normalizeReaderMachineId, parsePackingList } from "@workspace/race-day-engine/trackr-registry";
 import { clearRegistryCache } from "../lib/trackrRegistry";
 import { clearRegistryAlerts, clearRegistryAlertsFor, registryAlerts } from "../lib/registryAlerts";
-import { rentalsOut } from "./rental-transponders";
+import { rentalsOut } from "../services/rentals/rentalsOut";
+import { assignToRentalPool } from "../services/rentals/rentalPool";
 
 /**
  * RM TrackR registry (Admin → RM TrackR Registry): the RM TrackR transponders
@@ -179,36 +180,6 @@ router.delete("/admin/trackr-registry/transponders/:id", async (req, res) => {
 });
 
 // ── Rental pools (super admin assigns registered units to a club) ───────────
-
-export async function assignToRentalPool(clubId: number, rawNumbers: string[], label: string | null) {
-  const { numbers, invalid } = parsePackingList(rawNumbers.join("\n"));
-  const units = numbers.length === 0 ? [] : await db.select().from(trackrTranspondersTable)
-    .where(inArray(trackrTranspondersTable.transponderNumber, numbers));
-  const byNumber = new Map(units.map((u) => [u.transponderNumber, u]));
-  const unregistered: string[] = [];
-  const inOtherPool: string[] = [];
-  const ok: string[] = [];
-  for (const n of numbers) {
-    const u = byNumber.get(n);
-    if (!u) unregistered.push(n);
-    else if (u.clubId != null && u.clubId !== clubId) inOtherPool.push(n);
-    else ok.push(n);
-  }
-  let added = 0;
-  if (ok.length > 0) {
-    await db.transaction(async (tx) => {
-      await tx.update(trackrTranspondersTable).set({ clubId, updatedAt: new Date() })
-        .where(inArray(trackrTranspondersTable.transponderNumber, ok));
-      const inserted = await tx.insert(rentalTranspondersTable)
-        .values(ok.map((n) => ({ clubId, transponderNumber: n, label: ok.length === 1 ? label : null })))
-        .onConflictDoNothing()
-        .returning({ id: rentalTranspondersTable.id });
-      added = inserted.length;
-    });
-  }
-  // retired stays in the reply (always empty) for older pages.
-  return { added, alreadyListed: ok.length - added, invalid, unregistered, retired: [] as string[], inOtherPool };
-}
 
 router.post("/admin/trackr-registry/rental-pool", async (req, res) => {
   if (!await requireRegistryAccess(req, res)) return;

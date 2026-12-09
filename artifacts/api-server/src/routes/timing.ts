@@ -1,4 +1,6 @@
 import { teamTagRider, teamNamesByRider } from "../lib/teams";
+import { afterMotoCompleted } from "../services/motos/lifecycle";
+import { scoreMotoPoints } from "../services/scoring/points";
 import { withMotoLock } from "../services/timing/motoLock";
 import { announcerSpeechLimit } from "../lib/routeLimits";
 import { gateTrackrRead } from "../lib/trackrRegistry";
@@ -538,7 +540,6 @@ export async function completeMotoNow(motoId: number): Promise<boolean> {
   if (!done) return false;
   const snapshot = await buildLeaderboard(motoId);
   if (snapshot) publishTimingSnapshot(snapshot);
-  const { afterMotoCompleted } = await import("./motos");
   afterMotoCompleted(done).catch(() => {});
   return true;
 }
@@ -1710,7 +1711,6 @@ router.delete("/timing/crossings/:crossingId", async (req, res) => {
   // A lap removed after the race finished changes the finishing order: the
   // points follow it (a running race is scored when it finishes).
   if (moto.status === "completed" && moto.type !== "practice") {
-    const { scoreMotoPoints } = await import("./results");
     await scoreMotoPoints(motoId).catch(() => {});
   }
 
