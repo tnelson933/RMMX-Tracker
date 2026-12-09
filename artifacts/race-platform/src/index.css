@@ -197,6 +197,22 @@
     outline-offset: 2px;
     box-shadow: 0 0 0 2px hsl(var(--background));
   }
+  /* Browser surfaces carry the brand too: selection, caret, native checkboxes
+     and radios, and scrollbars. */
+  ::selection {
+    background: hsl(var(--primary) / 0.22);
+    color: inherit;
+  }
+  input, textarea, [contenteditable="true"] {
+    caret-color: hsl(var(--primary));
+  }
+  html {
+    accent-color: hsl(var(--primary));
+    scrollbar-color: hsl(var(--muted-foreground) / 0.45) transparent;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
 }
 
 /* iOS Safari zooms into form fields under 16px on focus. Pinch-zoom is allowed
@@ -389,6 +405,32 @@
   @page {
     size: letter portrait;
     margin: 0.6in 0.5in;
+  }
+}
+
+/* Motion tokens (Emil Kowalski curves): strong ease-out for UI that answers a
+   press or enters; ease-in-out for things moving on screen. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Hover / press feedback used by Button, Badge and linked cards. A tint of the
+   element's own text colour is laid over its background, so it reads on red,
+   charcoal, white and transparent surfaces alike, with no positioning needed.
+   Only interactive elements (or a card inside a link) react; plain badges stay still.
+   Hover only on devices that really hover, so taps don't leave a stuck tint. */
+@utility hover-elevate {
+  @media (hover: hover) and (pointer: fine) {
+    &:is(a, button, [role="button"], label):hover:not(:disabled),
+    a:hover > & {
+      background-image: linear-gradient(color-mix(in srgb, currentColor 9%, transparent), color-mix(in srgb, currentColor 9%, transparent));
+    }
+  }
+}
+@utility active-elevate-2 {
+  &:is(a, button, [role="button"]):active:not(:disabled) {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 16%, transparent), color-mix(in srgb, currentColor 16%, transparent));
   }
 }
 

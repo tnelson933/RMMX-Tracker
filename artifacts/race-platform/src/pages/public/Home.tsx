@@ -119,7 +119,7 @@ function UpcomingCard({ event, distanceMi }: { event: UpcomingEventItem; distanc
   const { label, className } = registrationBadge(event.status);
   const regOpen = registrationIsOpen(event);
   return (
-    <Card data-morph-card className="hover-elevate hover:border-primary transition-all h-full overflow-hidden flex flex-col">
+    <Card data-morph-card className="hover-elevate hover:border-primary transition-[border-color,transform] duration-150 ease-[var(--ease-out)] [a:active>&]:scale-[0.985] motion-reduce:[a:active>&]:scale-100 h-full overflow-hidden flex flex-col">
       <CardContent className="p-0 flex flex-col flex-1">
         <div className="bg-sidebar px-4 py-2.5 flex items-center justify-between">
           <span className={`text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded ${className}`}>
