@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { activateOnKey } from "@/lib/activateOnKey";
 import { formatMoney } from "@/lib/money";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RENTAL_UNITS_KEY, useRentalUnits } from "@/components/organizer/RentalInventory";
@@ -845,7 +846,7 @@ export default function Checkin() {
               </div>
             )}
             {isDesktop && (
-              <button
+              <button aria-label="Pull latest data from cloud"
                 onClick={handleSyncNow}
                 disabled={syncingFromCloud}
                 title="Pull latest data from cloud"
@@ -959,7 +960,7 @@ export default function Checkin() {
                     const canEdit = !confirmed; // editable any time before check-in
 
                     return (
-                      <div
+                      <div role={canEdit ? "button" : undefined} tabIndex={canEdit ? 0 : undefined} onKeyDown={canEdit ? activateOnKey : undefined}
                         className={`w-16 flex-shrink-0 flex flex-col items-center justify-center gap-0.5 ${checkin.checkedIn ? 'bg-secondary' : 'bg-muted'} ${canEdit ? 'cursor-pointer hover:brightness-95 transition-all' : ''}`}
                         onClick={() => {
                           if (!canEdit || isEditing) return;

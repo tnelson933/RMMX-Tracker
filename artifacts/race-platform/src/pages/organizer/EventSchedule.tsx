@@ -369,10 +369,10 @@ function InlineName({ motoId, name, isEditing, editValue, onEditStart, onChange,
           }}
           className="h-6 text-sm font-medium py-0 px-1 w-48 bg-background border-primary text-foreground"
         />
-        <button onClick={onSave} className="text-green-400 hover:text-green-300 shrink-0">
+        <button aria-label="Save" onClick={onSave} className="text-green-400 hover:text-green-300 shrink-0">
           <Check size={14} />
         </button>
-        <button onClick={onCancel} className="text-muted-foreground hover:text-foreground shrink-0">
+        <button aria-label="Cancel" onClick={onCancel} className="text-muted-foreground hover:text-foreground shrink-0">
           <X size={14} />
         </button>
       </div>
@@ -774,7 +774,7 @@ function SortableMotoCard({
         </div>
 
         {!isCompleted && onDelete && (
-          <button
+          <button aria-label="Delete moto"
             onClick={onDelete}
             className="shrink-0 text-sidebar-foreground/50 hover:text-destructive transition-colors p-0.5 rounded"
             title="Delete moto"
@@ -967,7 +967,7 @@ function StaticMotoCard({
         </div>
 
         {!isCompleted && onDelete && (
-          <button
+          <button aria-label="Delete moto"
             onClick={onDelete}
             className="shrink-0 text-sidebar-foreground/50 hover:text-destructive transition-colors p-0.5 rounded"
             title="Delete moto"

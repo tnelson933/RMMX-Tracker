@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { removeImageBackground } from "@/lib/removeBackground";
+import { activateOnKey } from "@/lib/activateOnKey";
 import { formatMoney } from "@/lib/money";
 import { StatusPanel } from "@/components/StatusPanel";
 import { StateSelect } from "@/components/ui/StateSelect";
@@ -1288,7 +1289,7 @@ export default function EventDetail() {
                                           seriesOptions.map(s => {
                                             const checked = selected.includes(s.id);
                                             return (
-                                              <div
+                                              <div role="checkbox" aria-checked={checked} tabIndex={0} onKeyDown={activateOnKey}
                                                 key={s.id}
                                                 className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer"
                                                 onClick={() => {
@@ -1910,7 +1911,7 @@ export default function EventDetail() {
                                 onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddBrand(); } }}
                                 className="h-8 text-sm"
                               />
-                              <Button type="button" variant="outline" size="sm" className="h-8 px-3 shrink-0" onClick={handleAddBrand}>
+                              <Button aria-label="Add brand" type="button" variant="outline" size="sm" className="h-8 px-3 shrink-0" onClick={handleAddBrand}>
                                 <Plus size={14} />
                               </Button>
                             </div>

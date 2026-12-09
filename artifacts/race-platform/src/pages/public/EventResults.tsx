@@ -317,7 +317,7 @@ function MotoScheduleRow({
   return (
     <div className={`rounded-lg border overflow-hidden ${moto.status === "in_progress" ? "border-red-400/50 bg-red-50/30 dark:bg-red-950/20" : isCompleted ? "border-green-300/40 bg-green-50/10 dark:bg-green-950/10" : "border-border bg-muted/20"}`}>
       {/* Header row */}
-      <div
+      <div role={canExpand ? "button" : undefined} aria-expanded={canExpand ? expanded : undefined} tabIndex={canExpand ? 0 : undefined} onKeyDown={canExpand ? activateOnKey : undefined}
         className={`flex items-center justify-between px-4 py-3 ${canExpand ? "cursor-pointer hover:bg-muted/40 transition-colors" : ""}`}
         onClick={() => canExpand && setExpanded(v => !v)}
       >

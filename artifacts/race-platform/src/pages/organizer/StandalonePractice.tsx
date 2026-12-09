@@ -1,4 +1,5 @@
 import { localDateString } from "@/lib/eventDates";
+import { activateOnKey } from "@/lib/activateOnKey";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
@@ -512,7 +513,7 @@ export default function StandalonePractice() {
                       const bp = statusBadgeProps(s.status);
                       const isSelected = s.id === selectedId;
                       return (
-                        <div
+                        <div role="button" tabIndex={0} onKeyDown={activateOnKey}
                           key={s.id}
                           className={`px-4 py-3 border-b border-sidebar-border/30 cursor-pointer hover:bg-sidebar-accent/30 transition-colors ${
                             isSelected ? "bg-sidebar-accent/40 border-l-2 border-l-primary" : "pl-[1.125rem]"

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { activateOnKey } from "@/lib/activateOnKey";
 import { useAuth } from "@/contexts/AuthContext";
 import { useListSeries, useCreateSeries, useUpdateSeries, useGetSeriesLeaderboard, useListPointsTables, getListSeriesQueryKey, getGetSeriesLeaderboardQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -227,7 +228,7 @@ export default function SeriesManagement() {
                       onChange={e => setClassInput(e.target.value)}
                       onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addClassItem(); } }}
                     />
-                    <Button type="button" variant="outline" onClick={addClassItem}>
+                    <Button aria-label="Add class" type="button" variant="outline" onClick={addClassItem}>
                       <Plus size={16} />
                     </Button>
                   </div>
@@ -370,7 +371,7 @@ export default function SeriesManagement() {
             </div>
           ) : seriesList?.length ? (
             seriesList.map(series => (
-              <Card
+              <Card role="button" aria-pressed={selectedSeriesId === series.id} tabIndex={0} onKeyDown={activateOnKey}
                 key={series.id}
                 className={`cursor-pointer transition-colors ${selectedSeriesId === series.id ? 'border-primary bg-primary/5' : 'hover:border-primary/50'}`}
                 onClick={() => { setSelectedSeriesId(series.id); setSelectedClass(""); }}

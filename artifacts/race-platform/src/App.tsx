@@ -5,6 +5,7 @@ import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wo
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { ConfirmHost } from "@/components/ConfirmHost";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { RiderAuthProvider, useRiderAuth } from "@/contexts/RiderAuthContext";
@@ -536,6 +537,7 @@ function App() {
               <WouterRouter base={import.meta.env.BASE_URL?.replace(/\/$/, "")} aroundNav={aroundNav}>
                 {/* Before the routes, so a page's own title (set in its effects) wins. */}
                 <RouteTitle />
+                <ScrollToTop />
                 <Router />
               </WouterRouter>
               <Toaster />

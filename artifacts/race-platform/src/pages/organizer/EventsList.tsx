@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
 import { removeImageBackground } from "@/lib/removeBackground";
+import { activateOnKey } from "@/lib/activateOnKey";
 import { formatMoney } from "@/lib/money";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { useAuth } from "@/contexts/AuthContext";
@@ -1648,7 +1649,7 @@ export default function EventsList() {
                                           seriesOptions.map(s => {
                                             const checked = selected.includes(s.id);
                                             return (
-                                              <div
+                                              <div role="checkbox" aria-checked={checked} tabIndex={0} onKeyDown={activateOnKey}
                                                 key={s.id}
                                                 className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer"
                                                 onClick={() => {
@@ -1790,7 +1791,7 @@ export default function EventsList() {
                             {filteredSeriesList.map(s => {
                               const checked = createSeriesIds.includes(s.id);
                               return (
-                                <div
+                                <div role="checkbox" aria-checked={checked} tabIndex={0} onKeyDown={activateOnKey}
                                   key={s.id}
                                   className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer"
                                   onClick={() => setCreateSeriesIds(checked

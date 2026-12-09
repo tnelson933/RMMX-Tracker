@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { formulaPoints } from "@workspace/race-day-engine/safe-formula";
+import { activateOnKey } from "@/lib/activateOnKey";
 import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { AMA_POINTS } from "@workspace/race-day-engine/overall-order";
@@ -960,7 +961,7 @@ function TableFormDialog({
                       ["position <= 3 ? (4 - position) * 10 : 0", "30/20/10 for podium only, 0 elsewhere"],
                       ["Math.round(riders / position)", "Ratio-based: scales with field size"],
                     ].map(([expr, desc]) => (
-                      <div
+                      <div role="button" tabIndex={0} onKeyDown={activateOnKey}
                         key={expr}
                         className="flex items-center gap-3 px-3 py-2 hover:bg-muted/50 cursor-pointer transition-colors"
                         onClick={() => setForm((f) => ({ ...f, scoringFormula: expr }))}

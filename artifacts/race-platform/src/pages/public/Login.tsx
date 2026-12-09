@@ -10,7 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardFooter } from "@/components/ui/card";
 import { ShieldAlert, KeyRound, Eye, EyeOff, RefreshCw } from "lucide-react";
 import rmLogo from "@assets/rm-logo.png";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -203,9 +203,9 @@ export default function Login() {
         <div className="bg-sidebar p-8 text-center border-b border-sidebar-border relative overflow-hidden">
           <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPgo8cmVjdCB3aWR0aD0iOCIgaGVpZ2h0PSI4IiBmaWxsPSIjMWExYTFhIj48L3JlY3Q+CjxwYXRoIGQ9Ik0wIDBMOCA4Wk04IDBMMCA4WiIgc3Ryb2tlPSIjMjI0IiBzdHJva2Utd2lkdGg9IjEiPjwvcGF0aD4KPC9zdmc+')] opacity-20"></div>
           <img src={rmLogo} alt="RM Roost" className="w-16 h-16 mx-auto mb-4 relative z-10 drop-shadow-lg" />
-          <CardTitle className="text-3xl font-heading font-bold uppercase tracking-tight text-sidebar-foreground relative z-10">
+          <h1 className="text-3xl font-heading font-bold uppercase tracking-tight text-sidebar-foreground relative z-10">
             Organizer Portal
-          </CardTitle>
+          </h1>
           <CardDescription className="text-sidebar-foreground/70 mt-2 relative z-10 text-base">
             Secure login for club officials and track staff
           </CardDescription>

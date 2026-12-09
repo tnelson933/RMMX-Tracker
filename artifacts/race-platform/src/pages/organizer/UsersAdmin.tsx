@@ -266,7 +266,7 @@ export default function UsersAdmin() {
                       </Button>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button
+                          <Button aria-label="Remove user"
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
