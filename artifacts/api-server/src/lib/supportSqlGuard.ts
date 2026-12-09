@@ -39,7 +39,7 @@ const SECRET_COLUMN_NAME = /\b\w*(password|token|secret|_hash|api_?key|signature
  */
 export const PROTECTED_FIX_TABLES = new Set([
   "users", "session", "password_setup_tokens",
-  "rider_accounts", "rider_mobile_tokens", "rider_mobile_signouts", "rider_push_tokens", "rider_profile_managers",
+  "rider_accounts", "rider_mobile_tokens", "rider_push_tokens", "rider_profile_managers",
   "readers", "trackr_readers", "connector_laptops", "connector_pairing_codes",
   "sms_alert_enrollments", "platform_settings", "support_tickets", "liability_waiver_signatures",
 ]);
