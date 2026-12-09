@@ -74,9 +74,9 @@ export default function Results() {
   const searching = query.trim().length > 0;
 
   // Finished events, newest first, each with whether its results are official yet.
-  const { data: eventsRaw, isLoading: eventsLoading } = useListRecentResults({ limit: 200 } as any);
+  const { data: eventsRaw, isLoading: eventsLoading, isError: eventsError, refetch: refetchEvents } = useListRecentResults({ limit: 200 } as any);
 
-  const { data: browse = [], isLoading: browseLoading } = useQuery({ queryKey: ["public-events-browse"], queryFn: fetchBrowse, refetchInterval: 30_000 });
+  const { data: browse = [], isLoading: browseLoading, isError: browseError, refetch: refetchBrowse, isFetching: browseFetching } = useQuery({ queryKey: ["public-events-browse"], queryFn: fetchBrowse, refetchInterval: 30_000 });
   const { data: upcoming = [] } = useQuery({ queryKey: ["public-upcoming"], queryFn: fetchUpcoming });
 
   const today = localDateString();
@@ -191,8 +191,8 @@ export default function Results() {
         ) : eventsLoading || (browseLoading && pickedSide === null) ? (
           <div className="space-y-4">
             {[...Array(5)].map((_, i) => (
-              <Card key={i} className="animate-pulse">
-                <CardContent className="p-6 h-28 bg-muted/50 rounded-md"></CardContent>
+              <Card key={i} className="skeleton-shimmer">
+                <CardContent className="p-6 h-28 bg-muted/60 rounded-md"></CardContent>
               </Card>
             ))}
           </div>
@@ -200,6 +200,17 @@ export default function Results() {
           <div className="flex flex-col gap-4">
             {past.map(event => <EventRow key={event.id} event={event} />)}
           </div>
+        ) : browseError || eventsError ? (
+          // A failed load is not "no results": say so and offer a retry.
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center p-16 text-center" role="alert">
+              <h3 className="text-2xl font-heading font-bold mb-2">Couldn't load races</h3>
+              <p className="text-muted-foreground max-w-md">Check your connection and try again.</p>
+              <Button variant="outline" className="mt-6 font-heading uppercase" disabled={browseFetching} onClick={() => { void refetchBrowse(); void refetchEvents(); }}>
+                {browseFetching ? "Trying…" : "Try again"}
+              </Button>
+            </CardContent>
+          </Card>
         ) : (
           <Card>
             <CardContent className="flex flex-col items-center justify-center p-16 text-center">
