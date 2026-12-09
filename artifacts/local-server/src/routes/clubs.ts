@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { getDb } from "../db";
 import { isoTime, parseJson } from "../lib/cloud-shape";
-import { checkAcknowledgement, checkBrands, checkDefaultClasses, checkPdfUrl, checkWaiverFields } from "../lib/clubSettingsInput";
+import { checkAcknowledgement, checkBrands, checkDefaultClasses, checkPdfUrl, checkWaiverFields } from "@workspace/race-day-engine/club-settings-input";
 
 const router = Router();
 

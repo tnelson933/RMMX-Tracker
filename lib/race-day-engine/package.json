@@ -18,6 +18,8 @@
     "./sectors": "./src/sectors.ts",
     "./leaderboard": "./src/leaderboard.ts",
     "./crossings": "./src/crossings.ts",
-    "./trackr-registry": "./src/trackrRegistry.ts"
+    "./trackr-registry": "./src/trackrRegistry.ts",
+    "./club-settings-input": "./src/clubSettingsInput.ts",
+    "./privacy-mask": "./src/privacyMask.ts"
   }
 }

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { clubSettingsTable, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { checkAcknowledgement, checkBrands, checkDefaultClasses, checkPdfUrl, checkWaiverFields } from "../lib/clubSettingsInput";
+import { checkAcknowledgement, checkBrands, checkDefaultClasses, checkPdfUrl, checkWaiverFields } from "@workspace/race-day-engine/club-settings-input";
 
 const router = Router();
 

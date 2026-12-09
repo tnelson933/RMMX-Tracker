@@ -24,7 +24,7 @@ import { profileMatchingName } from "../lib/registrationIdentity";
 import { riderAccountForMobileToken } from "../lib/riderMobileTokens";
 import { reminderAvailability, reminderStatusText, rentalReplacementCharge, sendRentalReminders, unreturnedRentals, type ReminderStatus } from "../lib/rentalReminders";
 import { teamMembersTable } from "@workspace/db";
-import { isMasked } from "../lib/privacyMask";
+import { isMasked } from "@workspace/race-day-engine/privacy-mask";
 import { parseTeamInput, parseTeamGear, saveTeamRoster, saveTeamTags, listTeamMembers, teamRegistrationId, teamRegistrationHasRoster, teamTagConflict, teamGearCounts } from "../lib/teams";
 import { eventTrackrPrice } from "../lib/sellItems";
 import { addonIsPaid, confirmAddonPayment, parseCashTendered, recordCardAddonPending, recordCashAddon, type AddonItem } from "../lib/addonPayments";

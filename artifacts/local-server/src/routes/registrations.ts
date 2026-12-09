@@ -5,7 +5,7 @@ import { getDb, parseBool, parseJsonArr } from "../db";
 import { resolveRegistrationRider } from "../registration-rider";
 import { markRiderFieldsDirty } from "../rider-profile-dirty";
 import { registrationJson } from "../lib/registration-json";
-import { maskDateOfBirth, maskName, maskPhone, maskStreet, maskZip } from "../lib/privacyMask";
+import { maskDateOfBirth, maskName, maskPhone, maskStreet, maskZip } from "@workspace/race-day-engine/privacy-mask";
 import { addRiderTransponderIfFree } from "../lib/rider-transponders";
 
 const router = Router();

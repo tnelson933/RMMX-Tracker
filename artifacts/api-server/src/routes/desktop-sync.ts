@@ -40,7 +40,7 @@ import { canonicalizeCrossingTimestamp } from "../lib/crossingTimestamp";
 import { resolveSyncUser, canReceivePasswordHashes, type SyncUser } from "../lib/offlineSyncAccess";
 import { clubSettingsTable, readersTable, tracksTable, trackCoursePointsTable } from "@workspace/db";
 import { sendLiabilityWaiverConfirmation } from "../lib/email";
-import { checkAcknowledgement, checkBrands, checkDefaultClasses, checkPdfUrl, checkWaiverFields } from "../lib/clubSettingsInput";
+import { checkAcknowledgement, checkBrands, checkDefaultClasses, checkPdfUrl, checkWaiverFields } from "@workspace/race-day-engine/club-settings-input";
 import { recomputeEnduroPositionsForEvent } from "../lib/scoring/enduro";
 import { syncEventPublication } from "../lib/resultsVisibility";
 import { notifyFollowersOfResults } from "../lib/riderCareer";
