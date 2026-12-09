@@ -49,7 +49,6 @@ const EXACT: Record<string, string> = {
   "/rfid/setup": "Reader Setup",
   "/rfid": "Timing Tags",
   "/offline-mode": "Offline Mode",
-  "/offline/sync": "Offline Sync",
   "/series": "Series",
   "/points-tables": "Points Tables",
   "/payments": "Payments",

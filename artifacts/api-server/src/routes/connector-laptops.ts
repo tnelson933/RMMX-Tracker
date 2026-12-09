@@ -14,6 +14,7 @@
  *                       PATCH  /connector/laptop/readers/:id { name?, hardwareAddress? }
  */
 import { Router, type Request, type Response } from "express";
+import { clientAddress } from "../lib/clientAddress";
 import { createHash, randomBytes, randomInt, randomUUID } from "crypto";
 import { db } from "@workspace/db";
 import { connectorPairingCodesTable, connectorLaptopsTable, readersTable, usersTable, clubsTable } from "@workspace/db";
@@ -29,17 +30,16 @@ const CODE_TTL_MS = 10 * 60_000;
 // headers) still can't add up to a meaningful share of the million codes.
 const PAIR_WINDOW_MS = 10 * 60_000;
 const PAIR_MAX_FAILURES = 20;
-const PAIR_MAX_FAILURES_ALL = 100;
+// Platform-wide backstop against guessing from many addresses at once. Each
+// address adds at most PAIR_MAX_FAILURES and addresses can't be forged, so one
+// caller alone can't trip it and block pairing for every club (audit S-16).
+const PAIR_MAX_FAILURES_ALL = 500;
 const pairFailures = new Map<string, number[]>();
 let allPairFailures: number[] = [];
 
 const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 // The proxy's view of the caller plus the address Cloudflare forwards: a forged
 // header can't move a caller out of its real address's bucket.
-const clientAddress = (req: Request) => {
-  const cf = req.headers["cf-connecting-ip"];
-  return `${req.ip ?? "unknown"}|${typeof cf === "string" ? cf.trim() : ""}`;
-};
 
 async function callerClub(req: Request): Promise<{ userId: number; clubId: number } | null> {
   const userId = (req.session as any)?.userId as number | undefined;

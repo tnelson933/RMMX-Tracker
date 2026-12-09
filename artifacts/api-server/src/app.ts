@@ -82,6 +82,9 @@ const FRAMEABLE_PATH = /^\/(widget|watch|live|rider-live|phone-live|pdf-view)(\/
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  // HTTPS only from now on for browsers that reached us over HTTPS (audit S-18).
+  // No includeSubDomains or preload: other rmroost.com names aren't ours to commit.
+  if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=15552000");
   if (!FRAMEABLE_PATH.test(req.path)) {
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
     res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");

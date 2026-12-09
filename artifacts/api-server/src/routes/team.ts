@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { storedSecret } from "../lib/accountSecurity";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { usersTable, passwordSetupTokensTable } from "@workspace/db";
@@ -113,7 +114,7 @@ router.post("/organizer/team", async (req, res) => {
 
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
-  await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token, expiresAt });
+  await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token: storedSecret(token), expiresAt });
 
   const emailResult = await sendSetupEmail({
     to: newUser.email,
@@ -176,7 +177,7 @@ router.patch("/organizer/team/:userId", async (req, res) => {
   if (resendInvite) {
     const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
-    await db.insert(passwordSetupTokensTable).values({ userId: updated.id, token, expiresAt });
+    await db.insert(passwordSetupTokensTable).values({ userId: updated.id, token: storedSecret(token), expiresAt });
     const emailResult = await sendSetupEmail({
       to: updated.email,
       name: updated.name,

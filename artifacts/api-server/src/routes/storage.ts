@@ -232,20 +232,9 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
     const objectPath = `/objects/${wildcardPath}`;
     const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
 
-    // --- Protected route example (uncomment when using replit-auth) ---
-    // if (!req.isAuthenticated()) {
-    //   res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
-    //   return;
-    // }
-    // const canAccess = await objectStorageService.canAccessObjectEntity({
-    //   userId: req.user.id,
-    //   objectFile,
-    //   requestedPermission: ObjectPermission.READ,
-    // });
-    // if (!canAccess) {
-    //   res.status(403).json({ error: "Your account doesn't have access to this. If it should, ask your club's owner to check your role on the Team page." });
-    //   return;
-    // }
+    // Public by design: these are pictures shown on public pages (event and
+    // club images, rider avatars and covers). Object names are random, and
+    // nothing private (waivers, exports, IDs) is stored under /objects.
 
     const response = await objectStorageService.downloadObject(objectFile);
 

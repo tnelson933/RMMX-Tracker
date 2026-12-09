@@ -31,6 +31,15 @@ test("blocked areas stay blocked in any case", () => {
   assert.equal(check(["events"], "/Admin/Notifications/Broadcast-All", "POST"), 403);
 });
 
+test("event comp codes need Discount Codes, not just Events", () => {
+  assert.equal(check(["events"], "/events/5/comp-codes", "POST"), 403);
+  assert.equal(check(["events"], "/events/5/comp-codes"), 403);
+  assert.equal(check(["events"], "/Events/5/Comp-Codes", "POST"), 403);
+  assert.equal(check(["discount_codes"], "/events/5/comp-codes", "POST"), "next");
+  // Other event work is unchanged for events-only staff.
+  assert.equal(check(["events"], "/events/5/registrations", "POST"), "next");
+});
+
 test("normalizeAccessPath lower-cases the path", () => {
   assert.equal(normalizeAccessPath("/Auth/Offline-Token"), "/auth/offline-token");
 });

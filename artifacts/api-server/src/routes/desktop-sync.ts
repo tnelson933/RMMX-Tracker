@@ -2346,7 +2346,10 @@ router.post("/clubs/:clubId/sync-pull", async (req, res) => {
   let riderAccounts: Array<{ id: number; email: string }> = [];
   let riderPushTokens: Array<{ id: number; riderAccountId: number; expoPushToken: string }> = [];
 
-  if (riderEmails.length > 0) {
+  // Push tokens send notifications to riders' phones (the offline broadcast).
+  // Only organizers' and super admins' laptops get them; a staff member's
+  // Offline Mode code never carries them away (audit S-9).
+  if (riderEmails.length > 0 && canReceivePasswordHashes(user)) {
     riderAccounts = await db
       .select({ id: riderAccountsTable.id, email: riderAccountsTable.email })
       .from(riderAccountsTable)

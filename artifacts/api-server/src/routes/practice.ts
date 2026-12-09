@@ -1,4 +1,5 @@
 import { tagEquals } from "../lib/tagMatch";
+import { riderAccountForMobileToken } from "../lib/riderMobileTokens";
 import { checkOneOf } from "../lib/validateInput";
 import { gateTrackrRead } from "../lib/trackrRegistry";
 import { Router } from "express";
@@ -13,7 +14,6 @@ import {
   clubSettingsTable,
   registrationsTable,
   riderAccountsTable,
-  riderMobileTokensTable,
 } from "@workspace/db";
 import { eq, and, desc, asc, ilike, or, inArray, ne, isNull, isNotNull, gt } from "drizzle-orm";
 import { PRACTICE_DURATION_ERROR, practiceDurationMs, practiceEndsAt, practiceTimeRemainingMs, practiceTimeUp } from "@workspace/race-day-engine/practice-clock";
@@ -66,9 +66,7 @@ async function requestRiderAccount(req: any): Promise<{ id: number; email: strin
   let accountId = (req.session as any)?.riderAccountId as number | undefined;
   const auth = (req.headers.authorization ?? "") as string;
   if (auth.startsWith("Bearer ")) {
-    const [tok] = await db.select({ riderAccountId: riderMobileTokensTable.riderAccountId })
-      .from(riderMobileTokensTable).where(eq(riderMobileTokensTable.token, auth.slice(7).trim()));
-    accountId = tok?.riderAccountId;
+    accountId = (await riderAccountForMobileToken(auth.slice(7))) ?? undefined;
   }
   if (!accountId) return null;
   const [account] = await db.select({ id: riderAccountsTable.id, email: riderAccountsTable.email })

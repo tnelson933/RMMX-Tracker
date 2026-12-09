@@ -3,10 +3,7 @@ import { readFileSync, statSync, readdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync, crc32 as zlibCrc32 } from "node:zlib";
-import { spawnSync } from "node:child_process";
-import multer from "multer";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { spawn } from "node:child_process";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -251,35 +248,37 @@ function getMaxSourceMtime(srcDir: string): number {
   return max;
 }
 
-function rebuildLocalServer(localServerDir: string): void {
-  const result = spawnSync("node", ["build.mjs"], {
-    cwd: localServerDir,
-    stdio: "pipe",
-    timeout: 60_000,
+/**
+ * Build the local server in a child process without blocking the event loop
+ * (live timing shares this single API instance). One build at a time: callers
+ * that arrive while one runs share its result.
+ */
+let rebuildPromise: Promise<void> | null = null;
+function rebuildLocalServer(localServerDir: string): Promise<void> {
+  if (rebuildPromise) return rebuildPromise;
+  isRebuilding = true;
+  rebuildPromise = new Promise<void>((resolveBuild, rejectBuild) => {
+    const child = spawn("node", ["build.mjs"], { cwd: localServerDir, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    const keep = (d: Buffer) => { output = (output + d.toString()).slice(-4000); };
+    child.stdout.on("data", keep);
+    child.stderr.on("data", keep);
+    const timer = setTimeout(() => child.kill(), 60_000);
+    child.on("error", (err) => { clearTimeout(timer); rejectBuild(err); });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolveBuild();
+      else rejectBuild(new Error(`Local server rebuild failed (exit ${code}):
+${output}`));
+    });
+  }).then(
+    () => { cachedZip = null; cachedMtimeMs = -1; },
+  ).finally(() => {
+    isRebuilding = false;
+    rebuildPromise = null;
   });
-  if (result.status !== 0) {
-    const stderr = result.stderr?.toString() ?? "";
-    const stdout = result.stdout?.toString() ?? "";
-    throw new Error(
-      `Local server rebuild failed (exit ${result.status}):\n${stderr || stdout}`,
-    );
-  }
+  return rebuildPromise;
 }
-
-// ── Multer upload — store in OS temp dir ──────────────────────────────────────
-const upload = multer({
-  dest: join(tmpdir(), "rmmx-offline-uploads"),
-  limits: { fileSize: 500 * 1024 * 1024 }, // 500 MB max
-  fileFilter: (_req, file, cb) => {
-    const allowed = [".db", ".zip"];
-    const ext = file.originalname.toLowerCase().slice(file.originalname.lastIndexOf("."));
-    if (allowed.includes(ext)) {
-      cb(null, true);
-    } else {
-      cb(new Error("Only .db and .zip files are accepted"));
-    }
-  },
-});
 
 // ── Zip cache ─────────────────────────────────────────────────────────────────
 // Cache the generated zip buffer keyed on the dist file's mtime (ms).
@@ -371,20 +370,15 @@ router.get("/offline/package", (req, res) => {
     }
 
     if (srcMtime > distMtime) {
-      req.log.info("Local server source is newer than dist — rebuilding…");
-      isRebuilding = true;
-      try {
-        rebuildLocalServer(localServerDir);
-        cachedZip = null; // invalidate cache after rebuild
-        cachedMtimeMs = -1;
-      } finally {
-        isRebuilding = false;
-      }
-      req.log.info("Local server rebuild complete.");
+      // Build in the background and answer now, so the download never holds up
+      // the server; the next try gets the fresh package.
+      req.log.info("Local server source is newer than dist — rebuilding in the background");
+      void rebuildLocalServer(localServerDir).catch((err) => req.log.error({ err }, "Failed to rebuild local server"));
+      res.status(503).json({ error: "The offline package is being updated. Try again in a minute." });
+      return;
     }
   } catch (err) {
-    isRebuilding = false;
-    req.log.error({ err }, "Failed to rebuild local server");
+    req.log.error({ err }, "Failed to check the offline package");
     res.status(503).json({
       error: "The offline package couldn't be built right now. Wait a few minutes and try the download again.",
     });
@@ -453,7 +447,7 @@ router.get("/offline/package", (req, res) => {
 });
 
 // POST /offline/package-rebuild — explicitly trigger a fresh build of the local server package.
-router.post("/offline/package-rebuild", (req, res) => {
+router.post("/offline/package-rebuild", async (req, res) => {
   const userId = (req.session as any).userId;
   if (!userId) {
     res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
@@ -469,20 +463,15 @@ router.post("/offline/package-rebuild", (req, res) => {
   const localServerDir = resolve(workspaceRoot, "artifacts", "local-server");
   const distIndexFile = distFilePath();
 
-  isRebuilding = true;
   try {
     req.log.info({ userId }, "Manual offline package rebuild triggered");
-    rebuildLocalServer(localServerDir);
-    cachedZip = null;
-    cachedMtimeMs = -1;
+    await rebuildLocalServer(localServerDir);
     req.log.info("Manual offline package rebuild complete.");
   } catch (err) {
-    isRebuilding = false;
     req.log.error({ err }, "Manual offline package rebuild failed");
     res.status(503).json({ error: "The offline package couldn't be rebuilt. Wait a few minutes and try again." });
     return;
   }
-  isRebuilding = false;
 
   try {
     const mtimeMs = statSync(distIndexFile).mtimeMs;
@@ -494,41 +483,6 @@ router.post("/offline/package-rebuild", (req, res) => {
   } catch {
     res.status(503).json({ error: "The offline package was built but couldn't be opened. Try the download again in a minute." });
   }
-});
-
-router.post("/offline/sync-upload", (req, res, next) => {
-  const userId = (req.session as any).userId;
-  if (!userId) {
-    res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
-    return;
-  }
-  upload.single("export")(req, res, (err) => {
-    if (err) {
-      res.status(400).json({
-        error: (err as { code?: string }).code === "LIMIT_FILE_SIZE"
-          ? "That file is too big. Upload an export of 500 MB or less."
-          : "The file didn't upload. Choose the export file again and retry.",
-      });
-      return;
-    }
-    if (!req.file) {
-      res.status(400).json({ error: "No file received. Please attach a .db or .zip export file." });
-      return;
-    }
-    const { originalname, size, path: tempPath, mimetype } = req.file;
-    const clubId = (req.session as any).clubId ?? "unknown";
-    req.log.info(
-      { userId, clubId, filename: originalname, sizeBytes: size, tempPath, mimetype },
-      "offline sync upload received",
-    );
-    res.json({
-      received: true,
-      message:
-        `Upload received (${originalname}, ${(size / 1024).toFixed(1)} KB). ` +
-        "An admin will process the import and merge the data into the live database. " +
-        "Results will appear publicly once the import is complete.",
-    });
-  });
 });
 
 export default router;

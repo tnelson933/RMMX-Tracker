@@ -1,4 +1,6 @@
 import { teamsForRiders, teamMotoBreakdown, teamRegistrationId } from "../lib/teams";
+import { riderSignupLimit } from "../lib/routeLimits";
+import { clientAddress } from "../lib/clientAddress";
 import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { checkBirthDate, isEmail } from "../lib/validateInput";
 import { releaseCompCodeIfCheckoutInactive } from "./registrations";
@@ -30,6 +32,8 @@ import { MAX_TRAINING_PLAN_IMAGES, riderAiQuota } from "../lib/riderAiQuota";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "crypto";
+import { endRiderSessions, regenerateSession } from "../lib/accountSecurity";
+import { deleteMobileToken, generateMobileToken, insertMobileToken, revokeMobileTokens, riderAccountForMobileToken } from "../lib/riderMobileTokens";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { formatLapTime, buildLeaderboard } from "./timing";
@@ -58,7 +62,6 @@ import {
   registrationsTable,
   lapCrossingsTable,
   checkinsTable,
-  riderMobileTokensTable,
   riderPushTokensTable,
   seriesTable,
   seriesPointsTable,
@@ -90,10 +93,6 @@ const router = Router();
 
 /** Riders can add a missing RFID sticker or RM TrackR number, but only organizers change one. */
 export const TIMING_NUMBER_LOCKED = "Your RM TrackR and RFID sticker numbers can only be changed by the organizer. See the check-in booth if one is wrong.";
-
-function generateMobileToken(): string {
-  return randomBytes(32).toString("hex");
-}
 
 async function loadTimingIdentityResolver(
   eventIds: number[],
@@ -281,13 +280,12 @@ export function requireRiderAuth(req: any, res: any, next: any) {
   if (!auth?.startsWith("Bearer ") && (req.session as any).riderAccountId) return next();
 
   if (auth?.startsWith("Bearer ")) {
-    const token = auth.slice(7);
-    db.select()
-      .from(riderMobileTokensTable)
-      .where(eq(riderMobileTokensTable.token, token))
-      .then(([row]) => {
-        if (!row) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
-        (req.session as any).riderAccountId = row.riderAccountId;
+    riderAccountForMobileToken(auth.slice(7))
+      .then((riderAccountId) => {
+        if (!riderAccountId) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
+        // For this request only: a non-enumerable property isn't serialized, so a
+        // Bearer request never creates or changes a cookie session (audit S-11).
+        Object.defineProperty(req.session, "riderAccountId", { value: riderAccountId, writable: true, configurable: true, enumerable: false });
         next();
       })
       .catch(() => res.status(500).json({ error: "Something went wrong on our end. Please try again in a minute." }));
@@ -303,16 +301,9 @@ function presentedMobileToken(req: any): string | null {
   return auth?.startsWith("Bearer ") ? auth.slice(7).trim() || null : null;
 }
 
-/** Revoke an account's mobile tokens (after a password change/reset), optionally keeping one. */
-async function revokeMobileTokens(riderAccountId: number, keepToken: string | null) {
-  await db.delete(riderMobileTokensTable).where(and(
-    eq(riderMobileTokensTable.riderAccountId, riderAccountId),
-    keepToken ? ne(riderMobileTokensTable.token, keepToken) : undefined,
-  ));
-}
 
 // POST /rider/auth/register
-router.post("/rider/auth/register", async (req, res) => {
+router.post("/rider/auth/register", riderSignupLimit, async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: "Enter both your email address and your password." });
@@ -335,11 +326,16 @@ router.post("/rider/auth/register", async (req, res) => {
   // code emailed to them (riderAccess), so knowing a rider's email isn't enough.
   const [account] = await db.insert(riderAccountsTable).values({ email: normalized, passwordHash: hash }).returning();
 
+  { // New session id on sign-in (no session fixation); an organizer sign-in in the same browser carries over.
+    const organizerUserId = (req.session as any).userId;
+    await regenerateSession(req);
+    if (organizerUserId) (req.session as any).userId = organizerUserId;
+  }
   (req.session as any).riderAccountId = account.id;
   req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
 
   const mobileToken = generateMobileToken();
-  await db.insert(riderMobileTokensTable).values({ riderAccountId: account.id, token: mobileToken });
+  await insertMobileToken(account.id, mobileToken);
 
   await sendVerificationCode(account);
 
@@ -454,11 +450,16 @@ router.post("/rider/auth/login", async (req, res) => {
   }
 
   clearFailedLogins("rider", email);
+  { // New session id on sign-in (no session fixation); an organizer sign-in in the same browser carries over.
+    const organizerUserId = (req.session as any).userId;
+    await regenerateSession(req);
+    if (organizerUserId) (req.session as any).userId = organizerUserId;
+  }
   (req.session as any).riderAccountId = account.id;
   req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
 
   const mobileToken = generateMobileToken();
-  await db.insert(riderMobileTokensTable).values({ riderAccountId: account.id, token: mobileToken });
+  await insertMobileToken(account.id, mobileToken);
 
   // Not verified yet: send a code now unless one is still waiting to be used.
   let codeSent = false;
@@ -487,8 +488,7 @@ function getRiderAppUrl(): string {
 
 /** The caller's address for send limits (the proxy's view plus Cloudflare's visitor address). */
 function callerAddress(req: any): string {
-  const cf = req.headers["cf-connecting-ip"];
-  return `${req.ip ?? "unknown"}|${typeof cf === "string" ? cf.trim() : ""}`;
+  return clientAddress(req);
 }
 
 // POST /rider/auth/forgot-password
@@ -548,8 +548,9 @@ router.post("/rider/auth/reset-password", async (req, res) => {
     .set({ passwordHash: hash, emailVerifiedAt: sql`COALESCE(${riderAccountsTable.emailVerifiedAt}, now())` })
     .where(eq(riderAccountsTable.id, record.riderAccountId));
   riderResetTokens.delete(String(token));
-  // Signed-in phones may belong to whoever caused the reset: sign them all out.
+  // Signed-in phones and browsers may belong to whoever caused the reset: sign them all out.
   await revokeMobileTokens(record.riderAccountId, null);
+  await endRiderSessions(record.riderAccountId);
 
   return res.json({ ok: true });
 });
@@ -571,6 +572,7 @@ router.post("/rider/auth/change-password", requireRiderAuth, async (req, res) =>
   await db.update(riderAccountsTable).set({ passwordHash: hash }).where(eq(riderAccountsTable.id, riderAccountId));
   // Sign out every other phone; the device making the change (if it's the app) stays signed in.
   await revokeMobileTokens(riderAccountId, presentedMobileToken(req));
+  await endRiderSessions(riderAccountId, req.sessionID);
 
   return res.json({ ok: true });
 });
@@ -583,7 +585,7 @@ router.post("/rider/auth/logout", async (req, res) => {
   const token = presentedMobileToken(req);
   if (token) {
     try {
-      await db.delete(riderMobileTokensTable).where(eq(riderMobileTokensTable.token, token));
+      await deleteMobileToken(token);
     } catch (err) {
       req.log?.error({ err }, "Failed to revoke mobile token on logout");
       return res.status(500).json({ error: "Couldn't sign you out. Try again, or close the browser to end your session." });

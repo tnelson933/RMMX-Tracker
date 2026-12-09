@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { storedSecret } from "../lib/accountSecurity";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { clubsTable, usersTable, passwordSetupTokensTable, practiceSessionsTable, practiceCrossingsTable, discountCategoriesTable, eventsTable, seriesTable, compCodesTable, pointsTablesTable, clubSettingsTable } from "@workspace/db";
@@ -106,7 +107,7 @@ router.post("/clubs", requireAdmin, async (req, res) => {
 
       const token = crypto.randomBytes(32).toString("hex");
       const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
-      await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token, expiresAt });
+      await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token: storedSecret(token), expiresAt });
 
       const emailResult = await sendSetupEmail({
         to: newUser.email,
@@ -117,7 +118,7 @@ router.post("/clubs", requireAdmin, async (req, res) => {
       });
 
       emailSent = emailResult.ok;
-      setupUrl = (emailResult as any).setupUrl ?? `${getAppUrl()}/setup-account?token=${token}`;
+      setupUrl = emailResult.ok ? undefined : (emailResult as any).setupUrl;
       organizer = { id: newUser.id, name: newUser.name, email: newUser.email, hasPassword: false };
     } else {
       // User already exists — link them to this club
@@ -126,6 +127,10 @@ router.post("/clubs", requireAdmin, async (req, res) => {
       const [requester] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, requesterId));
       const isSuperAdmin = requester?.role === "super_admin";
 
+      // Never silently turn an RM Roost admin into a club organizer (audit S-21).
+      if (existingUser.role === "super_admin") {
+        return res.status(409).json({ error: `${trimmedEmail} is an RM Roost admin account. Use a different email for the club organizer.` });
+      }
       if (existingUser.clubId && existingUser.clubId !== club.id && !isSuperAdmin) {
         return res.status(409).json({ error: `A user with email ${trimmedEmail} already belongs to another club.` });
       }
@@ -138,10 +143,10 @@ router.post("/clubs", requireAdmin, async (req, res) => {
         const token = crypto.randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
         await db.delete(passwordSetupTokensTable).where(eq(passwordSetupTokensTable.userId, existingUser.id));
-        await db.insert(passwordSetupTokensTable).values({ userId: existingUser.id, token, expiresAt });
+        await db.insert(passwordSetupTokensTable).values({ userId: existingUser.id, token: storedSecret(token), expiresAt });
         const emailResult = await sendSetupEmail({ to: existingUser.email, name: existingUser.name, token, appUrl: getAppUrl(), isNew: false });
         emailSent = emailResult.ok;
-        setupUrl = (emailResult as any).setupUrl ?? `${getAppUrl()}/setup-account?token=${token}`;
+        setupUrl = emailResult.ok ? undefined : (emailResult as any).setupUrl;
       }
       organizer = { id: existingUser.id, name: existingUser.name, email: existingUser.email, hasPassword: !!existingUser.passwordHash };
     }
@@ -248,14 +253,18 @@ router.patch("/clubs/:clubId", async (req, res) => {
           .returning();
         const token = crypto.randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
-        await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token, expiresAt });
+        await db.insert(passwordSetupTokensTable).values({ userId: newUser.id, token: storedSecret(token), expiresAt });
         const emailResult = await sendSetupEmail({ to: newUser.email, name: newUser.name, token, appUrl: getAppUrl(), isNew: true });
         emailSent = emailResult.ok;
-        setupUrl = (emailResult as any).setupUrl ?? `${getAppUrl()}/setup-account?token=${token}`;
+        setupUrl = emailResult.ok ? undefined : (emailResult as any).setupUrl;
         organizer = { id: newUser.id, name: newUser.name, email: newUser.email, hasPassword: false };
       } else {
         // User already exists — link them to this club
         const isSuperAdmin = sessionUser?.role === "super_admin";
+        // Never silently turn an RM Roost admin into a club organizer (audit S-21).
+        if (emailMatch.role === "super_admin") {
+          return res.status(409).json({ error: `${trimmedEmail} is an RM Roost admin account. Use a different email for the club organizer.` });
+        }
         if (emailMatch.clubId && emailMatch.clubId !== id && !isSuperAdmin) {
           return res.status(409).json({ error: `A user with email ${trimmedEmail} already belongs to another club.` });
         }
@@ -267,10 +276,10 @@ router.patch("/clubs/:clubId", async (req, res) => {
           const token = crypto.randomBytes(32).toString("hex");
           const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
           await db.delete(passwordSetupTokensTable).where(eq(passwordSetupTokensTable.userId, emailMatch.id));
-          await db.insert(passwordSetupTokensTable).values({ userId: emailMatch.id, token, expiresAt });
+          await db.insert(passwordSetupTokensTable).values({ userId: emailMatch.id, token: storedSecret(token), expiresAt });
           const emailResult = await sendSetupEmail({ to: emailMatch.email, name: emailMatch.name, token, appUrl: getAppUrl(), isNew: false });
           emailSent = emailResult.ok;
-          setupUrl = (emailResult as any).setupUrl ?? `${getAppUrl()}/setup-account?token=${token}`;
+          setupUrl = emailResult.ok ? undefined : (emailResult as any).setupUrl;
         }
         organizer = { id: emailMatch.id, name: emailMatch.name, email: emailMatch.email, hasPassword: !!emailMatch.passwordHash };
       }

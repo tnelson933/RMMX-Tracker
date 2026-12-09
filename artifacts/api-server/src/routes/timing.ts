@@ -1,4 +1,5 @@
 import { teamTagRider, teamNamesByRider } from "../lib/teams";
+import { announcerSpeechLimit } from "../lib/routeLimits";
 import { gateTrackrRead } from "../lib/trackrRegistry";
 import { riderIdForTransponder } from "../lib/riderTransponders";
 import { Router } from "express";
@@ -633,6 +634,20 @@ export async function resolveCrossingRider(rfidNumber: string, eventId: number, 
 export class EnduroCrossingRejected extends Error {}
 
 /**
+ * Text a reader or timing screen may see for a failed crossing (audit S-15).
+ * Messages this file throws on purpose (plain Error, EnduroCrossingRejected,
+ * RiderMotoFinishedError) are written for organizers; anything else (database,
+ * driver or library errors) is replaced by a generic line and logged.
+ */
+export function publicIngestError(err: unknown): string {
+  const deliberate = err instanceof Error && !("code" in err)
+    && (err.constructor === Error || err instanceof EnduroCrossingRejected || err.constructor?.name === "RiderMotoFinishedError");
+  if (deliberate) return (err as Error).message;
+  logger.error({ err }, "timing ingest failed");
+  return "Couldn't save that read. Try again in a moment.";
+}
+
+/**
  * Rebuild one rider's runs on an enduro test from their remaining crossings
  * (start/finish pairs in insertion order): run number and elapsed time on each
  * crossing, and their race result — lapTimes = completed runs, totalTime = sum,
@@ -976,7 +991,7 @@ router.post("/timing/crossing", async (req, res) => {
       lapTimeMs: result.lapTimeMs,
     });
   } catch (err: any) {
-    return res.status(409).json({ error: err.message });
+    return res.status(409).json({ error: publicIngestError(err) });
   }
 });
 
@@ -1073,7 +1088,7 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
         try {
           const r = await processPracticeCrossing(session, rfidNumber, crossingTime);
           results.push("skipped" in r ? { rfidNumber, skipped: true } : { rfidNumber, crossingId: r.crossing?.id });
-        } catch (err: any) { results.push({ rfidNumber, error: err.message }); }
+        } catch (err: any) { results.push({ rfidNumber, error: publicIngestError(err) }); }
       }
       return res.json({ ok: true, processed: tagEvents.length, practiceSessionId: session.id, results });
     }
@@ -1085,7 +1100,7 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
       try {
         const r = await processCrossing({ rfidNumber, motoId: moto.id, crossingTime, readerId: "impinj-r700", antennaId: tag.antennaPort });
         results.push(r.debounced ? { rfidNumber, debounced: true } : { rfidNumber, crossingId: r.crossing?.id, lapNumber: r.lapNumber, lapTimeMs: r.lapTimeMs });
-      } catch (err: any) { results.push({ rfidNumber, error: err.message }); }
+      } catch (err: any) { results.push({ rfidNumber, error: publicIngestError(err) }); }
     }
     return res.json({ ok: true, processed: tagEvents.length, motoId: moto.id, results });
   }
@@ -1122,7 +1137,7 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
           const outcome = "skipped" in r ? `skipped(${r.reason})` : `recorded(crossing=${r.crossing?.id})`;
           req.log.info({ epc: tag.epcHex, outcome, crossingTime }, "practice crossing");
           results.push("skipped" in r ? { rfidNumber: tag.epcHex, skipped: true, reason: r.reason } : { rfidNumber: tag.epcHex, crossingId: r.crossing?.id });
-        } catch (err: any) { results.push({ rfidNumber: tag.epcHex, error: err.message }); }
+        } catch (err: any) { results.push({ rfidNumber: tag.epcHex, error: publicIngestError(err) }); }
       }
       return res.json({ ok: true, processed: tagEvents.length, practiceSessionId: session.id, results });
     }
@@ -1132,7 +1147,7 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
       try {
         const r = await processCrossing({ rfidNumber: tag.epcHex, motoId: moto.id, crossingTime, readerId: "impinj-r700-fw10", antennaId: tag.antennaPort });
         results.push(r.debounced ? { rfidNumber: tag.epcHex, debounced: true } : { rfidNumber: tag.epcHex, crossingId: r.crossing?.id, lapNumber: r.lapNumber, lapTimeMs: r.lapTimeMs });
-      } catch (err: any) { results.push({ rfidNumber: tag.epcHex, error: err.message }); }
+      } catch (err: any) { results.push({ rfidNumber: tag.epcHex, error: publicIngestError(err) }); }
     }
     return res.json({ ok: true, processed: tagEvents.length, motoId: moto.id, results });
   }
@@ -1155,7 +1170,7 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
         try {
           const r = await processPracticeCrossing(session, rfidNumber, crossingTime);
           results.push("skipped" in r ? { rfidNumber, skipped: true } : { rfidNumber, crossingId: r.crossing?.id });
-        } catch (err: any) { results.push({ rfidNumber, error: err.message }); }
+        } catch (err: any) { results.push({ rfidNumber, error: publicIngestError(err) }); }
       }
       return res.json({ ok: true, processed: zebraTags.length, practiceSessionId: session.id, results });
     }
@@ -1167,7 +1182,7 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
       try {
         const r = await processCrossing({ rfidNumber, motoId: moto.id, crossingTime, readerId: "zebra-fx7500", antennaId: tag.antennaPort });
         results.push(r.debounced ? { rfidNumber, debounced: true } : { rfidNumber, crossingId: r.crossing?.id, lapNumber: r.lapNumber, lapTimeMs: r.lapTimeMs });
-      } catch (err: any) { results.push({ rfidNumber, error: err.message }); }
+      } catch (err: any) { results.push({ rfidNumber, error: publicIngestError(err) }); }
     }
     return res.json({ ok: true, processed: zebraTags.length, motoId: moto.id, results });
   }
@@ -1207,7 +1222,7 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
       if ("skipped" in r) return res.json({ ok: true, skipped: true, reason: r.reason, practiceSessionId: session.id });
       return res.json({ ok: true, practiceSessionId: session.id, crossingId: r.crossing?.id });
     } catch (err: any) {
-      return res.status(409).json({ error: err.message });
+      return res.status(409).json({ error: publicIngestError(err) });
     }
   }
   const readerId: string = body?.loopId ?? body?.readerId ?? body?.readername ?? "rfid";
@@ -1223,7 +1238,7 @@ export async function handleFacilityCrossing(req: Request, res: Response, clubId
       lapTimeMs: result.lapTimeMs,
     });
   } catch (err: any) {
-    return res.status(409).json({ error: err.message });
+    return res.status(409).json({ error: publicIngestError(err) });
   }
 }
 
@@ -1328,7 +1343,7 @@ router.post("/timing/impinj-crossing", async (req, res) => {
         results.push({ rfidNumber, crossingId: result.crossing?.id, lapNumber: result.lapNumber, lapTimeMs: result.lapTimeMs });
       }
     } catch (err: any) {
-      results.push({ rfidNumber, error: err.message });
+      results.push({ rfidNumber, error: publicIngestError(err) });
     }
   }
 
@@ -1388,7 +1403,7 @@ router.post("/timing/zebra-crossing", async (req, res) => {
         results.push({ rfidNumber, crossingId: result.crossing?.id, lapNumber: result.lapNumber, lapTimeMs: result.lapTimeMs });
       }
     } catch (err: any) {
-      results.push({ rfidNumber, error: err.message });
+      results.push({ rfidNumber, error: publicIngestError(err) });
     }
   }
 
@@ -2562,7 +2577,7 @@ export async function resetSharedAnnouncer(motoId: number) {
 }
 
 // POST /timing/announce-moto-start — hype intro when organizer starts a moto
-router.post("/timing/announce-moto-start", async (req, res) => {
+router.post("/timing/announce-moto-start", announcerSpeechLimit, async (req, res) => {
   try {
     const { motoName, motoType, raceClass, lineup } = req.body as {
       motoName: string;
@@ -2598,7 +2613,7 @@ router.post("/timing/announce-moto-start", async (req, res) => {
 });
 
 // POST /timing/announce — generate AI voice announcement for current leaderboard
-router.post("/timing/announce", async (req, res) => {
+router.post("/timing/announce", announcerSpeechLimit, async (req, res) => {
   try {
     const {
       lapCompleted,

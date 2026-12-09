@@ -19,6 +19,7 @@
  *                       GET  /timing/readers/:token/scanner   (token = credential)
  */
 import { Router, type Request } from "express";
+import { clientAddress } from "../lib/clientAddress";
 import { randomInt, randomUUID } from "crypto";
 import { db } from "@workspace/db";
 import {
@@ -38,14 +39,13 @@ export const HAND_SCANNER = "hand_scanner";
 const CODE_TTL_MS = 15 * 60_000;
 const PAIR_WINDOW_MS = 10 * 60_000;
 const PAIR_MAX_FAILURES = 20;
-const PAIR_MAX_FAILURES_ALL = 100;
+// Platform-wide backstop against guessing from many addresses at once. Each
+// address adds at most PAIR_MAX_FAILURES and addresses can't be forged, so one
+// caller alone can't trip it and block pairing for every club (audit S-16).
+const PAIR_MAX_FAILURES_ALL = 500;
 const pairFailures = new Map<string, number[]>();
 let allPairFailures: number[] = [];
 
-const clientAddress = (req: Request) => {
-  const cf = req.headers["cf-connecting-ip"];
-  return `${req.ip ?? "unknown"}|${typeof cf === "string" ? cf.trim() : ""}`;
-};
 
 async function callerClub(req: Request): Promise<{ userId: number; clubId: number } | null> {
   const userId = (req.session as any)?.userId as number | undefined;

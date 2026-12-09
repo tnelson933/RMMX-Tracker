@@ -25,6 +25,35 @@ function oneStatement(input: unknown): Check {
 const NEVER = /\b(drop|alter|truncate|grant|revoke|create|copy|call|do|vacuum|lock|listen|notify|unlisten|prepare|execute|deallocate|discard|reindex|cluster|comment|security|owner)\b/i;
 const DANGEROUS_FUNCTIONS = /\b(pg_sleep\w*|pg_read\w*|pg_write\w*|pg_ls_\w*|pg_stat_file|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|lo_\w+|dblink\w*|set_config|current_setting)\s*\(/i;
 
+/**
+ * Columns that hold credentials. Read queries may not name them at all (an
+ * alias like `password_hash AS x` would otherwise slip past the row redaction).
+ */
+const SECRET_COLUMN_NAME = /\b\w*(password|token|secret|_hash|api_?key|signature_data)\w*\b/i;
+
+/**
+ * Tables a data fix may never write: accounts, sign-in and device tokens,
+ * profile ownership, reader credentials, alert recipients, platform settings,
+ * signed waivers and the support tickets themselves. A prompt-injected fix like
+ * UPDATE users SET role = 'super_admin' is refused before anyone is asked.
+ */
+export const PROTECTED_FIX_TABLES = new Set([
+  "users", "session", "password_setup_tokens",
+  "rider_accounts", "rider_mobile_tokens", "rider_mobile_signouts", "rider_push_tokens", "rider_profile_managers",
+  "readers", "trackr_readers", "connector_laptops", "connector_pairing_codes",
+  "sms_alert_enrollments", "platform_settings", "support_tickets", "liability_waiver_signatures",
+]);
+/** Columns a data fix may never mention, in any table. */
+const PROTECTED_FIX_COLUMN = /\b\w*(password|token|secret|_hash|api_?key|role|permissions|email_verified|offline_sync)\w*\b/i;
+
+/** The table an UPDATE / INSERT INTO / DELETE FROM writes, without schema or quotes. */
+export function fixTargetTable(sql: string): string | null {
+  const m = sql.match(/^\s*(?:update(?:\s+only)?|insert\s+into|delete\s+from(?:\s+only)?)\s+((?:"[^"]+"|[\w$]+)(?:\s*\.\s*(?:"[^"]+"|[\w$]+))?)/i);
+  if (!m) return null;
+  const parts = m[1].split(".").map(p => p.trim().replace(/^"|"$/g, "").toLowerCase());
+  return parts[parts.length - 1] || null;
+}
+
 /** A read query the agent may run: one SELECT or WITH … SELECT, nothing that writes. */
 export function checkReadQuery(input: unknown): Check {
   const one = oneStatement(input);
@@ -34,6 +63,7 @@ export function checkReadQuery(input: unknown): Check {
   if (/\b(insert|update|delete|merge)\b/i.test(sql)) return { ok: false, error: "Read queries can't change data." };
   if (NEVER.test(sql) || /\bset\s+(role|session|local|transaction)\b/i.test(sql)) return { ok: false, error: "That statement isn't allowed." };
   if (DANGEROUS_FUNCTIONS.test(sql)) return { ok: false, error: "That function isn't allowed." };
+  if (SECRET_COLUMN_NAME.test(sql)) return { ok: false, error: "Password, token and other secret columns can't be read." };
   return { ok: true, sql };
 }
 
@@ -46,6 +76,10 @@ export function checkFixStatement(input: unknown, expectedRows: unknown): Check 
   if (!verb) return { ok: false, error: "A data fix is one UPDATE, INSERT or DELETE." };
   if (NEVER.test(sql) || DANGEROUS_FUNCTIONS.test(sql)) return { ok: false, error: "That statement isn't allowed in a data fix." };
   if ((verb === "update" || verb === "delete") && !/\bwhere\b/i.test(sql)) return { ok: false, error: "UPDATE and DELETE need a WHERE clause." };
+  const table = fixTargetTable(sql);
+  if (!table) return { ok: false, error: "Couldn't tell which table this data fix writes." };
+  if (PROTECTED_FIX_TABLES.has(table)) return { ok: false, error: `A data fix can't change ${table}. Change accounts, sign-in and permissions by hand.` };
+  if (PROTECTED_FIX_COLUMN.test(sql)) return { ok: false, error: "A data fix can't touch passwords, tokens, roles, permissions or email verification." };
   const n = Number(expectedRows);
   if (!Number.isInteger(n) || n < 1 || n > MAX_FIX_ROWS) return { ok: false, error: `expected_rows must be a whole number from 1 to ${MAX_FIX_ROWS}.` };
   return { ok: true, sql, expectedRows: n };
@@ -53,11 +87,25 @@ export function checkFixStatement(input: unknown, expectedRows: unknown): Check 
 
 const SECRET_COLUMN = /password|token|secret|hash|api_?key|stripe_.*(key|secret)|signature_data/i;
 
+/** Values that are secrets whatever their column is called: bcrypt hashes and Stripe/API keys. */
+const SECRET_VALUE = /\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}|\b(sk|rk|whsec)_(live|test)_[A-Za-z0-9]+|\bsk-[A-Za-z0-9_-]{20,}/g;
+
+/** Hide secret keys at any depth (row_to_json and friends) and secret-looking text. */
+function redactValue(value: unknown, depth: number): unknown {
+  if (typeof value === "string") return value.replace(SECRET_VALUE, "[hidden]");
+  if (!value || typeof value !== "object" || value instanceof Date || depth > 6) return value;
+  if (Array.isArray(value)) return value.map(v => redactValue(v, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value)) out[key] = SECRET_COLUMN.test(key) && v != null ? "[hidden]" : redactValue(v, depth + 1);
+  return out;
+}
+
 /** Hide secret columns and shorten long values before the agent sees a row. */
 export function redactRow(row: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(row)) {
-    if (SECRET_COLUMN.test(key) && value != null) out[key] = "[hidden]";
+  for (const [key, raw] of Object.entries(row)) {
+    const value = redactValue(raw, 0);
+    if (SECRET_COLUMN.test(key) && raw != null) out[key] = "[hidden]";
     else if (typeof value === "string" && value.length > 500) out[key] = `${value.slice(0, 500)}… (${value.length} chars)`;
     else if (value && typeof value === "object" && !(value instanceof Date)) {
       const text = JSON.stringify(value);

@@ -158,7 +158,9 @@ export default function EventDetail() {
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  // Comp codes can be 100% off: staff need the Discount Codes permission (audit S-12).
+  const canManageDiscountCodes = hasPermission("discount_codes");
   const isAdmin = user?.role === "super_admin";
 
   const { data: event, isLoading } = useGetEvent(eventId, { query: { enabled: !!eventId } as any });
@@ -339,7 +341,7 @@ export default function EventDetail() {
     } catch {}
   };
 
-  useEffect(() => { if (eventId) loadExistingCodes(); }, [eventId]);
+  useEffect(() => { if (eventId && canManageDiscountCodes) loadExistingCodes(); }, [eventId, canManageDiscountCodes]);
 
   const handleGenerateCompCodes = async () => {
     const amount = parseFloat(compAmount);
@@ -2173,7 +2175,7 @@ export default function EventDetail() {
           </Card>
 
           {/* Discount Code Generator */}
-          <Card>
+          {canManageDiscountCodes && (<Card>
             <CardHeader className="flex flex-row items-center gap-2 pb-3 border-b">
               <Ticket size={18} className="text-primary" />
               <CardTitle className="font-heading uppercase text-base">Discount Codes</CardTitle>
@@ -2386,7 +2388,7 @@ export default function EventDetail() {
                 </div>
               )}
             </CardContent>
-          </Card>
+          </Card>)}
 
           <Card>
             <CardHeader className="bg-sidebar text-sidebar-foreground border-b rounded-t-lg pb-4">
