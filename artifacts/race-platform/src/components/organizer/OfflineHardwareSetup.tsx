@@ -741,7 +741,7 @@ function RmTrackrSettings({ reader, readers }: { reader: ReaderStatus; readers: 
         </label>
         <label className="space-y-1">
           <span className="block text-xs text-muted-foreground">Power (0 to 100)</span>
-          <Input type="number" min={0} max={100} step={1} value={power} onChange={e => setPower(e.target.value)} className="h-9 w-24 text-sm" />
+          <Input type="number" inputMode="numeric" min={0} max={100} step={1} value={power} onChange={e => setPower(e.target.value)} className="h-9 w-24 text-sm" />
         </label>
         <div className="space-y-1">
           <span className="block text-xs text-muted-foreground">Loops in use</span>

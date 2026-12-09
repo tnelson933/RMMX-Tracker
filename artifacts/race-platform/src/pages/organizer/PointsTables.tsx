@@ -1362,7 +1362,7 @@ export default function PointsTables() {
             <div className={`mt-3 flex flex-wrap items-center gap-3 transition-opacity ${dnfEnabled ? "" : "opacity-50 pointer-events-none"}`}>
               <div className="flex items-center gap-2">
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   max={100}
                   value={dnfThreshold}

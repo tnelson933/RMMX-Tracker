@@ -71,7 +71,7 @@ function EmployeeDialog({ open, mode, initial, onClose, onSave, isPending }: Emp
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="emp-email">Email</Label>
-            <Input id="emp-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="employee@example.com" />
+            <Input id="emp-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="employee@example.com" />
           </div>
 
           <div>

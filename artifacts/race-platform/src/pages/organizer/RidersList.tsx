@@ -121,7 +121,7 @@ async function exportPDF(riders: ExportRider[]) {
   doc.setFontSize(14);
   doc.text("Rider Database", 14, 16);
   doc.setFontSize(9);
-  doc.text(`Exported ${new Date().toLocaleDateString()}`, 14, 22);
+  doc.text(`Exported ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, 14, 22);
 
   const rows = toExportRows(riders);
   const headers = Object.keys(rows[0]);
@@ -362,7 +362,7 @@ export default function RidersList() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={form.control} name="email" render={({ field }) => (
-                      <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" autoComplete="off" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                     <FormField control={form.control} name="phone" render={({ field }) => (
                       <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>

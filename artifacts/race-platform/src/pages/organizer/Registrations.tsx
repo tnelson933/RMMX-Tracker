@@ -797,7 +797,7 @@ export default function Registrations() {
                   <FormLabel>Email <span className="text-destructive">*</span></FormLabel>
                   <FormControl>
                     <Input
-                      type="email"
+                      type="email" autoComplete="off"
                       placeholder="rider@example.com"
                       {...field}
                       onChange={e => {
@@ -879,7 +879,7 @@ export default function Registrations() {
                         <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <Input aria-label={`Rider ${i + 2} first name`} placeholder={`Rider ${i + 2} first name *`} value={m.firstName} onChange={e => set({ firstName: e.target.value })} />
                           <Input aria-label={`Rider ${i + 2} last name`} placeholder="Last name *" value={m.lastName} onChange={e => set({ lastName: e.target.value })} />
-                          <Input aria-label={`Rider ${i + 2} email`} type="email" placeholder="Email *" value={m.email} onChange={e => set({ email: e.target.value })}
+                          <Input aria-label={`Rider ${i + 2} email`} type="email" autoComplete="off" placeholder="Email *" value={m.email} onChange={e => set({ email: e.target.value })}
                             onBlur={async e => {
                               // A rider on file: fill in their name (their numbers come up at check-in).
                               const email = e.target.value.trim();
@@ -1243,7 +1243,7 @@ export default function Registrations() {
                         <div className="relative">
                           <DollarSign size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                           <Input
-                            type="number"
+                            type="number" inputMode="decimal"
                             step="0.01"
                             min="0"
                             placeholder={eventEntryFee ? eventEntryFee.toFixed(2) : "0.00"}
@@ -1733,7 +1733,7 @@ export default function Registrations() {
                 <FormField control={editForm.control} name="email" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Email <span className="text-destructive">*</span></FormLabel>
-                    <FormControl><Input type="email" {...field} /></FormControl>
+                    <FormControl><Input type="email" autoComplete="off" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />

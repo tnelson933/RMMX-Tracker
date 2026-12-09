@@ -2421,7 +2421,7 @@ export default function Motos() {
                       <div className="relative w-36">
                         <Timer size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                         <Input
-                          type="number"
+                          type="number" inputMode="numeric"
                           min={1}
                           placeholder="e.g. 15"
                           value={newMotoTimeLimitMinutes}
@@ -2438,7 +2438,7 @@ export default function Motos() {
                         <span className="text-muted-foreground font-normal text-xs">(optional — auto-assigns riders)</span>
                       </label>
                       <Input
-                        type="number"
+                        type="number" inputMode="numeric"
                         min={1}
                         placeholder="e.g. 20"
                         value={newMotoMaxRiders}
@@ -2463,7 +2463,7 @@ export default function Motos() {
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Number of Laps <span className="text-muted-foreground font-normal text-xs">(optional — enables finish countdown)</span></label>
                     <Input
-                      type="number"
+                      type="number" inputMode="numeric"
                       min={1}
                       placeholder="e.g. 5"
                       value={newMotoLapCount}
@@ -2695,7 +2695,7 @@ export default function Motos() {
                   Max Riders per Moto <span className="text-muted-foreground font-normal">(optional)</span>
                 </label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   value={ridersPerHeat}
                   onChange={e => setRidersPerHeat(e.target.value)}
@@ -2714,7 +2714,7 @@ export default function Motos() {
                 </label>
                 <div className="relative">
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={1}
                     value={generateTimeLimitMinutes}
                     onChange={e => setGenerateTimeLimitMinutes(e.target.value)}
@@ -2735,7 +2735,7 @@ export default function Motos() {
                     Plus Laps <span className="text-muted-foreground font-normal">(optional)</span>
                   </label>
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={0}
                     max={5}
                     value={generatePlusLaps}
@@ -2755,7 +2755,7 @@ export default function Motos() {
                   Laps per Race <span className="text-muted-foreground font-normal">(optional)</span>
                 </label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   value={generateLapCount}
                   onChange={e => setGenerateLapCount(e.target.value)}
@@ -4250,7 +4250,7 @@ export default function Motos() {
               <div className="relative">
                 <Timer size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   placeholder="e.g. 15"
                   value={practiceStartDialog.timeLimitMinutes}

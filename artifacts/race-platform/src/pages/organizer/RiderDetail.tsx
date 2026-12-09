@@ -751,7 +751,7 @@ function DiscountCodeCard({ riderId, clubId }: { riderId: number; clubId: number
           <div className="py-4">
             <label className="text-sm font-bold uppercase tracking-wider block mb-2">Discount Amount ($)</label>
             <Input
-              type="number"
+              type="number" inputMode="decimal"
               min="0.01"
               step="0.01"
               placeholder="45.00"
@@ -1048,7 +1048,7 @@ export default function RiderDetail() {
                     {/* Contact */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <FormField control={form.control} name="email" render={({ field }) => (
-                        <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" autoComplete="off" {...field} /></FormControl><FormMessage /></FormItem>
                       )} />
                       <FormField control={form.control} name="phone" render={({ field }) => (
                         <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>

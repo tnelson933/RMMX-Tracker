@@ -547,7 +547,7 @@ export default function Dashboard() {
                   <Label htmlFor="contactEmail" className="font-heading uppercase tracking-wider text-xs">Contact Email</Label>
                   <Input
                     id="contactEmail"
-                    type="email"
+                    type="email" autoComplete="email"
                     value={contactEmail}
                     onChange={e => setContactEmail(e.target.value)}
                     placeholder="info@yourclub.com"

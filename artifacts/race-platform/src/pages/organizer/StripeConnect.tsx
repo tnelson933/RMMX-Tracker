@@ -344,7 +344,7 @@ export default function StripeConnect() {
               </Label>
               <Input
                 id="stripe-email"
-                type="email"
+                type="email" autoComplete="email"
                 placeholder="you@example.com"
                 value={stripeEmail}
                 onChange={(e) => setStripeEmail(e.target.value)}
@@ -541,7 +541,7 @@ export default function StripeConnect() {
                 {!status.switchPending && (
                   <div className="w-full space-y-1">
                     <Label htmlFor="switch-email" className="text-xs font-medium">Club's Stripe login email</Label>
-                    <Input id="switch-email" type="email" value={stripeEmail} onChange={e => setStripeEmail(e.target.value)} className="h-8 max-w-sm bg-background" placeholder="club@example.com" />
+                    <Input id="switch-email" type="email" autoComplete="email" value={stripeEmail} onChange={e => setStripeEmail(e.target.value)} className="h-8 max-w-sm bg-background" placeholder="club@example.com" />
                     <p className="text-xs text-muted-foreground">Use your club's own email. It becomes the new account's Stripe login.</p>
                   </div>
                 )}

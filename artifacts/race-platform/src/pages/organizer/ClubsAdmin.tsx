@@ -631,7 +631,7 @@ export default function ClubsAdmin() {
                         <FormItem className="col-span-2">
                           <FormLabel className="font-heading uppercase text-xs tracking-wider text-muted-foreground font-bold">Organizer Email *</FormLabel>
                           <FormControl>
-                            <Input type="email" placeholder="jane@club.com" {...field} />
+                            <Input type="email" autoComplete="off" placeholder="jane@club.com" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

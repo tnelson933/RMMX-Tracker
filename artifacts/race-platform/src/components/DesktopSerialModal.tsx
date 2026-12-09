@@ -160,7 +160,7 @@ export function DesktopSerialModal() {
             <Label htmlFor="baud-rate">Baud rate</Label>
             <Input
               id="baud-rate"
-              type="number"
+              type="number" inputMode="numeric"
               value={baudRate}
               onChange={(e) => setBaudRate(e.target.value)}
               min={1200}

@@ -580,7 +580,7 @@ function AccessCard() {
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1.5">
             <Label htmlFor="acc-email">Their RM Roost sign-in email</Label>
-            <Input id="acc-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-72" placeholder="name@example.com" />
+            <Input id="acc-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className="w-72" placeholder="name@example.com" />
           </div>
           <Button disabled={busy || !email.trim()} className="gap-1.5" onClick={async () => { if (await act(() => getJson("/api/admin/trackr-registry/access", { method: "POST", body: JSON.stringify({ email }) }), `${email.trim()} can now manage the registry`)) setEmail(""); }}>
             <UserPlus size={14} /> Give access

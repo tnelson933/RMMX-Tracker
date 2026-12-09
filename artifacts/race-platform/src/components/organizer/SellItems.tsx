@@ -122,7 +122,7 @@ export function SellItemsManager() {
                 <span className="absolute left-2.5 top-1.5 text-sm text-muted-foreground">$</span>
                 <Input
                   key={item.price ?? "none"}
-                  type="number" min="0" step="0.01"
+                  type="number" inputMode="decimal" min="0" step="0.01"
                   defaultValue={item.price == null ? "" : item.price.toFixed(2)}
                   placeholder={item.kind === "rfid_tag" ? "Set a price" : "0.00"}
                   className="h-8 w-28 pl-6 text-sm"

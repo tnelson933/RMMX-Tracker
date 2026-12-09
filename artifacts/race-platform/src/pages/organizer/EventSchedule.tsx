@@ -2655,7 +2655,7 @@ export default function EventSchedule() {
                   <div className="flex flex-wrap items-center gap-2 w-full">
                     <span>Select 2 or more races below, then click <strong>Combine on One Gate</strong>. Or let RM Roost pair up the small classes:</span>
                     <Input
-                      type="number" min={2} value={combineGateSize} onChange={e => setCombineGateSize(e.target.value)}
+                      type="number" inputMode="numeric" min={2} value={combineGateSize} onChange={e => setCombineGateSize(e.target.value)}
                       placeholder="Gate spots" className="h-7 w-24 text-xs" aria-label="Gate spots"
                     />
                     <Button
@@ -2877,7 +2877,7 @@ export default function EventSchedule() {
                                   onClick={() => setTopPerHeatByClass(p => ({ ...p, [cls]: Math.max(1, currentVal - 1) }))}
                                 >−</button>
                                 <input
-                                  type="number"
+                                  type="number" inputMode="numeric"
                                   min={1}
                                   max={totalInHeats || 99}
                                   value={currentVal}
@@ -3458,7 +3458,7 @@ export default function EventSchedule() {
               <div className="space-y-2">
                 <Label htmlFor="gen-test-count">Number of Tests</Label>
                 <Input id="gen-test-count"
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   max={50}
                   value={genTestCount}
@@ -3528,7 +3528,7 @@ export default function EventSchedule() {
               <div className="space-y-2">
                 <Label htmlFor="gen-test-laps">Laps per Test</Label>
                 <Input id="gen-test-laps"
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   value={genTestLaps}
                   onChange={e => setGenTestLaps(e.target.value)}
@@ -3651,7 +3651,7 @@ export default function EventSchedule() {
                             <div className="space-y-2">
                               <Label>How many time checks?</Label>
                               <Input
-                                type="number"
+                                type="number" inputMode="numeric"
                                 min={1}
                                 max={20}
                                 value={genTimeCheckCount}
@@ -3733,7 +3733,7 @@ export default function EventSchedule() {
                         <div className="space-y-1.5">
                           <Label className="text-xs">Sec per min early</Label>
                           <Input
-                            type="number"
+                            type="number" inputMode="numeric"
                             min={0}
                             step={1}
                             value={penaltyEarlySecPerMin}
@@ -3746,7 +3746,7 @@ export default function EventSchedule() {
                         <div className="space-y-1.5">
                           <Label className="text-xs">Sec per min late</Label>
                           <Input
-                            type="number"
+                            type="number" inputMode="numeric"
                             min={0}
                             step={1}
                             value={penaltyLateSecPerMin}
@@ -3760,7 +3760,7 @@ export default function EventSchedule() {
                         <div className="space-y-1.5">
                           <Label className="text-xs">DQ if early &gt; (min)</Label>
                           <Input
-                            type="number"
+                            type="number" inputMode="numeric"
                             min={0}
                             step={1}
                             value={penaltyEarlyDqMin}
@@ -3772,7 +3772,7 @@ export default function EventSchedule() {
                         <div className="space-y-1.5">
                           <Label className="text-xs">DQ if late &gt; (min)</Label>
                           <Input
-                            type="number"
+                            type="number" inputMode="numeric"
                             min={0}
                             step={1}
                             value={penaltyLateDqMin}
@@ -3931,7 +3931,7 @@ export default function EventSchedule() {
                 <span className="text-muted-foreground font-normal">(optional)</span>
               </Label>
               <Input
-                type="number"
+                type="number" inputMode="numeric"
                 min={1}
                 value={ridersPerHeat}
                 onChange={e => setRidersPerHeat(e.target.value)}
@@ -3987,7 +3987,7 @@ export default function EventSchedule() {
                 <Label>Time + Laps</Label>
                 <div className="flex items-center gap-2">
                   <Input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min={0.01}
                     step="any"
                     value={generateTimeLimitMins}
@@ -3997,7 +3997,7 @@ export default function EventSchedule() {
                   />
                   <span className="text-sm text-muted-foreground shrink-0">min +</span>
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={0}
                     step={1}
                     value={generatePlusLaps}
@@ -4017,7 +4017,7 @@ export default function EventSchedule() {
               <div className="space-y-2">
                 <Label>Laps per Race</Label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   step={1}
                   value={generateLapCount}
@@ -4252,7 +4252,7 @@ export default function EventSchedule() {
               <div className="space-y-1.5">
                 <Label>Lap Count</Label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   value={practiceForm.lapCount}
                   onChange={e => setPracticeForm(f => ({ ...f, lapCount: e.target.value }))}
@@ -4266,7 +4266,7 @@ export default function EventSchedule() {
               <div className="space-y-1.5">
                 <Label>Duration (minutes)</Label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   max={120}
                   value={practiceForm.countdownMinutes}
@@ -4287,7 +4287,7 @@ export default function EventSchedule() {
                 <span className="text-xs text-muted-foreground">Optional</span>
               </div>
               <Input
-                type="number"
+                type="number" inputMode="numeric"
                 min={1}
                 value={practiceForm.maxRidersPerSession}
                 onChange={e => setPracticeForm(f => ({ ...f, maxRidersPerSession: e.target.value }))}
@@ -4411,7 +4411,7 @@ export default function EventSchedule() {
                 <div className="space-y-1.5">
                   <Label>Lap Count <span className="text-muted-foreground text-xs">(optional)</span></Label>
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={1}
                     step={1}
                     placeholder="e.g. 5"
@@ -4440,7 +4440,7 @@ export default function EventSchedule() {
               <div className="space-y-1.5">
                 <Label>Lap Count</Label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   step={1}
                   placeholder="e.g. 5"
@@ -4455,7 +4455,7 @@ export default function EventSchedule() {
                 <div className="space-y-1.5">
                   <Label>Duration (minutes)</Label>
                   <Input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min={0.01}
                     step="any"
                     placeholder="e.g. 15"
@@ -4466,7 +4466,7 @@ export default function EventSchedule() {
                 <div className="space-y-1.5">
                   <Label>Laps after time expires</Label>
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={0}
                     step={1}
                     value={addForm.plusLaps}

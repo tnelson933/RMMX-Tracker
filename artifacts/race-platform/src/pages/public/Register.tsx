@@ -2055,10 +2055,10 @@ export default function Register() {
                           <div key={i} className="rounded-lg border p-4 space-y-3">
                             <p className="text-sm font-heading font-semibold uppercase tracking-wide">Rider {i + 2}</p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                              <Input aria-label={`Rider ${i + 2} first name`} placeholder="First name *" value={m.firstName} onChange={e => set({ firstName: e.target.value })} />
-                              <Input aria-label={`Rider ${i + 2} last name`} placeholder="Last name *" value={m.lastName} onChange={e => set({ lastName: e.target.value })} />
+                              <Input autoComplete="off" aria-label={`Rider ${i + 2} first name`} placeholder="First name *" value={m.firstName} onChange={e => set({ firstName: e.target.value })} />
+                              <Input autoComplete="off" aria-label={`Rider ${i + 2} last name`} placeholder="Last name *" value={m.lastName} onChange={e => set({ lastName: e.target.value })} />
                             </div>
-                            <Input aria-label={`Rider ${i + 2} email`} type="email" placeholder="Email *" value={m.email}
+                            <Input aria-label={`Rider ${i + 2} email`} type="email" autoComplete="email" placeholder="Email *" value={m.email}
                               onChange={e => { set({ email: e.target.value }); setMemberLookup(prev => { const n = { ...prev }; delete n[i]; return n; }); }}
                               onBlur={e => lookupMember(i, e.target.value)} />
                             {memberLookup[i]?.status === "found" && (
@@ -2480,7 +2480,7 @@ export default function Register() {
                           <FormField control={form.control} name="bikeYear" render={({ field }) => (
                             <FormItem>
                               <FormLabel>Year <span className="text-muted-foreground font-normal text-xs">(optional)</span></FormLabel>
-                              <FormControl><Input placeholder="2024" maxLength={4} {...field} /></FormControl>
+                              <FormControl><Input inputMode="numeric" placeholder="2024" maxLength={4} {...field} /></FormControl>
                               <FormMessage />
                             </FormItem>
                           )} />
@@ -3170,7 +3170,7 @@ export default function Register() {
                 {liabilityWaiverSignerType === "guardian" && (
                   <div className="space-y-1 pl-0.5">
                     <label className="text-xs font-medium text-foreground">Minor rider's full name <span className="text-destructive">*</span></label>
-                    <Input
+                    <Input autoComplete="off"
                       placeholder="Minor rider's full legal name"
                       value={liabilityWaiverMinorRiderName}
                       onChange={(e) => setLiabilityWaiverMinorRiderName(e.target.value)}
@@ -3200,7 +3200,7 @@ export default function Register() {
                           : "Confirm your full legal name to sign"}
                         {" "}<span className="text-destructive">*</span>
                       </label>
-                      <Input
+                      <Input autoComplete="name"
                         placeholder="Full legal name"
                         value={liabilityWaiverSignerName}
                         onChange={(e) => setLiabilityWaiverSignerName(e.target.value)}

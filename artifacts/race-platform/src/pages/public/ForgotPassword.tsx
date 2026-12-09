@@ -83,7 +83,7 @@ export default function ForgotPassword() {
                   Email Address
                 </label>
                 <Input
-                  type="email"
+                  type="email" autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="official@club.com"

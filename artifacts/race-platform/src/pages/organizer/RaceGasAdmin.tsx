@@ -166,7 +166,7 @@ export default function RaceGasAdmin() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rg-amount">Credit per rider ($)</Label>
-              <Input id="rg-amount" type="number" min={1} step="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
+              <Input id="rg-amount" type="number" inputMode="decimal" min={1} step="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

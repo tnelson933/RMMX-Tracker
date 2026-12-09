@@ -161,7 +161,7 @@ export function ProfileManagers({ riderId }: { riderId: number }) {
       </div>
       {data.isOwner && (
         <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (email.trim()) add.mutate(); }}>
-          <Input id="manager-email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Their email address" aria-label="Manager's email address" />
+          <Input id="manager-email" type="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} placeholder="Their email address" aria-label="Manager's email address" />
           <Button type="submit" disabled={add.isPending || !email.trim()}>
             {add.isPending ? <Loader2 size={14} className="mr-1.5 animate-spin" /> : null} Add
           </Button>

@@ -1147,7 +1147,7 @@ export default function EventsList() {
                         render={({ field }) => (
                           <FormItem className="pl-6">
                             <FormLabel>Riders per group</FormLabel>
-                            <FormControl><Input type="number" min={2} max={20} step={1} className="w-28" {...field} value={field.value ?? ""} /></FormControl>
+                            <FormControl><Input type="number" inputMode="numeric" min={2} max={20} step={1} className="w-28" {...field} value={field.value ?? ""} /></FormControl>
                             <p className="text-xs text-muted-foreground">How many riders are on each team (2 to 20).</p>
                             <FormMessage />
                           </FormItem>
@@ -1681,7 +1681,7 @@ export default function EventsList() {
                                 <FormItem>
                                   <FormControl>
                                     <Input
-                                      type="number"
+                                      type="number" inputMode="numeric"
                                       min="1"
                                       placeholder="Unlimited"
                                       aria-label={`Class ${index + 1} max riders`}
@@ -1930,7 +1930,7 @@ export default function EventsList() {
                             <FormLabel>Entry Fee ($) <span className="text-muted-foreground font-normal text-xs">(optional)</span></FormLabel>
                             <FormControl>
                               <Input
-                                type="number"
+                                type="number" inputMode="decimal"
                                 min="0"
                                 step="0.01"
                                 placeholder="0.00"
@@ -1967,7 +1967,7 @@ export default function EventsList() {
                                 <FormItem>
                                   <FormLabel>Early Bird Fee ($) <span className="text-muted-foreground font-normal text-xs">(optional)</span></FormLabel>
                                   <FormControl>
-                                    <Input type="number" min="0" step="0.01" placeholder="0.00" {...field} />
+                                    <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" {...field} />
                                   </FormControl>
                                   <FormMessage />
                                 </FormItem>
@@ -2002,7 +2002,7 @@ export default function EventsList() {
                             <FormItem className="ml-0">
                               <FormLabel>RFID Sticker Fee ($) <span className="text-muted-foreground font-normal text-xs">(optional)</span></FormLabel>
                               <FormControl>
-                                <Input type="number" min="0" step="0.01" placeholder="Leave blank if free" {...field} />
+                                <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="Leave blank if free" {...field} />
                               </FormControl>
                               <p className="text-xs text-muted-foreground">Charge riders for an RFID sticker at registration or at the gate.</p>
                               <FormMessage />
@@ -2036,7 +2036,7 @@ export default function EventsList() {
                               <FormItem className="ml-6">
                                 <FormLabel>Rental Fee per Transponder ($) <span className="text-muted-foreground font-normal text-xs">(optional)</span></FormLabel>
                                 <FormControl>
-                                  <Input type="number" min="0" step="0.01" placeholder="15.00" {...field} />
+                                  <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="15.00" {...field} />
                                 </FormControl>
                                   {!(stripeReady && watchPaymentEnabled) && (
                                     <p className="text-xs text-muted-foreground">Online payments are off, so riders pay the rental at the gate. Check-in shows it as owed.</p>
@@ -2094,7 +2094,7 @@ export default function EventsList() {
                                     <FormControl>
                                       <div className="relative">
                                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
-                                        <Input type="number" min="0" step="0.01" placeholder="0.00" className="pl-6" aria-label={`Purchase option ${idx + 1} price`} {...field} readOnly={form.watch(`purchaseOptions.${idx}.optionId`) === RM_TRACKR_OPTION_ID} />
+                                        <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" className="pl-6" aria-label={`Purchase option ${idx + 1} price`} {...field} readOnly={form.watch(`purchaseOptions.${idx}.optionId`) === RM_TRACKR_OPTION_ID} />
                                       </div>
                                     </FormControl>
                                     <FormMessage />

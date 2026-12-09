@@ -666,7 +666,7 @@ function DiscountCodesTable() {
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
                 )}
                 <Input
-                  type="number"
+                  type="number" inputMode="decimal"
                   placeholder={form.discountType === "percentage" ? "10" : "0.00"}
                   min="0.01"
                   max={form.discountType === "percentage" ? "100" : undefined}
@@ -699,7 +699,7 @@ function DiscountCodesTable() {
               </Select>
               {form.usageType === "limited" && (
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min="2"
                   value={form.limitedCount}
                   onChange={e => setForm(f => ({ ...f, limitedCount: e.target.value }))}
