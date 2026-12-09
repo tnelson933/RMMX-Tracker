@@ -636,34 +636,6 @@ router.delete("/rider/push-token", requireRiderAuth, async (req, res) => {
   return res.json({ ok: true, removed: removed.length });
 });
 
-// GET /rider/my-event-ids — lightweight list of event IDs any family rider is registered for
-router.get("/rider/my-event-ids", requireRiderAuth, async (req, res) => {
-  const riderAccountId = (req.session as any).riderAccountId;
-  const [account] = await db.select().from(riderAccountsTable).where(eq(riderAccountsTable.id, riderAccountId));
-  if (!account) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
-
-  const familyRiders = await db
-    .select({ id: ridersTable.id })
-    .from(ridersTable)
-    .where(await managedRiderWhere(account));
-
-  if (familyRiders.length === 0) return res.json({ eventIds: [] });
-
-  const familyRiderIds = familyRiders.map(r => r.id);
-
-  const regs = await db
-    .selectDistinct({ eventId: registrationsTable.eventId })
-    .from(registrationsTable)
-    .where(and(
-      inArray(registrationsTable.riderId, familyRiderIds),
-      ne(registrationsTable.status, "void"),
-    ));
-  // Group races the account's riders are on as team members.
-  const teamEventIds = (await teamsForRiders(familyRiderIds)).map(t => t.eventId);
-
-  return res.json({ eventIds: [...new Set([...regs.map(r => r.eventId), ...teamEventIds])] });
-});
-
 // GET /rider/events/:eventId/my-registrations — classes this account's riders are registered for
 router.get("/rider/events/:eventId/my-registrations", requireRiderAuth, async (req, res) => {
   const riderAccountId = (req.session as any).riderAccountId;
@@ -1746,29 +1718,6 @@ router.delete("/rider/profiles/:riderId", requireRiderAuth, async (req, res) => 
   await db.update(compCodesTable).set({ riderId: null, isActive: false }).where(eq(compCodesTable.riderId, riderId));
   await db.delete(ridersTable).where(eq(ridersTable.id, riderId));
   return res.json({ ok: true, mode: "deleted" });
-});
-
-// PATCH /rider/profiles/:riderId/maintenance-suggestions — toggle Rocky AI suggestions on/off
-router.patch("/rider/profiles/:riderId/maintenance-suggestions", requireRiderAuth, async (req, res) => {
-  const riderAccountId = (req.session as any).riderAccountId;
-  const riderId = Number(req.params.riderId);
-  const { enabled } = req.body as { enabled?: boolean };
-  if (typeof enabled !== "boolean") return res.status(400).json({ error: "Something was missing from that request. Refresh the page and try again." });
-
-  const [account] = await db.select().from(riderAccountsTable).where(eq(riderAccountsTable.id, riderAccountId));
-  if (!account) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
-
-  const [rider] = await db
-    .select({ id: ridersTable.id, email: ridersTable.email })
-    .from(ridersTable)
-    .where(eq(ridersTable.id, riderId));
-
-  if (!rider || !(await canManageRider(account, rider))) {
-    return res.status(403).json({ error: "This rider profile isn't on your account. Sign in with the account that owns it, or ask the owner to add you as a manager." });
-  }
-
-  await db.update(ridersTable).set({ aiMaintenanceSuggestions: enabled }).where(eq(ridersTable.id, riderId));
-  return res.json({ ok: true });
 });
 
 // POST /rider/profiles/:riderId/bikes/:bikeId/set-default

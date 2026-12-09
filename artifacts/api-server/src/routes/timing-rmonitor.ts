@@ -5,7 +5,7 @@ import { db } from "@workspace/db";
 import { motosTable } from "@workspace/db";
 import { eq, and, asc, desc, sql } from "drizzle-orm";
 import { getStaffClubId } from "../middleware/staffClub";
-import { rmonitorSubscribe, rmonitorUnsubscribe, rmonitorClientCount } from "../services/timing/liveFeeds";
+import { rmonitorSubscribe, rmonitorUnsubscribe } from "../services/timing/liveFeeds";
 import { buildLeaderboard } from "../services/timing/leaderboard";
 import { buildRMonitorLines } from "../services/timing/rmonitor";
 import { _processCrossing } from "../services/timing/crossings";
@@ -106,17 +106,6 @@ router.get("/timing/rmonitor-snapshot", async (req, res) => {
   if (!snap) return res.json({ lines: [] });
 
   return res.json({ lines: buildRMonitorLines(snap) });
-});
-
-// ── RMonitor status — how many bridge SSE subscribers are active ───────────────
-router.get("/timing/rmonitor-status", async (req, res) => {
-  const eventId = Number(req.query.eventId);
-  if (!eventId || isNaN(eventId)) {
-    return res.status(400).json({ error: "Choose an event first." });
-  }
-  const staffCId = getStaffClubId(res);
-  if (!await checkEventClubAccess(eventId, staffCId)) return res.status(403).json({ error: "Your account doesn't have access to this. If it should, ask your club's owner to check your role on the Team page." });
-  return res.json({ bridges: rmonitorClientCount(eventId) });
 });
 
 export default router;

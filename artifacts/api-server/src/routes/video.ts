@@ -46,11 +46,6 @@ router.get("/video/live-now", async (_req, res) => {
   return res.json({ events });
 });
 
-// GET /video/live-events — list of currently live event IDs
-router.get("/video/live-events", (_req, res) => {
-  return res.json({ liveEventIds: getLiveEvents() });
-});
-
 // POST /video/broadcast-ticket — lets this organizer's browser go live with one
 // camera of one of their club's events. The desktop app reaches this through its
 // cloud pass-through, signed in as the club.

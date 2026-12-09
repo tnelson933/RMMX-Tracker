@@ -60,7 +60,7 @@ export const PUBLIC_RULES: PublicRule[] = [
   { pattern: /^\/timing\/(live|leaderboard|announcer-live|crossings)\/\d+$/, methods: READ, reason: "live timing views" },
   { pattern: /^\/timing\/announcer-audio\/\d+$/, methods: READ, reason: "watch-live announcer audio" },
   { pattern: /^\/timing\/rmonitor-(feed|snapshot|status)$/, methods: READ, reason: "scoreboard feed" },
-  { pattern: /^\/video\/(live-events|live-now|status\/\d+)$/, methods: READ, reason: "watch-live video status and the rider app Live now list" },
+  { pattern: /^\/video\/(live-now|status\/\d+)$/, methods: READ, reason: "watch-live video status and the rider app Live now list" },
   { pattern: /^\/practice\/\d+\/live$/, methods: READ, reason: "practice live SSE (handler: own club, or a rider account's own riders only)" },
   { pattern: /^\/storage\/(objects|public-objects|uploads)\//, methods: READ, reason: "images and logos" },
 
@@ -90,7 +90,7 @@ export function isPublicRoute(path: string, method: string): boolean {
 
 export async function accessControlMiddleware(req: Request, res: Response, next: NextFunction) {
   // Lower-cased because Express routes ignore case: every check below (bearer
-  // routes, the mirror block, staff rules) must see /Auth/Offline-Token as /auth/offline-token.
+  // routes, the mirror block, staff rules) must see /Clubs/5/Sync-Pull as /clubs/5/sync-pull.
   const path = normalizeAccessPath(req.path);
   const method = req.method.toUpperCase();
   if (method === "OPTIONS") return next();
@@ -112,7 +112,7 @@ export async function accessControlMiddleware(req: Request, res: Response, next:
   if ((req.session as any)?.mirrorBy) {
     if (path === "/admin/mirror/stop" || path === "/admin/mirror/organizers") return next();
     // Includes pairing codes: a laptop key is a lasting club credential.
-    if (path === "/auth/offline-token" || path === "/readers/pairing-codes" || /^\/clubs\/\d+\/(sync-pull|desktop-push)$/.test(path)) {
+    if (path === "/readers/pairing-codes" || /^\/clubs\/\d+\/(sync-pull|desktop-push)$/.test(path)) {
       return res.status(403).json({ error: "You can't do this while viewing an organizer's account. Exit that view first." });
     }
   }

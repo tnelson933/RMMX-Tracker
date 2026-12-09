@@ -114,7 +114,3 @@ export function rmonitorBroadcast(eventId: number, lines: string[]) {
     }
   }
 }
-
-export function rmonitorClientCount(eventId: number): number {
-  return rmonitorClients.get(eventId)?.size ?? 0;
-}

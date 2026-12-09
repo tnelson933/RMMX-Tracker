@@ -8,8 +8,7 @@
  *                       GET    /readers/laptops
  *                       DELETE /readers/laptops/:id
  * Public:               POST   /connector/pair            { code, laptopName }
- * Laptop (Bearer key):  GET    /connector/laptop/me
- *                       GET    /connector/laptop/readers
+ * Laptop (Bearer key):  GET    /connector/laptop/readers
  *                       POST   /connector/laptop/readers  { name, type, hardwareAddress }
  *                       PATCH  /connector/laptop/readers/:id { name?, hardwareAddress? }
  */
@@ -166,13 +165,6 @@ router.post("/connector/pair", async (req, res) => {
 });
 
 // ── Paired laptop ────────────────────────────────────────────────────────────
-
-router.get("/connector/laptop/me", async (req, res) => {
-  const laptop = await requireLaptop(req, res);
-  if (!laptop) return;
-  const [club] = await db.select({ name: clubsTable.name }).from(clubsTable).where(eq(clubsTable.id, laptop.clubId));
-  return res.json({ laptopId: laptop.id, name: laptop.name, clubId: laptop.clubId, clubName: club?.name ?? null });
-});
 
 router.get("/connector/laptop/readers", async (req, res) => {
   const laptop = await requireLaptop(req, res);
