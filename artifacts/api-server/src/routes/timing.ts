@@ -17,7 +17,7 @@ import {
   usersTable,
   registrationsTable,
 } from "@workspace/db";
-import { ENDURO_ALL_CLASSES, rerankEnduroTest, resolveEnduroRiderClass } from "./enduro-scoring";
+import { ENDURO_ALL_CLASSES, rerankEnduroTest, resolveEnduroRiderClass } from "../lib/scoring/enduro";
 import { pairEnduroRuns } from "../lib/enduroOverall";
 import { logger } from "../lib/logger";
 import { eq, and, asc, desc, isNotNull, isNull, gt, gte, lt, sql, inArray, ne } from "drizzle-orm";

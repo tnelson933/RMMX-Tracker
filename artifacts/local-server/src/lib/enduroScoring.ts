@@ -1,7 +1,7 @@
 /**
  * Sprint-enduro scoring for the offline server. Run pairing and per-test
  * ranking are shared (@workspace/api-zod enduroOverall.ts); this mirrors the
- * cloud's routes/enduro-scoring.ts (rider classes, time-check penalties, re-ranking).
+ * cloud's lib/scoring/enduro.ts (rider classes, time-check penalties, re-ranking).
  *
  * Each rider runs a test (a moto with type "enduro_test") `lap_count` times; a
  * run is a START read followed by a FINISH read. A rider's test time is the

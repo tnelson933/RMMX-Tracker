@@ -41,7 +41,7 @@ import { resolveSyncUser, canReceivePasswordHashes, type SyncUser } from "../lib
 import { clubSettingsTable, readersTable, tracksTable, trackCoursePointsTable } from "@workspace/db";
 import { sendLiabilityWaiverConfirmation } from "../lib/email";
 import { checkAcknowledgement, checkBrands, checkDefaultClasses, checkPdfUrl, checkWaiverFields } from "../lib/clubSettingsInput";
-import { recomputeEnduroPositionsForEvent } from "./enduro-scoring";
+import { recomputeEnduroPositionsForEvent } from "../lib/scoring/enduro";
 import { syncEventPublication } from "../lib/resultsVisibility";
 import { notifyFollowersOfResults } from "../lib/riderCareer";
 import { alertFollowersUpNext, alertFollowersMotoStarted } from "../lib/raceStartAlerts";

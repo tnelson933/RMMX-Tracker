@@ -37,7 +37,7 @@ import { processCrossing, handleFacilityCrossing, handlePing, buildLeaderboard, 
 import { recordSplitCrossing, splitForReader } from "../lib/sectors";
 import { broadcastPracticeBoard, processPracticeCrossing } from "./practice";
 import { practiceSplitFor, recordPracticeSplit } from "../lib/practiceSplits";
-import { recomputeEnduroPositionsForEvent } from "./enduro-scoring";
+import { recomputeEnduroPositionsForEvent } from "../lib/scoring/enduro";
 import { recordTagSeen } from "../lib/recentTags";
 import { canonicalizeCrossingTimestamp, parseTrustworthyReceivedAt } from "../lib/crossingTimestamp";
 import { findReaderByToken } from "../lib/ingestAuth";

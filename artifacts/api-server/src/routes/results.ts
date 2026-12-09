@@ -2,7 +2,7 @@ import { teamNamesByRider } from "../lib/teams";
 import { Router } from "express";
 import { computeEnduroEventOverall, computeEventOverall, eventLowerIsBetter } from "../lib/eventOverall";
 import { buildContingencyReport } from "../lib/contingencyReport";
-import { ENDURO_ALL_CLASSES, loadEnduroRiderClasses, rerankEnduroTest } from "./enduro-scoring";
+import { ENDURO_ALL_CLASSES, loadEnduroRiderClasses, rerankEnduroTest } from "../lib/scoring/enduro";
 import { syncEventPublication } from "../lib/resultsVisibility";
 import { lapTimeToMs } from "@workspace/race-day-engine/lap-scoring";
 import { db } from "@workspace/db";
