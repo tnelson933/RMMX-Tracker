@@ -270,6 +270,19 @@ function CardSkeletons({ n }: { n: number }) {
   );
 }
 
+/** A failed load is not "nothing scheduled": say what failed and offer a retry. */
+function LoadError({ what, busy, onRetry }: { what: string; busy: boolean; onRetry: () => void }) {
+  return (
+    <div className="py-10 px-4 text-center bg-muted/40 rounded-lg border border-dashed" role="alert">
+      <p className="font-heading font-bold uppercase text-foreground">Couldn't load {what}</p>
+      <p className="text-sm text-muted-foreground mt-1">Check your connection and try again.</p>
+      <Button variant="outline" size="sm" className="mt-4" disabled={busy} onClick={onRetry}>
+        {busy ? "Trying…" : "Try again"}
+      </Button>
+    </div>
+  );
+}
+
 function EmptyNote({ icon: Icon, title, children }: { icon: typeof Clock; title: string; children?: React.ReactNode }) {
   return (
     <div className="py-10 px-4 text-center bg-muted/40 rounded-lg border border-dashed">
@@ -339,9 +352,9 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
-  const { data: upcomingAll, isLoading: upcomingLoading } = useListUpcomingEvents({ query: { refetchInterval: 30_000 } as any });
+  const { data: upcomingAll, isLoading: upcomingLoading, isError: upcomingError, refetch: refetchUpcoming, isFetching: upcomingFetching } = useListUpcomingEvents({ query: { refetchInterval: 30_000 } as any });
   const { data: states } = useListStates();
-  const { data: recentResults, isLoading: pastLoading } = useListRecentResults({
+  const { data: recentResults, isLoading: pastLoading, isError: pastError, refetch: refetchPast, isFetching: pastFetching } = useListRecentResults({
     state: pastState === "all" ? undefined : pastState,
     limit: 100,
   } as any);
@@ -567,6 +580,8 @@ export default function Home() {
               </div>
             )}
           </>
+        ) : upcomingError ? (
+          <LoadError what="upcoming races" busy={upcomingFetching} onRetry={() => { void refetchUpcoming(); }} />
         ) : (
           <EmptyNote icon={Clock} title={searching ? `No upcoming races matching "${searchQuery}"` : nearMe ? "No upcoming races near you" : "No upcoming races scheduled yet"}>
             {(selectedState !== "all" || nearMe || regFilter !== "all" || searching) && (
@@ -620,6 +635,8 @@ export default function Home() {
               </Link>
             </div>
           </>
+        ) : pastError ? (
+          <LoadError what="results" busy={pastFetching} onRetry={() => { void refetchPast(); }} />
         ) : (
           <EmptyNote
             icon={Trophy}

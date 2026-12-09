@@ -445,7 +445,7 @@ export default function EventResults() {
   const params = useParams();
   const eventId = parseInt(params.eventId || "0");
 
-  const { data: event, isLoading: eventLoading } = useGetEvent(eventId, { query: { enabled: !!eventId } as any });
+  const { data: event, isLoading: eventLoading, error: eventError, refetch: refetchEvent, isFetching: eventFetching } = useGetEvent(eventId, { query: { enabled: !!eventId } as any });
   const isEnduroEvent = (event as any)?.raceStyle === "enduro";
 
   // Race day polls for new results and the running race; the page state is
@@ -596,7 +596,28 @@ export default function EventResults() {
     return <PageSkeleton tiles={0} rows={8} className="container mx-auto min-h-screen" />;
   }
   if (!event) {
-    return <div className="container mx-auto px-4 py-8">Event not found.</div>;
+    // A missing race and a failed load read differently: one sends you on, the other offers a retry.
+    const missing = !eventError || (eventError as { status?: number }).status === 404;
+    return (
+      <div className="container mx-auto px-4 py-20 max-w-xl text-center">
+        <h1 className="rise-in font-heading font-extrabold uppercase text-[30px] leading-tight">
+          {missing ? "We can't find this race" : "Couldn't load this race"}
+        </h1>
+        <p className="rise-in text-muted-foreground mt-3" style={{ animationDelay: "80ms" }}>
+          {missing ? "The link may be old, or the race was removed or isn't public yet." : "Check your connection and try again."}
+        </p>
+        <div className="rise-in mt-8 flex flex-col sm:flex-row justify-center gap-3" style={{ animationDelay: "140ms" }}>
+          {missing ? (
+            <Link href="/results"><Button className="w-full sm:w-auto">Browse results</Button></Link>
+          ) : (
+            <Button className="w-full sm:w-auto" disabled={eventFetching} onClick={() => { void refetchEvent(); }}>
+              {eventFetching ? "Trying…" : "Try again"}
+            </Button>
+          )}
+          <Link href="/"><Button variant="outline" className="w-full sm:w-auto">Back to home</Button></Link>
+        </div>
+      </div>
+    );
   }
 
   return (
