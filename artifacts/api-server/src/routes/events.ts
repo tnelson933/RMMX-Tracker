@@ -11,7 +11,7 @@ import { eventsTable, clubsTable, registrationsTable, raceResultsTable, motosTab
 import { eq, and, sql, inArray, isNull, ne } from "drizzle-orm";
 import { normalizeEventPurchaseOptions } from "../lib/rmTrackr";
 import { clubBuiltInPrice, eventTrackrPrice } from "../lib/sellItems";
-import { normalizeState } from "../utils/normalizeState";
+import { normalizeState } from "../lib/normalizeState";
 import { quickCheckinRequirements } from "../lib/quickCheckinRequirements";
 import { missingWaiverSetup } from "../lib/waiverSettings";
 import { callerOwnsClub } from "../middleware/accessControl";
