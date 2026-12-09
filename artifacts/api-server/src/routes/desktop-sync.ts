@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { normalizeState } from "../lib/normalizeState";
 import { registrySnapshot } from "../lib/trackrRegistry";
 import { compareStandings } from "@workspace/race-day-engine/lap-scoring";
 import { asc, eq, and, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
@@ -338,7 +339,8 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
           clubId,
           name:                     e.name       != null ? String(e.name)       : "Untitled Event",
           date:                     e.date       != null ? String(e.date)       : new Date().toISOString().slice(0, 10),
-          state:                    e.state      != null ? String(e.state)      : "",
+          // Two-letter codes, as the website stores them ("Utah", "ut" -> "UT").
+          state:                    e.state      != null ? normalizeState(String(e.state)) : "",
           location:                 e.location   != null ? String(e.location)   : null,
           trackName:                e.track_name != null ? String(e.track_name) : null,
           status:                   e.status     != null ? String(e.status)     : "draft",
@@ -460,7 +462,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
       if (e.name     != null) updateSet.name      = String(e.name);
       if (e.date     != null) updateSet.date      = String(e.date).substring(0, 10);
       if (e.location != null) updateSet.location  = String(e.location);
-      if (e.state    != null) updateSet.state     = String(e.state);
+      if (e.state    != null) updateSet.state     = normalizeState(String(e.state));
       if (e.track_name != null) updateSet.trackName = String(e.track_name);
       if (e.registration_open  != null) updateSet.registrationOpen  = String(e.registration_open);
       if (e.registration_close != null) updateSet.registrationClose = String(e.registration_close);
