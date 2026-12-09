@@ -15,7 +15,7 @@ function ago(iso: string | null): string {
   if (s < 90) return "just now";
   if (s < 3600) return `${Math.round(s / 60)} min ago`;
   if (s < 86_400) return `${Math.round(s / 3600)} h ago`;
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 export function ConnectLaptop() {
@@ -127,7 +127,7 @@ export function ConnectLaptop() {
               <Laptop size={14} className="text-muted-foreground shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium truncate">{l.name}</p>
-                <p className="text-xs text-muted-foreground">Connected {new Date(l.createdAt).toLocaleDateString()} · last active {ago(l.lastSeenAt)}</p>
+                <p className="text-xs text-muted-foreground">Connected {new Date(l.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · last active {ago(l.lastSeenAt)}</p>
               </div>
               <button onClick={() => remove(l)} className="p-1 rounded text-muted-foreground hover:text-destructive" title="Disconnect this laptop">
                 <Trash2 size={14} />

@@ -1,4 +1,5 @@
 import { useRoute } from "wouter";
+import { formatMoney } from "@/lib/money";
 import { useQueryClient } from "@tanstack/react-query";
 import { useListEventCancellations, useVerifyCancellationRefund, getListEventCancellationsQueryKey } from "@workspace/api-client-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,7 +11,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 
 function fmtMoney(amount: number | null | undefined) {
   if (amount == null) return "—";
-  return `$${amount.toFixed(2)}`;
+  return `${formatMoney(amount)}`;
 }
 
 function PaymentMethodIcon({ method }: { method: string | null | undefined }) {
@@ -38,7 +39,7 @@ export default function Cancellations() {
   if (error) return (
     <div className="p-8 flex items-center gap-3 text-destructive">
       <AlertCircle size={20} />
-      <span>Failed to load cancellations.</span>
+      <span>Couldn't load cancellations.</span>
     </div>
   );
 

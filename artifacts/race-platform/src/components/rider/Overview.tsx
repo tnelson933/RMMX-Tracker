@@ -3,6 +3,7 @@
  * race as a photo card with a countdown, recent form as finish badges, and
  * one trend with a takeaway.
  */
+import { plural } from "@/lib/plural";
 import { countdownLabel, pickNextRace } from "@workspace/rider-insights/home";
 import { finishTakeaway, paceTakeaway, recentRounds } from "@workspace/rider-insights/season";
 
@@ -85,7 +86,7 @@ export function FormTrend({ history }: { history: EventHistory[] }) {
   if (paceVals.length >= 2) {
     const last = paceVals[paceVals.length - 1];
     return (
-      <ChartCard level={3} title="Pace vs the winner" takeaway={paceTakeaway(rounds, `in your last ${rounds.length} races`)}
+      <ChartCard level={3} title="Pace vs the winner" takeaway={paceTakeaway(rounds, `in your last ${plural(rounds.length, "race")}`)}
         right={<span className="font-heading font-extrabold italic text-2xl text-white">{last.toFixed(1)}%</span>}>
         <TrendChart data={rounds.map((_, i) => ({ x: xs[i], you: pace[i] }))}
           series={[{ key: "you", name: "% off winner", color: CHART.you, dots: true, area: true }]}

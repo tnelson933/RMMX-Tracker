@@ -269,7 +269,7 @@ export default function Login() {
           )}
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <FormField
                 control={form.control}
                 name="email"
@@ -278,6 +278,8 @@ export default function Login() {
                     <FormLabel className="font-heading uppercase tracking-wider text-muted-foreground font-bold">Email Address</FormLabel>
                     <FormControl>
                       <Input
+                        type="email"
+                        autoComplete="username"
                         placeholder="official@club.com"
                         {...field}
                         className="h-12 bg-muted/50 focus:bg-background border-muted-foreground/20 text-lg font-medium"
@@ -298,6 +300,7 @@ export default function Login() {
                       <div className="relative">
                         <Input
                           type={showPassword ? "text" : "password"}
+                          autoComplete="current-password"
                           placeholder="••••••••"
                           {...field}
                           className="h-12 bg-muted/50 focus:bg-background border-muted-foreground/20 text-lg tracking-widest font-mono pr-12"

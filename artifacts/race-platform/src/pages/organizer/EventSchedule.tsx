@@ -1,4 +1,5 @@
 import { eventToday } from "@workspace/api-zod";
+import { plural } from "@/lib/plural";
 import { DEFAULT_LINEUP_SOURCE, LineupOptions, lineupSourceBody, type LineupSourceValue } from "@/components/organizer/LineupOptions";
 import { localDateString } from "@/lib/eventDates";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
@@ -748,7 +749,7 @@ function SortableMotoCard({
               onClick={onToggleExpand}
               className="text-xs text-sidebar-foreground/50 flex items-center gap-1 hover:text-sidebar-foreground transition-colors"
             >
-              <Flag size={11} /> {riderCount} riders
+              <Flag size={11} /> {plural(riderCount, "rider")}
               <ChevronDown size={11} className={`transition-transform duration-150 ${isExpanded ? "rotate-180" : ""}`} />
             </button>
             {!isCountdownMode && !!formatRaceFormat(moto) && (
@@ -941,7 +942,7 @@ function StaticMotoCard({
               onClick={onToggleExpand}
               className="text-xs text-sidebar-foreground/50 flex items-center gap-1 hover:text-sidebar-foreground transition-colors"
             >
-              <Flag size={11} /> {riderCount} riders
+              <Flag size={11} /> {plural(riderCount, "rider")}
               <ChevronDown size={11} className={`transition-transform duration-150 ${isExpanded ? "rotate-180" : ""}`} />
             </button>
             {!isCountdownMode && !!formatRaceFormat(moto) && (
@@ -1709,7 +1710,7 @@ export default function EventSchedule() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
-          toast({ title: `✅ Riders advanced to ${raceClass} Main Event` });
+          toast({ title: `Riders advanced to ${raceClass} Main Event` });
         },
         onError: (err) => {
           toast({ title: "Couldn't advance riders", description: err.message, variant: "destructive" });
@@ -2507,7 +2508,7 @@ export default function EventSchedule() {
                       </>
                     ) : roundFilter === "practice"
                       ? `${filteredMotos.length} practice session${filteredMotos.length !== 1 ? "s" : ""}`
-                      : `${sortedMotos.length} sessions · Moto ${roundFilter} (${filteredMotos.length} sessions)`
+                      : `${plural(sortedMotos.length, "session")} · Moto ${roundFilter} (${plural(filteredMotos.length, "session")})`
                     }
                 </p>
               </div>
@@ -2616,7 +2617,7 @@ export default function EventSchedule() {
             {!isEnduro && staggerSelectMode && staggerSelected.length >= 2 && (
               <div className="flex items-center gap-3 rounded-lg bg-primary/10 border border-primary/30 px-4 py-2.5">
                 <Link2 size={15} className="text-primary shrink-0" />
-                <span className="text-sm font-medium">{staggerSelected.length} motos selected</span>
+                <span className="text-sm font-medium">{plural(staggerSelected.length, "moto")} selected</span>
                 <div className="ml-auto">
                   {groupMode === "combine" ? (
                     <Button size="sm" disabled={linkStaggerMutation.isPending} onClick={() => {
@@ -2655,7 +2656,7 @@ export default function EventSchedule() {
                   <div className="flex flex-wrap items-center gap-2 w-full">
                     <span>Select 2 or more races below, then click <strong>Combine on One Gate</strong>. Or let RM Roost pair up the small classes:</span>
                     <Input
-                      type="number" min={2} value={combineGateSize} onChange={e => setCombineGateSize(e.target.value)}
+                      type="number" inputMode="numeric" min={2} value={combineGateSize} onChange={e => setCombineGateSize(e.target.value)}
                       placeholder="Gate spots" className="h-7 w-24 text-xs" aria-label="Gate spots"
                     />
                     <Button
@@ -2864,7 +2865,7 @@ export default function EventSchedule() {
                             <div className="flex-1 min-w-0">
                               <div className="font-heading font-semibold text-xs uppercase tracking-wide truncate">{cls}</div>
                               <div className="text-[10px] text-muted-foreground">
-                                {completedHeats.length}/{heats.length} heats · {totalInHeats} riders
+                                {completedHeats.length}/{plural(heats.length, "heat")} · {plural(totalInHeats, "rider")}
                               </div>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
@@ -2877,7 +2878,7 @@ export default function EventSchedule() {
                                   onClick={() => setTopPerHeatByClass(p => ({ ...p, [cls]: Math.max(1, currentVal - 1) }))}
                                 >−</button>
                                 <input
-                                  type="number"
+                                  type="number" inputMode="numeric"
                                   min={1}
                                   max={totalInHeats || 99}
                                   value={currentVal}
@@ -3031,7 +3032,7 @@ export default function EventSchedule() {
                     <div className="flex items-center gap-2 mb-3">
                       <h3 className="text-sm font-bold uppercase tracking-widest text-foreground">{cls}</h3>
                       <div className="flex-1 h-px bg-border" />
-                      <span className="text-xs text-muted-foreground">{motos.length} sessions</span>
+                      <span className="text-xs text-muted-foreground">{plural(motos.length, "session")}</span>
                     </div>
                     <div className="space-y-2">
                       {motos.map(moto => (
@@ -3341,7 +3342,7 @@ export default function EventSchedule() {
                       {
                         onSuccess: () => {
                           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) as any });
-                          toast({ title: `🔗 Stagger group linked — ${orderedIds.length} motos` });
+                          toast({ title: `Stagger group linked — ${orderedIds.length} motos` });
                         },
                         onError: (err) => toast({ title: "Couldn't link stagger", description: errorText(err), variant: "destructive" }),
                       }
@@ -3458,7 +3459,7 @@ export default function EventSchedule() {
               <div className="space-y-2">
                 <Label htmlFor="gen-test-count">Number of Tests</Label>
                 <Input id="gen-test-count"
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   max={50}
                   value={genTestCount}
@@ -3528,7 +3529,7 @@ export default function EventSchedule() {
               <div className="space-y-2">
                 <Label htmlFor="gen-test-laps">Laps per Test</Label>
                 <Input id="gen-test-laps"
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   value={genTestLaps}
                   onChange={e => setGenTestLaps(e.target.value)}
@@ -3651,7 +3652,7 @@ export default function EventSchedule() {
                             <div className="space-y-2">
                               <Label>How many time checks?</Label>
                               <Input
-                                type="number"
+                                type="number" inputMode="numeric"
                                 min={1}
                                 max={20}
                                 value={genTimeCheckCount}
@@ -3733,7 +3734,7 @@ export default function EventSchedule() {
                         <div className="space-y-1.5">
                           <Label className="text-xs">Sec per min early</Label>
                           <Input
-                            type="number"
+                            type="number" inputMode="numeric"
                             min={0}
                             step={1}
                             value={penaltyEarlySecPerMin}
@@ -3746,7 +3747,7 @@ export default function EventSchedule() {
                         <div className="space-y-1.5">
                           <Label className="text-xs">Sec per min late</Label>
                           <Input
-                            type="number"
+                            type="number" inputMode="numeric"
                             min={0}
                             step={1}
                             value={penaltyLateSecPerMin}
@@ -3760,7 +3761,7 @@ export default function EventSchedule() {
                         <div className="space-y-1.5">
                           <Label className="text-xs">DQ if early &gt; (min)</Label>
                           <Input
-                            type="number"
+                            type="number" inputMode="numeric"
                             min={0}
                             step={1}
                             value={penaltyEarlyDqMin}
@@ -3772,7 +3773,7 @@ export default function EventSchedule() {
                         <div className="space-y-1.5">
                           <Label className="text-xs">DQ if late &gt; (min)</Label>
                           <Input
-                            type="number"
+                            type="number" inputMode="numeric"
                             min={0}
                             step={1}
                             value={penaltyLateDqMin}
@@ -3931,7 +3932,7 @@ export default function EventSchedule() {
                 <span className="text-muted-foreground font-normal">(optional)</span>
               </Label>
               <Input
-                type="number"
+                type="number" inputMode="numeric"
                 min={1}
                 value={ridersPerHeat}
                 onChange={e => setRidersPerHeat(e.target.value)}
@@ -3987,7 +3988,7 @@ export default function EventSchedule() {
                 <Label>Time + Laps</Label>
                 <div className="flex items-center gap-2">
                   <Input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min={0.01}
                     step="any"
                     value={generateTimeLimitMins}
@@ -3997,7 +3998,7 @@ export default function EventSchedule() {
                   />
                   <span className="text-sm text-muted-foreground shrink-0">min +</span>
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={0}
                     step={1}
                     value={generatePlusLaps}
@@ -4017,7 +4018,7 @@ export default function EventSchedule() {
               <div className="space-y-2">
                 <Label>Laps per Race</Label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   step={1}
                   value={generateLapCount}
@@ -4252,7 +4253,7 @@ export default function EventSchedule() {
               <div className="space-y-1.5">
                 <Label>Lap Count</Label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   value={practiceForm.lapCount}
                   onChange={e => setPracticeForm(f => ({ ...f, lapCount: e.target.value }))}
@@ -4266,7 +4267,7 @@ export default function EventSchedule() {
               <div className="space-y-1.5">
                 <Label>Duration (minutes)</Label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   max={120}
                   value={practiceForm.countdownMinutes}
@@ -4287,7 +4288,7 @@ export default function EventSchedule() {
                 <span className="text-xs text-muted-foreground">Optional</span>
               </div>
               <Input
-                type="number"
+                type="number" inputMode="numeric"
                 min={1}
                 value={practiceForm.maxRidersPerSession}
                 onChange={e => setPracticeForm(f => ({ ...f, maxRidersPerSession: e.target.value }))}
@@ -4411,7 +4412,7 @@ export default function EventSchedule() {
                 <div className="space-y-1.5">
                   <Label>Lap Count <span className="text-muted-foreground text-xs">(optional)</span></Label>
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={1}
                     step={1}
                     placeholder="e.g. 5"
@@ -4440,7 +4441,7 @@ export default function EventSchedule() {
               <div className="space-y-1.5">
                 <Label>Lap Count</Label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   step={1}
                   placeholder="e.g. 5"
@@ -4455,7 +4456,7 @@ export default function EventSchedule() {
                 <div className="space-y-1.5">
                   <Label>Duration (minutes)</Label>
                   <Input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min={0.01}
                     step="any"
                     placeholder="e.g. 15"
@@ -4466,7 +4467,7 @@ export default function EventSchedule() {
                 <div className="space-y-1.5">
                   <Label>Laps after time expires</Label>
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={0}
                     step={1}
                     value={addForm.plusLaps}
@@ -4605,7 +4606,7 @@ export default function EventSchedule() {
               onClick={handleAddMoto}
               disabled={!addForm.raceClass || createMutation.isPending}
             >
-              {createMutation.isPending ? "Adding…" : `Add Moto${addSelectedRiders.length > 0 ? ` (${addSelectedRiders.length} riders)` : ""}`}
+              {createMutation.isPending ? "Adding…" : `Add Moto${addSelectedRiders.length > 0 ? ` (${plural(addSelectedRiders.length, "rider")})` : ""}`}
             </Button>
           </DialogFooter>
         </DialogContent>

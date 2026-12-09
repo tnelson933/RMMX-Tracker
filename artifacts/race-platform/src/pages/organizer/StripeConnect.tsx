@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { formatMoney } from "@/lib/money";
 import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -241,7 +242,7 @@ export default function StripeConnect() {
         </p>
         {registrationFeeCents > 0 && (
           <p className="text-sm text-muted-foreground mt-2">
-            Riders pay RM Roost's ${(registrationFeeCents / 100).toFixed(2)} service fee on top of each registration paid by card,
+            Riders pay RM Roost's {formatMoney((registrationFeeCents / 100))} service fee on top of each registration paid by card,
             so you get your full entry price (less Stripe's processing fee). Cash and free entries have no fee, and the
             fee isn't returned when you refund.
           </p>
@@ -343,7 +344,7 @@ export default function StripeConnect() {
               </Label>
               <Input
                 id="stripe-email"
-                type="email"
+                type="email" autoComplete="email"
                 placeholder="you@example.com"
                 value={stripeEmail}
                 onChange={(e) => setStripeEmail(e.target.value)}
@@ -540,7 +541,7 @@ export default function StripeConnect() {
                 {!status.switchPending && (
                   <div className="w-full space-y-1">
                     <Label htmlFor="switch-email" className="text-xs font-medium">Club's Stripe login email</Label>
-                    <Input id="switch-email" type="email" value={stripeEmail} onChange={e => setStripeEmail(e.target.value)} className="h-8 max-w-sm bg-background" placeholder="club@example.com" />
+                    <Input id="switch-email" type="email" autoComplete="email" value={stripeEmail} onChange={e => setStripeEmail(e.target.value)} className="h-8 max-w-sm bg-background" placeholder="club@example.com" />
                     <p className="text-xs text-muted-foreground">Use your club's own email. It becomes the new account's Stripe login.</p>
                   </div>
                 )}

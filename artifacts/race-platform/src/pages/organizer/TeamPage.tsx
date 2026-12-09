@@ -78,7 +78,7 @@ function ClassDetailRow({
         <Button
           size="sm"
           variant="ghost"
-          className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+          className="h-7 w-7 p-0 text-destructive hover:text-destructive tap-target"
           onClick={() => onDelete(cls.id)}
           disabled={isSaving}
           title="Remove class"
@@ -854,7 +854,7 @@ export default function TeamPage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 w-7 p-0 text-muted-foreground hover:text-primary shrink-0"
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-primary shrink-0 tap-target"
                     onClick={() => setEditTrack({ id: track.id, name: track.name, address: track.address ?? "", city: track.city ?? "", state: track.state ?? "", zip: track.zip ?? "" })}
                     title="Edit name and address"
                     aria-label={`Edit ${track.name}`}
@@ -864,7 +864,7 @@ export default function TeamPage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive shrink-0"
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive shrink-0 tap-target"
                     onClick={() => deleteTrack(track.id)}
                     title="Remove track"
                     aria-label={`Remove ${track.name}`}
@@ -1020,7 +1020,7 @@ export default function TeamPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                  className="h-7 w-7 p-0 text-destructive hover:text-destructive tap-target"
                   onClick={() => deleteBrand(brand)}
                   aria-label={`Remove ${brand}`}
                   disabled={putSettings.isPending}

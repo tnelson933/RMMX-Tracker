@@ -373,7 +373,7 @@ export default function StandalonePractice() {
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 text-sidebar-foreground/60 hover:text-white hover:bg-sidebar-accent"
+                className="h-7 w-7 text-sidebar-foreground/60 hover:text-white hover:bg-sidebar-accent tap-target"
                 onClick={() => setShowNewForm(v => !v)}
                 title="New session"
               >

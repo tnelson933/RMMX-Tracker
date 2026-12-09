@@ -497,7 +497,7 @@ export function AIAssistant({ eventId }: { eventId?: number }) {
                   />
                   <Button
                     size="icon"
-                    className="h-7 w-7 shrink-0 rounded-lg"
+                    className="h-7 w-7 shrink-0 rounded-lg tap-target"
                     onClick={handleSend}
                     disabled={!input.trim() || streaming}
                   >

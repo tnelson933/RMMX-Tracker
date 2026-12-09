@@ -1,4 +1,6 @@
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
+import { activateOnKey } from "@/lib/activateOnKey";
+import { plural } from "@/lib/plural";
 import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -25,7 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Settings, Play, CheckCircle, Flag, RefreshCw, Radio, ExternalLink, Copy, Check, Trash2, Video, PlusCircle, Plus, Users, Zap, GripVertical, Maximize2, Timer, Search, Clock, LayoutList, LayoutGrid, Trophy, Printer, ChevronLeft, ChevronRight, Wand2, Link2, Pencil, X, Pause, BadgeCheck, RotateCcw, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, Settings, Play, CheckCircle, Flag, RefreshCw, Radio, ExternalLink, Copy, Check, Trash2, Video, PlusCircle, Plus, Users, Zap, GripVertical, Maximize2, Timer, Search, Clock, LayoutList, LayoutGrid, Trophy, Printer, ChevronLeft, ChevronRight, Wand2, Link2, Pencil, X, Pause, BadgeCheck, RotateCcw, MoreHorizontal } from "lucide-react";
 import {
   DndContext, DragOverlay, useDraggable, useDroppable,
   PointerSensor, useSensor, useSensors,
@@ -598,7 +600,7 @@ function LiveCrossingsFeed({ motoId, minLapTimeMs, isEnduro }: { motoId: number;
                     <TableCell className={`py-1 text-center text-xs font-mono ${isFlagged ? "text-red-600 dark:text-red-400" : ""}`}>
                       {c.lapTime ?? <span className="text-muted-foreground">—</span>}
                       {isFlagged && (
-                        <span className="ml-1 text-[10px] font-bold uppercase text-red-500" title="Below minimum lap time">⚠</span>
+                        <span className="ml-1 text-[10px] font-bold uppercase text-red-500" title="Below minimum lap time"><AlertTriangle size={11} className="inline -mt-0.5" aria-label="Below minimum lap time" /></span>
                       )}
                     </TableCell>
                     <TableCell className="py-1 pr-3 text-right text-xs text-muted-foreground tabular-nums">
@@ -977,7 +979,7 @@ function LapTimesDialog({ target, onClose }: { target: LapEditTarget; onClose: (
       { eventId: target.eventId, resultId, data: { lapTimes: lapMs } },
       {
         onSuccess: () => {
-          toast({ title: "Lap times saved", description: `${lapMs.length} laps for ${target.riderName}` });
+          toast({ title: "Lap times saved", description: `${plural(lapMs.length, "lap")} for ${target.riderName}` });
           queryClient.invalidateQueries({ queryKey: getListResultsQueryKey(target.eventId) });
           onClose();
         },
@@ -1044,7 +1046,7 @@ function LapTimesDialog({ target, onClose }: { target: LapEditTarget; onClose: (
 
             {lapMs.length > 0 && (
               <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs font-mono text-muted-foreground flex justify-between">
-                <span>{lapMs.length} laps</span>
+                <span>{plural(lapMs.length, "lap")}</span>
                 <span>Total: {fmtLapMs(totalMs)}</span>
               </div>
             )}
@@ -1552,7 +1554,7 @@ export default function Motos() {
       queryClient.refetchQueries({ queryKey: getListMotosQueryKey(eventId) as any }).then(() => {
         setLocalOrderIds(null);
       });
-      toast({ title: "✅ Order updated" });
+      toast({ title: "Order updated" });
     } catch (err) {
       setLocalOrderIds(null);
       toast({ title: "Couldn't reorder", description: errorText(err), variant: "destructive" });
@@ -1583,7 +1585,7 @@ export default function Motos() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) as any });
           setLineupDrafts(p => { const n = { ...p }; delete n[targetMotoId]; return n; });
-          toast({ title: `✅ ${(checkin as any).riderName ?? "Rider"} added to ${targetMoto.name}` });
+          toast({ title: `${(checkin as any).riderName ?? "Rider"} added to ${targetMoto.name}` });
         },
         onError: (err) => {
           setLineupDrafts(p => { const n = { ...p }; delete n[targetMotoId]; return n; });
@@ -1651,7 +1653,7 @@ export default function Motos() {
         body: JSON.stringify({ riderId, checkedIn: false }),
       }).then(() => {
         queryClient.invalidateQueries({ queryKey: getListCheckinsQueryKey(eventId) as any });
-        toast({ title: `🗑 ${c?.riderName ?? "Rider"} removed from check-in` });
+        toast({ title: `${c?.riderName ?? "Rider"} removed from check-in` });
       }).catch((err) => {
         toast({ title: "Couldn't remove rider", description: errorText(err), variant: "destructive" });
       });
@@ -1721,7 +1723,7 @@ export default function Motos() {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) as any });
             setLineupDrafts(p => { const n = { ...p }; delete n[sourceMotoId]; return n; });
-            toast({ title: `✅ Gate pick order updated` });
+            toast({ title: `Gate pick order updated` });
           },
           onError: (err) => {
             setLineupDrafts(p => { const n = { ...p }; delete n[sourceMotoId]; return n; });
@@ -1749,7 +1751,7 @@ export default function Motos() {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) as any });
             setLineupDrafts(p => { const n = { ...p }; delete n[sourceMotoId]; return n; });
-            toast({ title: `🗑 ${riderEntry.riderName} removed from lineup` });
+            toast({ title: `${riderEntry.riderName} removed from lineup` });
           },
         }
       );
@@ -1789,7 +1791,7 @@ export default function Motos() {
             delete n[targetMotoId];
             return n;
           });
-          toast({ title: `✅ ${riderEntry.riderName} moved to ${targetMoto.name}` });
+          toast({ title: `${riderEntry.riderName} moved to ${targetMoto.name}` });
         },
       }
     );
@@ -2001,7 +2003,7 @@ export default function Motos() {
         ...partnerIds.map(pid => updateMoto(pid, { status: "in_progress" } as any)),
       ]);
       await queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
-      toast({ title: partnerIds.length > 0 ? `🏁 ${(motoObj as any)?.combinedStart ? "Combined" : "Staggered"} start — ${groupMembers.length} motos now live` : `🏁 Moto started — ${timingLabel} timing active` });
+      toast({ title: partnerIds.length > 0 ? `${(motoObj as any)?.combinedStart ? "Combined" : "Staggered"} start — ${groupMembers.length} motos now live` : `Moto started — ${timingLabel} timing active` });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Could not start moto";
       toast({ title: "Couldn't start moto", description: msg, variant: "destructive" });
@@ -2028,7 +2030,7 @@ export default function Motos() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
-          if (status === "in_progress") toast({ title: `🏁 Moto started — ${timingTagsLabel(eventTimingTags(event))} timing active` });
+          if (status === "in_progress") toast({ title: `Moto started — ${timingTagsLabel(eventTimingTags(event))} timing active` });
           if (status === "completed") {
             toast({ title: "Moto finished" });
             if (autoStartEnabled) {
@@ -2042,7 +2044,7 @@ export default function Motos() {
                     {
                       onSuccess: () => {
                         queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
-                        toast({ title: `⚡ Auto-started: ${next.name}` });
+                        toast({ title: `Auto-started: ${next.name}` });
                       },
                     }
                   );
@@ -2066,7 +2068,7 @@ export default function Motos() {
         ...partnerIds.map(pid => updateMoto(pid, { status: "completed" } as any)),
       ]);
       await queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
-      toast({ title: partnerIds.length > 0 ? `🏁 Group finished — ${groupMembers.length} motos completed` : "Moto finished" });
+      toast({ title: partnerIds.length > 0 ? `Group finished — ${groupMembers.length} motos completed` : "Moto finished" });
       if (autoStartEnabled) {
         const sorted = [...(motos ?? [])].sort((a, b) => (a.motoNumber ?? 0) - (b.motoNumber ?? 0));
         const finishedIdx = sorted.findIndex(m => m.id === motoId);
@@ -2120,7 +2122,7 @@ export default function Motos() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
-          toast({ title: `🏁 Practice started${timeLimitMs ? ` — ${Math.round(timeLimitMs / 60000)} min timer` : ""}` });
+          toast({ title: `Practice started${timeLimitMs ? ` — ${Math.round(timeLimitMs / 60000)} min timer` : ""}` });
         },
       }
     );
@@ -2163,7 +2165,7 @@ export default function Motos() {
         ...partnerIds.map(pid => fetch(`/api/motos/${pid}/restart`, { method: "POST" }).then(r => { if (!r.ok) throw new Error("Failed"); })),
       ]);
       await queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
-      toast({ title: partnerIds.length > 0 ? `🔄 Group restarted — ${groupMembers.length} motos` : `🔄 Moto restarted: ${motoName}` });
+      toast({ title: partnerIds.length > 0 ? `Group restarted — ${groupMembers.length} motos` : `Moto restarted: ${motoName}` });
     } catch (err) {
       toast({ title: "Couldn't restart moto", description: errorText(err), variant: "destructive" });
     }
@@ -2260,12 +2262,12 @@ export default function Motos() {
         discardManualOptimisticPing(motoId);
         toast({ title: "Couldn't record lap", description: data.error ?? "Try again in a moment.", variant: "destructive" });
       } else if (data.enduroAction === "started") {
-        toast({ title: `🟢 Pass ${data.lapNumber} started`, description: "Clock running — enter the same # again to finish." });
+        toast({ title: `Pass ${data.lapNumber} started`, description: "Clock running — enter the same # again to finish." });
       } else if (data.enduroAction === "finished") {
-        toast({ title: `🏁 Pass ${data.lapNumber} finished`, description: data.elapsed ? `Elapsed: ${data.elapsed}` : "Finish recorded" });
+        toast({ title: `Pass ${data.lapNumber} finished`, description: data.elapsed ? `Elapsed: ${data.elapsed}` : "Finish recorded" });
       } else {
         toast({
-          title: `⏱ Lap ${data.lapNumber} recorded`,
+          title: `Lap ${data.lapNumber} recorded`,
           description: data.lapTime ? `Lap time: ${data.lapTime}` : "Timestamp captured",
         });
       }
@@ -2421,7 +2423,7 @@ export default function Motos() {
                       <div className="relative w-36">
                         <Timer size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                         <Input
-                          type="number"
+                          type="number" inputMode="numeric"
                           min={1}
                           placeholder="e.g. 15"
                           value={newMotoTimeLimitMinutes}
@@ -2438,7 +2440,7 @@ export default function Motos() {
                         <span className="text-muted-foreground font-normal text-xs">(optional — auto-assigns riders)</span>
                       </label>
                       <Input
-                        type="number"
+                        type="number" inputMode="numeric"
                         min={1}
                         placeholder="e.g. 20"
                         value={newMotoMaxRiders}
@@ -2463,7 +2465,7 @@ export default function Motos() {
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Number of Laps <span className="text-muted-foreground font-normal text-xs">(optional — enables finish countdown)</span></label>
                     <Input
-                      type="number"
+                      type="number" inputMode="numeric"
                       min={1}
                       placeholder="e.g. 5"
                       value={newMotoLapCount}
@@ -2695,7 +2697,7 @@ export default function Motos() {
                   Max Riders per Moto <span className="text-muted-foreground font-normal">(optional)</span>
                 </label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   value={ridersPerHeat}
                   onChange={e => setRidersPerHeat(e.target.value)}
@@ -2714,7 +2716,7 @@ export default function Motos() {
                 </label>
                 <div className="relative">
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={1}
                     value={generateTimeLimitMinutes}
                     onChange={e => setGenerateTimeLimitMinutes(e.target.value)}
@@ -2735,7 +2737,7 @@ export default function Motos() {
                     Plus Laps <span className="text-muted-foreground font-normal">(optional)</span>
                   </label>
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min={0}
                     max={5}
                     value={generatePlusLaps}
@@ -2755,7 +2757,7 @@ export default function Motos() {
                   Laps per Race <span className="text-muted-foreground font-normal">(optional)</span>
                 </label>
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   value={generateLapCount}
                   onChange={e => setGenerateLapCount(e.target.value)}
@@ -3224,7 +3226,7 @@ export default function Motos() {
                     return (
                       <TableRow
                         key={moto.id}
-                        onClick={() => {
+                        tabIndex={0} onKeyDown={activateOnKey} onClick={() => {
                           setViewMode("grid");
                           setClassFilter(moto.raceClass ?? "schedule");
                           setExpandedMotoId(moto.id);
@@ -4250,7 +4252,7 @@ export default function Motos() {
               <div className="relative">
                 <Timer size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   placeholder="e.g. 15"
                   value={practiceStartDialog.timeLimitMinutes}

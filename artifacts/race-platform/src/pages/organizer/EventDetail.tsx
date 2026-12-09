@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { removeImageBackground } from "@/lib/removeBackground";
+import { formatMoney } from "@/lib/money";
 import { StatusPanel } from "@/components/StatusPanel";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { AdvancedSection } from "@/components/organizer/AdvancedSection";
@@ -1055,7 +1056,7 @@ export default function EventDetail() {
                         render={({ field }) => (
                           <FormItem className="pl-6">
                             <FormLabel>Riders per group</FormLabel>
-                            <FormControl><Input type="number" min={2} max={20} step={1} className="w-28" {...field} value={field.value ?? ""} /></FormControl>
+                            <FormControl><Input type="number" inputMode="numeric" min={2} max={20} step={1} className="w-28" {...field} value={field.value ?? ""} /></FormControl>
                             <p className="text-xs text-muted-foreground">How many riders are on each team (2 to 20).</p>
                             <FormMessage />
                           </FormItem>
@@ -1320,7 +1321,7 @@ export default function EventDetail() {
                                 <FormItem>
                                   <FormControl>
                                     <Input
-                                      type="number"
+                                      type="number" inputMode="numeric"
                                       min="1"
                                       placeholder="Unlimited"
                                       {...field}
@@ -1626,7 +1627,7 @@ export default function EventDetail() {
                                 <DollarSign size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                                 <Input
                                   {...field}
-                                  type="number"
+                                  type="number" inputMode="decimal"
                                   min="0"
                                   step="0.01"
                                   placeholder="0.00"
@@ -1668,7 +1669,7 @@ export default function EventDetail() {
                                   <FormControl>
                                     <div className="relative">
                                       <DollarSign size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                                      <Input type="number" min="0" step="0.01" placeholder="0.00" className="pl-8" {...field} />
+                                      <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" className="pl-8" {...field} />
                                     </div>
                                   </FormControl>
                                   <FormMessage />
@@ -1704,7 +1705,7 @@ export default function EventDetail() {
                             <FormItem className="ml-0">
                               <FormLabel>RFID Sticker Fee ($) <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
                               <FormControl>
-                                <Input type="number" min="0" step="0.01" placeholder="Leave blank if free" {...field} />
+                                <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="Leave blank if free" {...field} />
                               </FormControl>
                               <p className="text-xs text-muted-foreground">Charge riders for an RFID sticker at registration or at the gate.</p>
                               <FormMessage />
@@ -1738,7 +1739,7 @@ export default function EventDetail() {
                               <FormItem className="ml-6">
                                 <FormLabel>Rental Fee per Transponder ($)</FormLabel>
                                 <FormControl>
-                                  <Input type="number" min="0" step="0.01" placeholder="15.00" {...field} />
+                                  <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="15.00" {...field} />
                                 </FormControl>
                                 {!(stripeReady && watchPaymentEnabled) && (
                                   <p className="text-xs text-muted-foreground">Online payments are off, so riders pay the rental at the gate. Check-in shows it as owed.</p>
@@ -1795,7 +1796,7 @@ export default function EventDetail() {
                                     <FormControl>
                                       <div className="relative">
                                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
-                                        <Input type="number" min="0" step="0.01" placeholder="0.00" className="pl-6" aria-label={`Purchase option ${idx + 1} price`} {...field} readOnly={form.watch(`purchaseOptions.${idx}.optionId`) === RM_TRACKR_OPTION_ID} />
+                                        <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" className="pl-6" aria-label={`Purchase option ${idx + 1} price`} {...field} readOnly={form.watch(`purchaseOptions.${idx}.optionId`) === RM_TRACKR_OPTION_ID} />
                                       </div>
                                     </FormControl>
                                     <FormMessage />
@@ -2241,7 +2242,7 @@ export default function EventDetail() {
                     {compDiscountType === "percentage" ? "% Amount" : "$ Amount"}
                   </label>
                   <Input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     max={compDiscountType === "percentage" ? "100" : undefined}
                     step={compDiscountType === "percentage" ? "1" : "0.01"}
@@ -2255,7 +2256,7 @@ export default function EventDetail() {
                   <div>
                     <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-1"># Codes</label>
                     <Input
-                      type="number"
+                      type="number" inputMode="numeric"
                       min="1"
                       max="100"
                       value={compCount}
@@ -2281,7 +2282,7 @@ export default function EventDetail() {
                 </Select>
                 {compUsageType === "limited" && (
                   <Input
-                    type="number"
+                    type="number" inputMode="numeric"
                     min="2"
                     value={compLimitedCount}
                     onChange={e => setCompLimitedCount(e.target.value)}
@@ -2328,7 +2329,7 @@ export default function EventDetail() {
                 <div className="border-t pt-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                      New — {generatedDiscountType === "percentage" ? `${generatedAmount.toFixed(0)}% off` : `$${generatedAmount.toFixed(2)}`} each
+                      New — {generatedDiscountType === "percentage" ? `${generatedAmount.toFixed(0)}% off` : `${formatMoney(generatedAmount)}`} each
                     </p>
                     <button
                       onClick={() => {
@@ -2377,7 +2378,7 @@ export default function EventDetail() {
                         </div>
                         <div className="flex items-center gap-3 text-muted-foreground">
                           <span className="font-medium">
-                            {c.discountType === "percentage" ? `${c.amount.toFixed(0)}% off` : `$${c.amount.toFixed(2)}`}
+                            {c.discountType === "percentage" ? `${c.amount.toFixed(0)}% off` : `${formatMoney(c.amount)}`}
                           </span>
                           <span className={c.usesCount >= c.maxUses ? "text-red-500 font-medium" : "text-green-600 font-medium"}>
                             {c.usesCount >= c.maxUses ? "Used" : `${c.usesCount}/${c.maxUses === 999999 ? "∞" : c.maxUses}`}

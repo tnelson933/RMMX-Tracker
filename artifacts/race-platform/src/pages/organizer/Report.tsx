@@ -1,4 +1,5 @@
 import { useRoute } from "wouter";
+import { formatMoney } from "@/lib/money";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { OverallStandings } from "@/components/organizer/OverallStandings";
 import { ContingencyReport } from "@/components/organizer/ContingencyReport";
@@ -154,11 +155,11 @@ export default function Report() {
                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Total Collected</p>
               </div>
               <h2 className="text-4xl font-heading font-bold text-primary">
-                ${(cardTotal + cashTotal).toFixed(2)}
+                {formatMoney((cardTotal + cashTotal))}
               </h2>
               <p className="text-xs text-muted-foreground mt-2">
                 {ps ? ps.cardCount + ps.cashCount : 0} paid registration{(ps?.cardCount ?? 0) + (ps?.cashCount ?? 0) !== 1 ? "s" : ""}
-                {extraCard + extraCash > 0 && <> + ${(extraCard + extraCash).toFixed(2)} in check-in rentals and sales</>}
+                {extraCard + extraCash > 0 && <> + {formatMoney((extraCard + extraCash))} in check-in rentals and sales</>}
               </p>
             </CardContent>
           </Card>
@@ -170,7 +171,7 @@ export default function Report() {
                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Card (Stripe)</p>
               </div>
               <h2 className="text-4xl font-heading font-bold text-blue-600">
-                ${cardTotal.toFixed(2)}
+                {formatMoney(cardTotal)}
               </h2>
               <p className="text-xs text-muted-foreground mt-2">
                 {ps?.cardCount ?? 0} rider{(ps?.cardCount ?? 0) !== 1 ? "s" : ""}
@@ -186,7 +187,7 @@ export default function Report() {
                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Cash</p>
               </div>
               <h2 className="text-4xl font-heading font-bold text-green-600">
-                ${cashTotal.toFixed(2)}
+                {formatMoney(cashTotal)}
               </h2>
               <p className="text-xs text-muted-foreground mt-2">
                 {ps?.cashCount ?? 0} rider{(ps?.cashCount ?? 0) !== 1 ? "s" : ""}

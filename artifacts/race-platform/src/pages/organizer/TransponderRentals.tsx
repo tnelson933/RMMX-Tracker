@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { formatMoney } from "@/lib/money";
 import { useRoute } from "wouter";
 import { useGetEvent } from "@workspace/api-client-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -113,7 +114,7 @@ export default function TransponderRentals() {
           </h2>
           {event?.transponderRentalFee && (
             <p className="text-sm text-muted-foreground mt-0.5">
-              ${Number(event.transponderRentalFee).toFixed(2)} / rental — track who still needs to return their transponder
+              {formatMoney(Number(event.transponderRentalFee))} / rental — track who still needs to return their transponder
             </p>
           )}
         </div>

@@ -274,7 +274,7 @@ export function RentalInventory() {
                     <Archive size={12} /> {u.retired ? "Restore" : "Retire"}
                   </Button>
                   {canChangePool && (
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => remove(u)}
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive tap-target" onClick={() => remove(u)}
                       aria-label={`Remove ${u.transponderNumber}`} title="Remove unit">
                       <Trash2 size={13} />
                     </Button>

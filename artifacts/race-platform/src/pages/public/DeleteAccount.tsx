@@ -61,7 +61,7 @@ export default function DeleteAccount() {
           <Label htmlFor="email">Email address on your account</Label>
           <Input
             id="email"
-            type="email"
+            type="email" autoComplete="email"
             required
             placeholder="you@example.com"
             value={email}

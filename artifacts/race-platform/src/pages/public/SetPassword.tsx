@@ -69,7 +69,7 @@ function RequestSetupForm() {
           Email Address
         </label>
         <Input
-          type="email"
+          type="email" autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="official@club.com"
@@ -163,7 +163,7 @@ function SetPasswordForm({ token }: { token: string }) {
       <div className="space-y-2">
         <label className="text-sm font-bold uppercase tracking-wider text-muted-foreground">New Password</label>
         <Input
-          type="password"
+          type="password" autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Minimum 8 characters"
@@ -176,7 +176,7 @@ function SetPasswordForm({ token }: { token: string }) {
       <div className="space-y-2">
         <label className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Confirm Password</label>
         <Input
-          type="password"
+          type="password" autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           placeholder="Repeat your password"

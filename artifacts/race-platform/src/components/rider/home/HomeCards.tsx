@@ -4,6 +4,7 @@
  * countdown, recent form as finish badges, one trend with a takeaway, race and
  * result cards, and a one-row way into Rocky.
  */
+import { plural } from "@/lib/plural";
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Award, Calendar, ChevronRight, Flag, MapPin, Wrench, type LucideIcon } from "lucide-react";
@@ -192,7 +193,7 @@ export function FormTrendCard({ history }: { history: EventHistory[] }) {
   const xs = rounds.map(r => shortDate(r.eventDate));
   const pace = rounds.map(r => (r.pacePct == null ? null : Math.max(0, r.pacePct)));
   const paceVals = pace.filter((v): v is number => v != null);
-  const scope = `in your last ${rounds.length} races`;
+  const scope = `in your last ${plural(rounds.length, "race")}`;
 
   if (paceVals.length >= 2) {
     const last = paceVals[paceVals.length - 1];

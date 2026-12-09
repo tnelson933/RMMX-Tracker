@@ -14,7 +14,7 @@ interface TourStep {
 
 const ALL_STEPS: TourStep[] = [
   {
-    title: "👋 Welcome to RM Roost",
+    title: "Welcome to RM Roost",
     description:
       "You're all set up. This quick tour highlights everything available in the sidebar — only takes a minute.",
   },
@@ -110,7 +110,7 @@ const ALL_STEPS: TourStep[] = [
       "Your built-in AI knows your current event and can help with any task — creating events, setting up timing, or answering questions.",
   },
   {
-    title: "You're Ready to Race! 🏁",
+    title: "You're ready to race",
     description:
       "That's the full tour. Start by creating your first event. You can replay this tour any time from Help in the sidebar.",
   },

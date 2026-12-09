@@ -159,7 +159,7 @@ export default function SupportTickets() {
                   <span className="font-mono text-muted-foreground">#{t.id}</span>
                   <span className={`rounded-full border px-2 py-0.5 font-semibold capitalize ${STATUS_STYLE[t.status]}`}>{t.status}</span>
                   {t.urgency === "urgent" && <span className="inline-flex items-center gap-1 font-bold text-red-700"><AlertTriangle size={11} /> Urgent</span>}
-                  <span className="ml-auto text-muted-foreground">{new Date(t.createdAt).toLocaleDateString()}</span>
+                  <span className="ml-auto text-muted-foreground">{new Date(t.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
                 </div>
                 <p className="font-semibold text-sm mt-1.5 line-clamp-2">{t.summary}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{[t.clubName, t.eventName].filter(Boolean).join(" · ")}</p>

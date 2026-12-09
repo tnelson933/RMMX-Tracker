@@ -410,7 +410,7 @@ export default function SeriesWidget() {
         <>
           {/* Search */}
           <div style={{ padding: "10px 18px", borderBottom: "1px solid #e2e8f0" }}>
-            <input type="text" placeholder="🔍  Search rider name…" value={search}
+            <input type="text" placeholder="Search rider name…" value={search}
               onChange={e => { setSearch(e.target.value); setExpanded(null); }}
               style={{ width: "100%", background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 6, color: "#0f172a", padding: "8px 12px", fontSize: 13, outline: "none", boxSizing: "border-box" }} />
           </div>

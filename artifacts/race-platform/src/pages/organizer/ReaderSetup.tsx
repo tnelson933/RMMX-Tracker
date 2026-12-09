@@ -507,7 +507,7 @@ function ActiveTransponderGuidedSetup({
                     <label className="space-y-1">
                       <span className="block text-xs text-muted-foreground">Power (0 to 100)</span>
                       <Input
-                        type="number" min={0} max={100} step={1}
+                        type="number" inputMode="numeric" min={0} max={100} step={1}
                         value={activePower}
                         onChange={e => setActivePower(Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))))}
                         className="h-9 w-24 bg-background"
@@ -947,7 +947,7 @@ export default function ReaderSetup() {
       const data = await res.json();
       if (res.ok && data.ok) {
         setTestResult({ ok: true, message: `Server received tag "${data.received}" — your reader is connected.` });
-        toast({ title: "✅ Connected!" });
+        toast({ title: "Reader connected" });
       } else {
         const msg = data.error ?? "Server did not accept the ping";
         setTestResult({ ok: false, message: msg });
@@ -1324,11 +1324,11 @@ export default function ReaderSetup() {
                       <div className="grid grid-cols-2 gap-3 max-w-sm">
                         <div className="space-y-1.5">
                           <Label className="text-xs text-muted-foreground">Channel (0–31)</Label>
-                          <Input type="number" min={0} max={31} value={activeTimingConfig.channel} onChange={event => setActiveTimingConfig(config => ({ ...config, channel: Number(event.target.value) }))} />
+                          <Input type="number" inputMode="numeric" min={0} max={31} value={activeTimingConfig.channel} onChange={event => setActiveTimingConfig(config => ({ ...config, channel: Number(event.target.value) }))} />
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-xs text-muted-foreground">Power (0–100)</Label>
-                          <Input type="number" min={0} max={100} value={activeTimingConfig.power} onChange={event => setActiveTimingConfig(config => ({ ...config, power: Number(event.target.value) }))} />
+                          <Input type="number" inputMode="numeric" min={0} max={100} value={activeTimingConfig.power} onChange={event => setActiveTimingConfig(config => ({ ...config, power: Number(event.target.value) }))} />
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-4">

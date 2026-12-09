@@ -30,7 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import {
+import { AlertTriangle,
   ListOrdered,
   Plus,
   Pencil,
@@ -181,7 +181,7 @@ function PointsPreview({ scale, method }: { scale: number[]; method: ScoringMeth
             {scale.slice(0, 5).map((pts, i) => (
               <div key={i} className={`flex items-center justify-between px-3 py-1.5 border-b last:border-b-0 ${i === 0 ? "bg-primary/5" : ""}`}>
                 <span className="text-xs text-muted-foreground">
-                  {i === 0 ? "🥇 1st" : i === 1 ? "🥈 2nd" : i === 2 ? "🥉 3rd" : `${i + 1}th`}
+                  {i === 0 ? "1st" : i === 1 ? "2nd" : i === 2 ? "3rd" : `${i + 1}th`}
                 </span>
                 <span className={`text-xs font-mono font-bold ${i === 0 ? "text-primary" : ""}`}>{pts}</span>
               </div>
@@ -297,7 +297,7 @@ function AiResultExplanation({ form }: { form: FormState }) {
         {!isLowest && !isPerRider && !isFormula && scale.length > 0 && (
           <div className="text-xs text-muted-foreground space-y-1">
             <p><span className="font-semibold text-foreground">Fixed Scale:</span> Each finishing position earns a predetermined number of points regardless of field size. {scale[0]} points for 1st, {scale[1] ?? "—"} for 2nd, {scale[2] ?? "—"} for 3rd, and so on.</p>
-            {scale.length < 10 && <p className="text-amber-600">⚠ Only {scale.length} positions are scored — riders finishing outside the top {scale.length} earn <strong>0 points</strong>.</p>}
+            {scale.length < 10 && <p className="text-amber-600 flex items-start gap-1"><AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden /><span>Only {scale.length} positions are scored — riders finishing outside the top {scale.length} earn <strong>0 points</strong>.</span></p>}
             <p className="text-muted-foreground/70">Ties are broken like AMA Pro racing: an event overall goes to the better finish in the last moto; a series goes to the most wins, then most 2nds, 3rds…, then the final moto.</p>
           </div>
         )}
@@ -326,7 +326,7 @@ function AiResultExplanation({ form }: { form: FormState }) {
             return (
               <div key={name} className={`grid grid-cols-3 px-3 py-1.5 border-t items-center ${i === 0 ? "bg-primary/5" : ""}`}>
                 <span className={`font-medium ${i === 0 ? "text-primary" : "text-muted-foreground"}`}>
-                  {i === 0 ? "🥇 1st" : i === 1 ? "🥈 2nd" : i === 2 ? "🥉 3rd" : `${i + 1}th`}
+                  {i === 0 ? "1st" : i === 1 ? "2nd" : i === 2 ? "3rd" : `${i + 1}th`}
                 </span>
                 <span className={i === 0 ? "font-semibold" : ""}>{name}</span>
                 <span className={`text-right font-mono font-bold tabular-nums ${i === 0 ? "text-primary" : isScoredZero ? "text-muted-foreground/40" : ""}`}>
@@ -434,7 +434,7 @@ function AiAssistPanel({
       onApply(result);
       // The form switches to "Refine" right away, so the AI's note (a rule that's
       // automatic or set elsewhere, e.g. Auto DNF) goes in the confirmation.
-      toast({ title: "Form filled from your description ✓", description: result.motoNotes ? `${result.motoNotes} Review and adjust anything below.` : "Review and adjust anything below." });
+      toast({ title: "Form filled from your description", description: result.motoNotes ? `${result.motoNotes} Review and adjust anything below.` : "Review and adjust anything below." });
     } catch (err) {
       toast({ title: "AI couldn't parse that description", description: unavailableMessage(err) ?? "Try adding more detail.", variant: "destructive" });
     }
@@ -571,7 +571,7 @@ function AiTweakPanel({
       onApply(result);
       setInstruction("");
       // A note says when the change is automatic or set elsewhere (e.g. Auto DNF).
-      toast({ title: "Table updated by AI ✓", description: result.motoNotes ? `${result.motoNotes} Review the changes below before saving.` : "Review the changes below before saving." });
+      toast({ title: "Table updated", description: result.motoNotes ? `${result.motoNotes} Review the changes below before saving.` : "Review the changes below before saving." });
     } catch (err) {
       toast({ title: "AI couldn't apply that change", description: unavailableMessage(err) ?? "Try rephrasing.", variant: "destructive" });
     }
@@ -1126,9 +1126,6 @@ function TableDetailSheet({
                     <TableRow key={i} className={i === 0 ? "bg-primary/5" : ""}>
                       <TableCell className="py-1.5 font-medium text-sm">
                         <span className={`inline-flex items-center gap-1.5 ${i === 0 ? "text-primary font-bold" : ""}`}>
-                          {i === 0 && "🥇"}
-                          {i === 1 && "🥈"}
-                          {i === 2 && "🥉"}
                           {i > 2 && <span className="text-muted-foreground">{i + 1}th</span>}
                           {i === 0 && "1st"}
                           {i === 1 && "2nd"}
@@ -1359,7 +1356,7 @@ export default function PointsTables() {
             <div className={`mt-3 flex flex-wrap items-center gap-3 transition-opacity ${dnfEnabled ? "" : "opacity-50 pointer-events-none"}`}>
               <div className="flex items-center gap-2">
                 <Input
-                  type="number"
+                  type="number" inputMode="numeric"
                   min={1}
                   max={100}
                   value={dnfThreshold}

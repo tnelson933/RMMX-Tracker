@@ -4,6 +4,7 @@
  * position by lap, gap to the leader, sectors, teammates), each with one
  * takeaway from @workspace/rider-insights. The lap table stays one click away.
  */
+import { plural } from "@/lib/plural";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
@@ -42,7 +43,7 @@ function MotoCharts({ moto, raceStyle }: { moto: MotoResult; raceStyle?: string 
     const ticks = worst >= 5 ? [1, Math.round((1 + worst) / 2), worst] : worst > 1 ? [1, worst] : [1];
     cards.push(
       <ChartCard key="pos" title="Position by lap" takeaway={positionTakeaway(positions)}
-        right={<span className="text-[12px] text-[#A8A8A8]">{moto.fieldSize} riders</span>}>
+        right={<span className="text-[12px] text-[#A8A8A8]">{moto.fieldSize != null ? plural(moto.fieldSize, "rider") : null}</span>}>
         <TrendChart data={positions.map((p, i) => ({ x: `L${i + 1}`, you: p }))}
           series={[{ key: "you", name: "Position", color: CHART.you, dots: true }]}
           yMin={0.5} yMax={Math.max(worst + 0.5, 3.5)} yTicks={ticks} yFormat={v => `P${v}`} invert band={[0.5, 3.5]}
@@ -105,7 +106,7 @@ function MotoCharts({ moto, raceStyle }: { moto: MotoResult; raceStyle?: string 
         <ChartCard key="team" title={team.name ? `Team ${team.name}` : "Your team"} takeaway={teamTakeaway(team.members)}
           right={<Legend items={series.map(s => ({ label: s.name, color: s.color }))} />}>
           <TrendChart data={data} series={series} yMin={lo - pad} yMax={hi + pad} yTicks={niceTicks(lo - pad, hi + pad, 4)} yFormat={fmtLapShort}
-            ariaLabel={`Each team rider's lap times: ${team.members.map(m => `${m.isYou ? "you" : m.name} ${m.lapCount} laps`).join(", ")}.`} />
+            ariaLabel={`Each team rider's lap times: ${team.members.map(m => `${m.isYou ? "you" : m.name} ${plural(m.lapCount, "lap")}`).join(", ")}.`} />
         </ChartCard>,
       );
     }

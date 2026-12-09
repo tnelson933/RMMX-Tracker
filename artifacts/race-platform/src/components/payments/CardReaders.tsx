@@ -160,7 +160,7 @@ export function CardReaders() {
                 <span className="text-xs text-muted-foreground">{r.simulated ? "Simulated (test mode)" : r.deviceType.replace(/_/g, " ")}{r.serialNumber && !r.simulated ? ` · ${r.serialNumber}` : ""}</span>
                 <span className="flex-1" />
                 {busy === r.id ? <Loader2 size={14} className="animate-spin" /> : (
-                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" aria-label={`Remove ${r.label}`} title="Remove reader" onClick={() => remove(r)}>
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive tap-target" aria-label={`Remove ${r.label}`} title="Remove reader" onClick={() => remove(r)}>
                     <Trash2 size={14} />
                   </Button>
                 )}

@@ -164,6 +164,12 @@ export function applyStaffRules(
 ) {
   const staffPerms: string[] = user.permissions ?? [];
 
+  // RM's own employees (staff made on Admin → Users, no club) may read the owner
+  // dashboard's platform-wide counts and nothing else; the route checks the role too.
+  if (user.clubId == null && (method === "GET" || method === "HEAD") && /^\/admin\/platform-stats\/?$/.test(normalizeAccessPath(path))) {
+    return next();
+  }
+
   // Safety: a staff account without a clubId would bypass all club-scoping checks.
   if (user.clubId == null) {
     return res.status(403).json({ error: "Your account isn't linked to a club yet. Ask your club's owner to add you on the Team page." });

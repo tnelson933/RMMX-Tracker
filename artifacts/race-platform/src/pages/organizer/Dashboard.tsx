@@ -24,8 +24,16 @@ import {
 import { Link } from "wouter";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { OwnerDashboard } from "@/components/organizer/OwnerDashboard";
+import { isPlatformTeam } from "@/lib/platformTeam";
 
+/** Super admins and RM staff get the platform-wide owner view; clubs get their account overview. */
 export default function Dashboard() {
+  const { user } = useAuth();
+  return isPlatformTeam(user) ? <OwnerDashboard /> : <ClubDashboard />;
+}
+
+function ClubDashboard() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const clubId = user?.clubId;
@@ -547,7 +555,7 @@ export default function Dashboard() {
                   <Label htmlFor="contactEmail" className="font-heading uppercase tracking-wider text-xs">Contact Email</Label>
                   <Input
                     id="contactEmail"
-                    type="email"
+                    type="email" autoComplete="email"
                     value={contactEmail}
                     onChange={e => setContactEmail(e.target.value)}
                     placeholder="info@yourclub.com"

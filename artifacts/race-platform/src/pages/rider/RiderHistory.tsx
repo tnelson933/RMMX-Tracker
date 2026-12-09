@@ -1,4 +1,5 @@
 import { registrationIsOpen } from "@/lib/eventInfo";
+import { plural } from "@/lib/plural";
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
 import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { OfficialResultsBadge } from "@/components/OfficialResultsBadge";
@@ -600,7 +601,7 @@ function MotoRow({ moto, raceStyle, defaultLapsOpen }: { moto: MotoResult; raceS
               onClick={() => setLapOpen((v) => !v)}
             >
               {lapOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              <span className="ml-1">{moto.lapTimes.length} laps</span>
+              <span className="ml-1">{plural(moto.lapTimes.length, "lap")}</span>
             </Button>
           )}
         </div>
@@ -1739,7 +1740,7 @@ function ScheduleMotoCard({
                         <div className="text-sm font-bold text-white leading-tight">{fg.riderName}</div>
                         <div className="text-xs text-muted-foreground mt-0.5">
                           {moto.raceClass ? <span className="font-medium text-foreground">{moto.raceClass} · </span> : null}
-                          Practice Session{moto.lineup.length > 0 ? ` · ${moto.lineup.length} riders` : ""}
+                          Practice Session{moto.lineup.length > 0 ? ` · ${plural(moto.lineup.length, "rider")}` : ""}
                         </div>
                         {myEntry && myBestLapMs ? (
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -1826,7 +1827,7 @@ function ScheduleMotoCard({
                   {moto.raceClass && <span className="text-foreground font-medium">{moto.raceClass}</span>}
                   {moto.raceClass && " · "}
                   {motoTypeLabel(moto.type)}
-                  {moto.lapCount && <span> · {moto.lapCount} laps</span>}
+                  {moto.lapCount && <span> · {plural(moto.lapCount, "lap")}</span>}
                 </div>
                 <div className="text-xs text-muted-foreground mt-0.5">
                   {moto.lineup.length} rider{moto.lineup.length !== 1 ? "s" : ""} in moto
@@ -1893,7 +1894,7 @@ function ScheduleMotoCard({
             >
               {(moto.practiceLeaderboard?.length ?? 0) > 0
                 ? `${moto.practiceLeaderboard!.length} riders · tap to see leaderboard`
-                : `${moto.lineup.length} riders · tap to expand`}
+                : `${plural(moto.lineup.length, "rider")} · tap to expand`}
             </button>
           )}
         </>

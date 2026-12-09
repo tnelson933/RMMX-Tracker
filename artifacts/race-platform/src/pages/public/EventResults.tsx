@@ -1,4 +1,6 @@
 import { registrationIsOpen } from "@/lib/eventInfo";
+import { activateOnKey } from "@/lib/activateOnKey";
+import { plural } from "@/lib/plural";
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { OfficialResultsBadge } from "@/components/OfficialResultsBadge";
@@ -198,6 +200,8 @@ function ResultTable({
                 className={`transition-colors ${
                   highlighted ? "bg-amber-50 shadow-[inset_4px_0_0_#B30000] hover:bg-amber-100/70 dark:bg-amber-950/30" : clickable ? "cursor-pointer hover:bg-primary/5" : "hover:bg-muted/50"
                 } ${clickable ? "cursor-pointer" : ""}`}
+                tabIndex={clickable ? 0 : undefined}
+                onKeyDown={clickable ? activateOnKey : undefined}
                 onClick={() => onRiderClick?.(result)}
               >
                 <TableCell className="text-center font-heading font-bold text-xl">
@@ -335,7 +339,7 @@ function MotoScheduleRow({
                 <>
                   <span>·</span>
                   <Users size={11} />
-                  {lineup.length} riders
+                  {plural(lineup.length, "rider")}
                 </>
               ) : null}
             </div>
@@ -375,6 +379,8 @@ function MotoScheduleRow({
                       <TableRow
                         key={result.id}
                         className={`transition-colors border-border/50 ${onRiderClick ? "cursor-pointer hover:bg-primary/5" : "hover:bg-muted/50"}`}
+                        tabIndex={onRiderClick ? 0 : undefined}
+                        onKeyDown={onRiderClick ? activateOnKey : undefined}
                         onClick={() => onRiderClick?.(result)}
                       >
                         <TableCell className="text-center font-heading font-bold text-base py-2.5">

@@ -89,6 +89,10 @@ development only. All commands run from the repo root (`RM-Tracker/`).
   scoped to their club through `res.locals.staffClubId`. After auth changes, run
   `node scripts/dev-security-check.mjs e2e-organizer@local.test other-organizer@local.test <pw> 7`
   (club 2000 / event 7 is a local-only second club for cross-club checks).
+- The RM platform team is super admins plus RM employees (role `staff` with no club, made on
+  Admin → Users). They get the owner dashboard (`/dashboard`, `GET /api/admin/platform-stats`,
+  aggregate counts only) and no race-day, practice or setup pages
+  (`artifacts/race-platform/src/lib/platformTeam.ts`). RM staff can reach only that endpoint.
 - Schema changes: add a reviewed, re-runnable SQL file to `deploy/migrations/` and the matching
   Drizzle schema; `node scripts/migrate.mjs` applies pending files (Railway runs it pre-deploy).
   Rider features check: `node scripts/dev-rider-social-check.mjs <riderId-with-published-results>`.

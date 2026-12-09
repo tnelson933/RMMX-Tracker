@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Calendar, MapPin, Trophy } from "lucide-react";
 import { finishedMotoOrder, rankClassOverall } from "@/lib/classOverall";
 import { useParams } from "wouter";
 import { useGetEvent, useListResults, useListMotos, RaceResult } from "@workspace/api-client-react";
@@ -249,10 +250,10 @@ export default function EventWidget() {
             )}
             <div style={{ fontSize: 12, color: "#64748b", display: "flex", gap: 12, flexWrap: "wrap" }}>
               {event.date && (
-                <span>📅 {formatEventDates(event.date, (event as any).endDate)}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Calendar size={12} aria-hidden />{formatEventDates(event.date, (event as any).endDate)}</span>
               )}
-              {event.location && <span>📍 {event.location}{event.state && !event.location.trim().toUpperCase().endsWith(event.state.toUpperCase()) ? `, ${event.state}` : ""}</span>}
-              {event.clubName && <span>🏆 {event.clubName}</span>}
+              {event.location && <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><MapPin size={12} aria-hidden />{event.location}{event.state && !event.location.trim().toUpperCase().endsWith(event.state.toUpperCase()) ? `, ${event.state}` : ""}</span>}
+              {event.clubName && <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Trophy size={12} aria-hidden />{event.clubName}</span>}
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6, flexShrink: 0 }}>
@@ -275,7 +276,7 @@ export default function EventWidget() {
       <div style={{ padding: "12px 20px", borderBottom: "1px solid #e2e8f0" }}>
         <input
           type="text"
-          placeholder="🔍  Search rider name…"
+          placeholder="Search rider name…"
           value={search}
           onChange={e => { setSearch(e.target.value); setExpanded(null); }}
           style={{ width: "100%", background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 6, color: "#0f172a", padding: "8px 12px", fontSize: 13, outline: "none", boxSizing: "border-box" }}

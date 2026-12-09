@@ -138,7 +138,7 @@ export default function UsersAdmin() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Email Address</label>
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@rockymountainatv.com" className="h-11" />
+                <Input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@rockymountainatv.com" className="h-11" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Role</label>

@@ -45,6 +45,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { MirrorDialog, SuperAdminRail, MirrorBanner, quitMirror, type MirrorInfo } from "./MirrorControls";
 import { OrganizerInquiriesNavLink } from "./OrganizerInquiriesNavLink";
+import { isPlatformStaff, isPlatformTeam, RACE_RUNNING_PERM_KEYS } from "@/lib/platformTeam";
 
 /** Hick's law: everyday race-day pages up top; setup/admin pages in a "Setup" group
  *  that stays collapsed until opened (and opens itself on one of its pages). */
@@ -78,7 +79,8 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
   const liveSince = Math.min(...streaming.map(c => c.liveSince ?? now));
   // Set while a super admin is mirroring this organizer.
   const mirror = ((user as any)?.mirror ?? null) as MirrorInfo | null;
-  const showTour = user !== null && user !== undefined && !user.tourCompleted && !mirror;
+  // The tour walks through race-day and setup pages, which the RM platform team doesn't have.
+  const showTour = user !== null && user !== undefined && !user.tourCompleted && !mirror && !isPlatformTeam(user);
   const [mirrorDialogOpen, setMirrorDialogOpen] = useState(false);
   // "Mirror someone else" from the mirror rail lands here with ?mirror=1.
   useEffect(() => {
@@ -126,7 +128,12 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
 
   // For staff: only show nav items they have permissions for
   // For organizer/admin: show all nav items
+  // The RM platform team (super admins, RM staff) doesn't run races: no race-day,
+  // practice or setup pages; RM staff get the owner dashboard only.
+  const platformTeam = isPlatformTeam(user);
   const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (isPlatformStaff(user)) return item.href === "/dashboard";
+    if (platformTeam && RACE_RUNNING_PERM_KEYS.has(item.permKey)) return false;
     if (!isStaff) return true;
     return permissions.includes(item.permKey);
   });
@@ -401,7 +408,7 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
         {mirror && <MirrorBanner mirror={mirror} organizerEmail={user?.email} />}
 
         {/* Unregistered RM TrackR transponders/readers at this club's loops (not for a super admin without a club). */}
-        {(!isAdmin || mirror) && <RegistryAlerts />}
+        {(!isPlatformTeam(user) || mirror) && <RegistryAlerts />}
 
         <main className="flex-1 overflow-y-auto">
           {children}
@@ -465,7 +472,7 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
       {showTour && <ProductTour onComplete={() => {}} />}
 
       {/* AI Assistant — cloud only (requires Anthropic API, not available offline) */}
-      <AIAssistant eventId={currentEventId} />
+      {!isPlatformStaff(user) && <AIAssistant eventId={currentEventId} />}
     </div>
   );
 }

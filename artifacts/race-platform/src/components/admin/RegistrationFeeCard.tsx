@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatMoney } from "@/lib/money";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ interface FeeData {
 }
 
 const KEY = ["admin-registration-fee"];
-const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+const money = (cents: number) => `${formatMoney((cents / 100))}`;
 
 /** "1", "1.5", "$0.50" → cents; "" → null; anything else → NaN. */
 function toCents(text: string): number | null {

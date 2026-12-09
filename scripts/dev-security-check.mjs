@@ -7,7 +7,10 @@
 //
 // Organizer A owns club 1000 (events 1-3); organizer B owns another club whose
 // event id is passed last. Both use the same local test password.
-const api = "http://127.0.0.1:8080/api";
+// SECURITY_CHECK_API_PORT runs it against another local API port (worktree dev servers).
+const apiPort = process.env.SECURITY_CHECK_API_PORT ?? "8080";
+if (!/^\d{2,5}$/.test(apiPort)) { console.error("SECURITY_CHECK_API_PORT must be a port number."); process.exit(1); }
+const api = `http://127.0.0.1:${apiPort}/api`;
 const [emailA, emailB, password, otherEventArg] = process.argv.slice(2);
 if (!emailA || !emailB || !password || !otherEventArg) {
   console.error("Usage: node scripts/dev-security-check.mjs <orgA-email> <orgB-email> <password> <clubB-eventId>");
@@ -64,6 +67,7 @@ await expectStatus("anon mark-paid blocked", "PATCH", "/registrations/1", 401, {
 await expectStatus("anon rider edit blocked", "PATCH", "/riders/2", 401, { body: { email: "x@example.test" } });
 await expectStatus("anon results post blocked", "POST", "/events/2/results", 401, { body: {} });
 await expectStatus("anon checkins wipe blocked", "DELETE", "/events/2/checkins", 401);
+await expectStatus("anon owner dashboard blocked", "GET", "/admin/platform-stats", 401);
 await expectStatus("anon points-table blocked", "POST", "/points-tables", 401, { body: {} });
 await expectStatus("anon sync without token blocked", "POST", "/clubs/1000/sync", 401, { body: {} });
 
@@ -107,6 +111,11 @@ await expectStatus("other club comp code create", "POST", `/events/${otherEvent}
 await expectStatus("other club rider discount code", "POST", "/clubs/2000/riders/2/discount-code", 403, { cookie: orgA, body: {} });
 await expectStatus("own comp codes list", "GET", "/events/1/comp-codes", 200, { cookie: orgA });
 await expectStatus("create club (admin only)", "POST", "/clubs", 403, { cookie: orgA, body: { name: "x", state: "UT", organizerName: "x", organizerEmail: "x@example.test" } });
+// Owner dashboard: platform-wide counts are for super admins and RM staff only.
+for (const [who, cookie] of [["organizer A", orgA], ["organizer B", orgB]]) {
+  await expectStatus(`${who} can't see platform numbers`, "GET", "/admin/platform-stats", 403, { cookie });
+  await expectStatus(`${who} can't see platform numbers (case/slash)`, "GET", "/Admin/Platform-Stats/", 403, { cookie });
+}
 const clubs = await call("GET", "/clubs", { cookie: orgA });
 check("club list shows only own club", Array.isArray(clubs.json) && clubs.json.every(c => c.id === 1000), JSON.stringify(clubs.json?.map?.(c => c.id)));
 await expectStatus("public view of other club results still ok", "GET", `/events/${otherEvent}/results`, 200, { cookie: orgA });
