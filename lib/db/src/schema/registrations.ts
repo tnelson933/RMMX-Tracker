@@ -1,6 +1,4 @@
 import { pgTable, serial, text, integer, numeric, timestamp, boolean, jsonb, index } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { eventsTable } from "./events";
 import type { PurchaseOption } from "./events";
 import { ridersTable } from "./riders";
@@ -62,6 +60,4 @@ export const registrationsTable = pgTable("registrations", {
   index("registrations_stripe_session_idx").on(table.stripeSessionId),
 ]);
 
-export const insertRegistrationSchema = createInsertSchema(registrationsTable).omit({ id: true, createdAt: true });
-export type InsertRegistration = z.infer<typeof insertRegistrationSchema>;
 export type Registration = typeof registrationsTable.$inferSelect;

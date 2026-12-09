@@ -1,6 +1,4 @@
 import { pgTable, serial, integer, text, timestamp, jsonb } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { clubsTable } from "./clubs";
 
 export interface ActiveTimingConfig {
@@ -25,6 +23,4 @@ export const readersTable = pgTable("readers", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const insertReaderSchema = createInsertSchema(readersTable).omit({ id: true, createdAt: true });
 export type Reader = typeof readersTable.$inferSelect;
-export type InsertReader = z.infer<typeof insertReaderSchema>;

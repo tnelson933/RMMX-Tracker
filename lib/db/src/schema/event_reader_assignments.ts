@@ -1,6 +1,4 @@
 import { pgTable, serial, integer, text, timestamp } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { eventsTable } from "./events";
 import { readersTable } from "./readers";
 import { motosTable } from "./motos";
@@ -27,6 +25,4 @@ export const eventReaderAssignmentsTable = pgTable("event_reader_assignments", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const insertEventReaderAssignmentSchema = createInsertSchema(eventReaderAssignmentsTable).omit({ id: true, createdAt: true });
 export type EventReaderAssignment = typeof eventReaderAssignmentsTable.$inferSelect;
-export type InsertEventReaderAssignment = z.infer<typeof insertEventReaderAssignmentSchema>;

@@ -1,6 +1,4 @@
 import { pgTable, serial, integer, boolean, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { eventsTable } from "./events";
 import { ridersTable } from "./riders";
 
@@ -24,6 +22,4 @@ export const checkinsTable = pgTable("checkins", {
   uniqueIndex("checkins_event_rider_class_uq").on(t.eventId, t.riderId, t.raceClass),
 ]);
 
-export const insertCheckinSchema = createInsertSchema(checkinsTable).omit({ id: true, createdAt: true });
-export type InsertCheckin = z.infer<typeof insertCheckinSchema>;
 export type Checkin = typeof checkinsTable.$inferSelect;

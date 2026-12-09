@@ -1,6 +1,4 @@
 import { pgTable, serial, integer, text, jsonb, timestamp } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { eventsTable } from "./events";
 
 export type TimeCheckTarget = { raceClass: string; durationMs: number; startTimeOfDay?: string | null };
@@ -14,6 +12,4 @@ export const enduroTimeChecksTable = pgTable("enduro_time_checks", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const insertEnduroTimeCheckSchema = createInsertSchema(enduroTimeChecksTable).omit({ id: true, createdAt: true });
 export type EnduroTimeCheck = typeof enduroTimeChecksTable.$inferSelect;
-export type InsertEnduroTimeCheck = z.infer<typeof insertEnduroTimeCheckSchema>;

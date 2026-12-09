@@ -1,6 +1,4 @@
 import { pgTable, serial, integer, text, jsonb, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { clubsTable } from "./clubs";
 import { pointsTablesTable } from "./points-tables";
 
@@ -30,6 +28,4 @@ export const seriesPointsTable = pgTable("series_points", {
   uniqueIndex("series_points_series_rider_class_uq").on(t.seriesId, t.riderId, t.raceClass),
 ]);
 
-export const insertSeriesSchema = createInsertSchema(seriesTable).omit({ id: true, createdAt: true });
-export type InsertSeries = z.infer<typeof insertSeriesSchema>;
 export type Series = typeof seriesTable.$inferSelect;

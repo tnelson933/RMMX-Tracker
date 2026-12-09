@@ -1,6 +1,4 @@
 import { pgTable, serial, integer, text, timestamp } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { ridersTable } from "./riders";
 import { eventsTable } from "./events";
 
@@ -13,6 +11,4 @@ export const rfidAssignmentsTable = pgTable("rfid_assignments", {
   assignedAt: timestamp("assigned_at").defaultNow().notNull(),
 });
 
-export const insertRfidAssignmentSchema = createInsertSchema(rfidAssignmentsTable).omit({ id: true, assignedAt: true });
-export type InsertRfidAssignment = z.infer<typeof insertRfidAssignmentSchema>;
 export type RfidAssignment = typeof rfidAssignmentsTable.$inferSelect;
