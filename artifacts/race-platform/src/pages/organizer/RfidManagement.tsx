@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TableRowsSkeleton } from "@/components/PageSkeleton";
 import { useListRfidTags, useAssignRfid, useListRiders, useListEvents, getListRfidTagsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -197,7 +198,7 @@ export default function RfidManagement() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={3} className="text-center py-16">Loading...</TableCell></TableRow>
+              <TableRowsSkeleton rows={6} cols={3} />
             ) : filteredTags.length > 0 ? (
               filteredTags.map((tag, i) => (
                 <TableRow key={i} className="hover:bg-muted/50 transition-colors">

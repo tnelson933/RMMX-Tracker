@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListRiderTransponders,
@@ -83,7 +84,7 @@ export function RiderTranspondersCard({ riderId }: { riderId: number }) {
           Every RM TrackR and RFID sticker this rider owns, e.g. one per bike. Any of them times the rider.
         </p>
         {isLoading ? (
-          <div className="text-sm text-muted-foreground">Loading…</div>
+          <ListSkeleton rows={2} />
         ) : isError ? (
           <div className="text-sm text-destructive">Couldn't load the transponders. Refresh the page.</div>
         ) : transponders.length === 0 ? (

@@ -2384,7 +2384,23 @@ export default function EventsList() {
             ))
           ) : (
             <div className="text-center p-12 bg-muted/50 rounded-lg">
-              <p className="text-muted-foreground font-medium">No events found matching this status.</p>
+              {searchQuery.trim() ? (
+                <>
+                  <p className="font-medium">No events match "{searchQuery.trim()}"</p>
+                  <Button variant="outline" size="sm" className="mt-4" onClick={() => setSearchQuery("")}>Clear search</Button>
+                </>
+              ) : filter === "upcoming" || filter === "all" ? (
+                <>
+                  <p className="font-medium">No {filter === "upcoming" ? "upcoming " : ""}events yet</p>
+                  <p className="text-sm text-muted-foreground mt-1">Create an event to open registration and run race day.</p>
+                  <Button size="sm" className="mt-4" onClick={() => setIsCreateOpen(true)}>Create event</Button>
+                </>
+              ) : (
+                <>
+                  <p className="font-medium">No events with this status</p>
+                  <Button variant="outline" size="sm" className="mt-4" onClick={() => setFilter("all")}>Show all events</Button>
+                </>
+              )}
             </div>
           )}
         </TabsContent>

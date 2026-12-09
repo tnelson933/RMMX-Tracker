@@ -70,7 +70,7 @@ export default function TransponderRentals() {
     },
     onError: (err: any, _vars, ctx) => {
       queryClient.setQueryData(queryKey, ctx?.previous);
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: "Couldn't update the rental", description: err.message || "Check your connection and try again.", variant: "destructive" });
     },
     onSuccess: (_data, { returned, regId }) => {
       const row = rentals.find(r => r.registrationId === regId);

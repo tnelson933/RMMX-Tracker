@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { StatusPanel } from "@/components/StatusPanel";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -184,7 +185,11 @@ export default function Dashboard() {
   };
 
   if (isLoading) return <PageSkeleton tiles={4} />;
-  if (!clubId) return <div className="p-8">No club associated with your account.</div>;
+  if (!clubId) return (
+    <StatusPanel role="status" title="No club linked yet">
+      Your account isn't attached to a club. Ask your club's admin to invite you, or contact RM Roost support.
+    </StatusPanel>
+  );
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-6">

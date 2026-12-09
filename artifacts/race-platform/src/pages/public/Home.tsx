@@ -265,7 +265,7 @@ const RESULTS_PREVIEW = 6;
 function CardSkeletons({ n }: { n: number }) {
   return (
     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4" role="status" aria-label="Loading">
-      {[...Array(n)].map((_, i) => <div key={i} className="h-40 bg-muted rounded-md animate-pulse" />)}
+      {[...Array(n)].map((_, i) => <div key={i} className="h-40 bg-muted rounded-md skeleton-shimmer" />)}
     </div>
   );
 }

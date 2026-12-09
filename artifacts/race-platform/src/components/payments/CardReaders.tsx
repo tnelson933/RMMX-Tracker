@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -145,7 +146,7 @@ export function CardReaders() {
         {isError ? (
           <p className="text-sm text-muted-foreground">Couldn't load your card readers. <button className="underline" onClick={() => refetch()}>Try again</button></p>
         ) : isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <ListSkeleton rows={2} />
         ) : readers.length === 0 ? (
           <p className="text-sm text-muted-foreground">No card readers added yet.</p>
         ) : (

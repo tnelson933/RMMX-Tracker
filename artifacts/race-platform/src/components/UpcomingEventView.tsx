@@ -79,8 +79,8 @@ export function UpcomingEventView({ eventId, motos, classStartTimes }: Props) {
   if (isLoading) {
     return (
       <div className="grid gap-6 md:grid-cols-3" aria-busy="true" aria-label="Loading event details">
-        <div className="md:col-span-2 h-72 rounded-[14px] bg-card border animate-pulse" />
-        <div className="h-72 rounded-[14px] bg-card border animate-pulse" />
+        <div className="md:col-span-2 h-72 rounded-[14px] bg-card border skeleton-shimmer" />
+        <div className="h-72 rounded-[14px] bg-card border skeleton-shimmer" />
       </div>
     );
   }

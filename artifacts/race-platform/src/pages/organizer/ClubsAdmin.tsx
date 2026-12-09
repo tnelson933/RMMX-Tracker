@@ -184,7 +184,7 @@ export default function ClubsAdmin() {
               toast({ title: "Club updated", description: `${data.name} has been updated.` });
             }
           },
-          onError: () => toast({ title: "Error", description: "Couldn't update club.", variant: "destructive" }),
+          onError: () => toast({ title: "Couldn't update club", description: "Check your connection and try again.", variant: "destructive" }),
         }
       );
     } else {
@@ -207,7 +207,7 @@ export default function ClubsAdmin() {
               toast({ title: "Club created", description: `${data.name} has been added.` });
             }
           },
-          onError: () => toast({ title: "Error", description: "Couldn't create club.", variant: "destructive" }),
+          onError: () => toast({ title: "Couldn't create club", description: "Check your connection and try again.", variant: "destructive" }),
         }
       );
     }
@@ -227,7 +227,7 @@ export default function ClubsAdmin() {
               : `${club.name} is active again.`,
           });
         },
-        onError: () => toast({ title: "Error", description: "Couldn't update club status.", variant: "destructive" }),
+        onError: () => toast({ title: "Couldn't update club status", description: "Check your connection and try again.", variant: "destructive" }),
         onSettled: () => setTogglingId(null),
       }
     );

@@ -34,9 +34,9 @@ export default function Leaderboard() {
   const [selectedState, setSelectedState] = useState<string>("");
   const [selectedSeriesId, setSelectedSeriesId] = useState<string>("");
 
-  const { data: states, isLoading: statesLoading } = useListSeriesStates();
+  const { data: states, isLoading: statesLoading, isError: statesError, refetch: refetchStates } = useListSeriesStates();
 
-  const { data: seriesList, isLoading: seriesLoading } = useListPublicSeries(
+  const { data: seriesList, isLoading: seriesLoading, isError: seriesError, refetch: refetchSeries } = useListPublicSeries(
     selectedState ? { state: selectedState } : undefined,
     { query: { enabled: true } as any },
   );
@@ -81,7 +81,12 @@ export default function Leaderboard() {
           </label>
         </div>
         {statesLoading ? (
-          <div className="h-11 w-64 bg-muted animate-pulse rounded-md" />
+          <div className="h-11 w-64 bg-muted skeleton-shimmer rounded-md" />
+        ) : statesError ? (
+          <p className="text-sm text-muted-foreground" role="alert">
+            Couldn't load series.{" "}
+            <button type="button" className="underline text-foreground" onClick={() => { void refetchStates(); }}>Try again</button>
+          </p>
         ) : !states?.length ? (
           <p className="text-sm text-muted-foreground">No series available yet.</p>
         ) : (
@@ -110,7 +115,12 @@ export default function Leaderboard() {
             </label>
           </div>
           {seriesLoading ? (
-            <div className="h-11 w-72 bg-muted animate-pulse rounded-md" />
+            <div className="h-11 w-72 bg-muted skeleton-shimmer rounded-md" />
+          ) : seriesError ? (
+            <p className="text-sm text-muted-foreground" role="alert">
+              Couldn't load series for {stateName(selectedState)}.{" "}
+              <button type="button" className="underline text-foreground" onClick={() => { void refetchSeries(); }}>Try again</button>
+            </p>
           ) : !seriesList?.length ? (
             <p className="text-sm text-muted-foreground">No series found in {stateName(selectedState)}.</p>
           ) : (
@@ -137,7 +147,7 @@ export default function Leaderboard() {
       {seriesId ? (
         standingsLoading ? (
           <div className="space-y-8">
-            <div className="h-8 w-48 bg-muted animate-pulse rounded-md mb-4" />
+            <div className="h-8 w-48 bg-muted skeleton-shimmer rounded-md mb-4" />
             <Card className="animate-pulse h-64" />
           </div>
         ) : classes.length > 0 ? (

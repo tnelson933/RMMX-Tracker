@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -214,7 +215,7 @@ export function RentalInventory() {
           Couldn't load rental units. <button className="underline" onClick={() => refetch()}>Try again</button>
         </div>
       ) : isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <ListSkeleton rows={2} />
       ) : units.length === 0 ? (
         <p className="text-sm text-muted-foreground">{canChangePool ? "No rental units yet. Add the transponder numbers above." : "No rental units yet. Rocky Mountain ATV/MC adds them to your pool."}</p>
       ) : (

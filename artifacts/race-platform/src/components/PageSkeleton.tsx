@@ -6,7 +6,7 @@
 import { cn } from "@/lib/utils";
 
 function Bar({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse motion-reduce:animate-none rounded-md bg-muted", className)} />;
+  return <div className={cn("skeleton-shimmer rounded-md bg-muted", className)} />;
 }
 
 /** Heading, a row of stat tiles and a list: the shape of most organizer pages. */

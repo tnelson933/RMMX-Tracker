@@ -771,7 +771,7 @@ export default function EventResults() {
           /* RACE DAY: live timing, video, announcer and race order first, results so far below */
           <>
             <div className="mb-10">
-              <Suspense fallback={<div className="h-72 rounded-[14px] bg-sidebar animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Loading live timing" />}>
+              <Suspense fallback={<div className="h-72 rounded-[14px] bg-sidebar skeleton-shimmer" aria-busy="true" aria-label="Loading live timing" />}>
                 <EventLiveSection eventId={eventId} motos={motos ?? []} isStreaming={isStreaming} />
               </Suspense>
             </div>
@@ -874,7 +874,7 @@ export default function EventResults() {
                   </h3>
                   {motosLoading ? (
                     <div className="space-y-3">
-                      {[...Array(4)].map((_, i) => <div key={i} className="h-14 bg-muted rounded-md animate-pulse" />)}
+                      {[...Array(4)].map((_, i) => <div key={i} className="h-14 bg-muted rounded-md skeleton-shimmer" />)}
                     </div>
                   ) : (
                     <div className="space-y-8">

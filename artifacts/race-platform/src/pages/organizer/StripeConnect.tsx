@@ -197,7 +197,7 @@ export default function StripeConnect() {
     onError: (err: Error) => {
       dashboardWindow.current?.close();
       dashboardWindow.current = null;
-      toast({ title: "Error", description: <LinkifiedStripeError message={err.message} />, variant: "destructive" });
+      toast({ title: "Couldn't open Stripe", description: <LinkifiedStripeError message={err.message} />, variant: "destructive" });
     },
   });
 

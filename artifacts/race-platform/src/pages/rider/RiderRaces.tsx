@@ -50,8 +50,8 @@ export default function RiderRaces() {
     return (
       <RiderLayout title="My Races">
         <div className="space-y-4">
-          <div className="h-11 w-64 bg-muted animate-pulse rounded-full" />
-          <div className="h-40 bg-muted animate-pulse rounded-2xl" />
+          <div className="h-11 w-64 bg-muted skeleton-shimmer rounded-full" />
+          <div className="h-40 bg-muted skeleton-shimmer rounded-2xl" />
         </div>
       </RiderLayout>
     );

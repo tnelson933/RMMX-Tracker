@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useParams, Link } from "wouter";
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors,
@@ -423,7 +424,7 @@ function CourseMapEditor({ eventId, track, onSaved }: { eventId: number; track?:
       </div>
     );
   }
-  if (!trackMode && (isLoading || !event)) return <div className="p-8">Loading course map…</div>;
+  if (!trackMode && (isLoading || !event)) return <PageSkeleton tiles={0} rows={6} />;
   const courseSource = (event as any)?.courseSource as "track" | "custom" | undefined;
 
   return (

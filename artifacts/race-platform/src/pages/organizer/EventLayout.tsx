@@ -1,4 +1,6 @@
 import { Switch, Route, Redirect, useRoute, useLocation } from "wouter";
+import { StatusPanel } from "@/components/StatusPanel";
+import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { Component, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useGetEvent } from "@workspace/api-client-react";
@@ -67,14 +69,30 @@ export default function EventLayout() {
   const [location] = useLocation();
   const eventId = parseInt(params?.eventId || "0");
   
-  const { data: event, isLoading } = useGetEvent(eventId, { query: { enabled: !!eventId } as any });
+  const { data: event, isLoading, error: eventError, refetch: refetchEvent, isFetching: eventFetching } = useGetEvent(eventId, { query: { enabled: !!eventId } as any });
   const { data: cancellationsData } = useListEventCancellations(eventId, { query: { enabled: !!eventId } as any });
   const unverifiedCount = cancellationsData?.unverifiedCount ?? 0;
   const tabRow = useRef<HTMLDivElement>(null);
   const tabBar = useSlidingTabBar(tabRow, location, !!event);
 
   if (isLoading) return <PageSkeleton />;
-  if (!event) return <div className="p-8">Event not found</div>;
+  if (!event) {
+    const missing = !eventError || (eventError as { status?: number }).status === 404;
+    return (
+      <StatusPanel
+        role="alert"
+        title={missing ? "We can't find this event" : "Couldn't load this event"}
+        actions={<>
+          {!missing && (
+            <Button disabled={eventFetching} onClick={() => { void refetchEvent(); }}>{eventFetching ? "Trying…" : "Try again"}</Button>
+          )}
+          <Link href="/events"><Button variant={missing ? "default" : "outline"} className="w-full sm:w-auto">All events</Button></Link>
+        </>}
+      >
+        {missing ? "It may have been deleted, or it belongs to another club." : "Check your connection and try again."}
+      </StatusPanel>
+    );
+  }
 
   const basePath = `/events/${eventId}`;
 

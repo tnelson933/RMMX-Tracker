@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StatusPanel } from "@/components/StatusPanel";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { useRoute, Link } from "wouter";
 import { useGetRider, useUpdateRider, useListDiscountCodes, getGetRiderQueryKey, getListRidersQueryKey, getListDiscountCodesQueryKey, useGetRiderDiscountCode, getGetRiderDiscountCodeQueryKey } from "@workspace/api-client-react";
@@ -981,7 +982,12 @@ export default function RiderDetail() {
       );
     }
   }
-  if (!rider) return <div className="p-8">Rider not found</div>;
+  if (!rider) return (
+    <StatusPanel role="alert" title="We can't find this rider"
+      actions={<Link href="/riders"><Button className="w-full sm:w-auto">All riders</Button></Link>}>
+      They may have been merged into another profile or removed.
+    </StatusPanel>
+  );
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6">

@@ -249,7 +249,7 @@ export function UpcomingNearMe() {
       {isPending ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-44 bg-muted rounded-md animate-pulse" />
+            <div key={i} className="h-44 bg-muted rounded-md skeleton-shimmer" />
           ))}
         </div>
       ) : filtered.length === 0 ? (

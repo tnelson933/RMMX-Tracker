@@ -320,7 +320,7 @@ export default function RiderPortal() {
 
           {isLoading ? (
             <div className="space-y-2.5">
-              {[1, 2].map(i => <div key={i} className="h-36 animate-pulse rounded-2xl bg-[#242424]" />)}
+              {[1, 2].map(i => <div key={i} className="h-36 skeleton-shimmer rounded-2xl bg-[#242424]" />)}
             </div>
           ) : isError ? (
             <div className="rounded-2xl border border-[#3A3A3A] bg-[#242424] p-8 text-center text-[15px] text-[#A8A8A8]">

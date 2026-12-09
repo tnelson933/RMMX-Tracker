@@ -53,7 +53,7 @@ export default function RacerProfile() {
       backLabel={data?.isManager ? "Rider page" : "Following"}
       eyebrow="Racer profile" title={data?.name}>
       {isLoading ? (
-        <div className="h-64 animate-pulse rounded-2xl bg-muted" />
+        <div className="h-64 skeleton-shimmer rounded-2xl bg-muted" />
       ) : error || !data ? (
         <div className="rounded-xl border border-[#3A3A3A] bg-[#242424] p-12 text-center">
           <AlertTriangle size={36} className="mx-auto mb-3 text-[#A8A8A8]" />
@@ -125,7 +125,7 @@ function FullHistory({ riderId, publicPage }: { riderId: number; publicPage: boo
     </label>
   );
   if (error) return <p className="text-sm text-[#A8A8A8]">{(error as Error).message}</p>;
-  if (isLoading || !data) return <div className="h-32 animate-pulse rounded-xl bg-[#242424]" />;
+  if (isLoading || !data) return <div className="h-32 skeleton-shimmer rounded-xl bg-[#242424]" />;
   const filtered = !!(filter.year || filter.raceClass || filter.track);
   return (
     <div className="space-y-3">

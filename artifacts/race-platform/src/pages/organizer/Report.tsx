@@ -1,4 +1,5 @@
 import { useRoute } from "wouter";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { OverallStandings } from "@/components/organizer/OverallStandings";
 import { ContingencyReport } from "@/components/organizer/ContingencyReport";
 import { AddonSalesSection, useAddonSales } from "@/components/organizer/AddonSales";
@@ -23,7 +24,7 @@ export default function Report() {
   const { data: addons } = useAddonSales(eventId);
   const loading = summaryLoading || reportLoading;
 
-  if (loading) return <div className="p-8">Loading report data...</div>;
+  if (loading) return <PageSkeleton tiles={4} rows={6} />;
 
   const loadError = ((reportError || summaryError) as Error | null)?.message ?? null;
 

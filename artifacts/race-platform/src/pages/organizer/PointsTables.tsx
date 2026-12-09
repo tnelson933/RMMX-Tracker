@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { AMA_POINTS } from "@workspace/race-day-engine/overall-order";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -1424,7 +1425,7 @@ export default function PointsTables() {
       {isError ? (
         <div className="text-center py-16 text-muted-foreground">Couldn't load points tables. Check your connection and refresh.</div>
       ) : isLoading ? (
-        <div className="text-center py-16 text-muted-foreground">Loading...</div>
+        <ListSkeleton rows={4} rowClassName="h-32" />
       ) : (
         <div className="space-y-8">
           <section>

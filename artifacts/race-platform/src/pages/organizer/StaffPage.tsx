@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { useListTeamMembers, useCreateTeamMember, useUpdateTeamMember, useDeleteTeamMember } from "@workspace/api-client-react";
 import type { TeamMember } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -178,7 +179,7 @@ export default function StaffPage() {
             }
           },
           onError: (err: any) => {
-            toast({ title: "Error", description: err?.data?.error ?? err?.message ?? "Couldn't create staff member", variant: "destructive" });
+            toast({ title: "Couldn't create staff member", description: err?.data?.error ?? err?.message ?? "Check your connection and try again.", variant: "destructive" });
           },
         }
       );
@@ -197,7 +198,7 @@ export default function StaffPage() {
             }
           },
           onError: (err: any) => {
-            toast({ title: "Error", description: err?.data?.error ?? err?.message ?? "Couldn't update staff member", variant: "destructive" });
+            toast({ title: "Couldn't update staff member", description: err?.data?.error ?? err?.message ?? "Check your connection and try again.", variant: "destructive" });
           },
         }
       );
@@ -214,7 +215,7 @@ export default function StaffPage() {
           toast({ title: "Staff member removed" });
         },
         onError: (err: any) => {
-          toast({ title: "Error", description: err?.data?.error ?? err?.message ?? "Couldn't remove staff member", variant: "destructive" });
+          toast({ title: "Couldn't remove staff member", description: err?.data?.error ?? err?.message ?? "Check your connection and try again.", variant: "destructive" });
         },
       }
     );
@@ -280,7 +281,7 @@ export default function StaffPage() {
         )}
 
         {isLoading ? (
-          <div className="text-center py-10 text-muted-foreground">Loading…</div>
+          <ListSkeleton rows={4} />
         ) : members.length === 0 ? (
           <div className="text-center py-10 rounded-xl border-2 border-dashed">
             <UsersRound size={36} className="mx-auto mb-3 text-muted-foreground/40" />
@@ -339,7 +340,7 @@ export default function StaffPage() {
                               }
                             },
                             onError: (err: any) => {
-                              toast({ title: "Error", description: err?.data?.error ?? err?.message ?? "Couldn't resend invite", variant: "destructive" });
+                              toast({ title: "Couldn't resend invite", description: err?.data?.error ?? err?.message ?? "Check your connection and try again.", variant: "destructive" });
                             },
                           }
                         );

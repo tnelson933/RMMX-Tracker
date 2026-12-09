@@ -900,7 +900,7 @@ function EventPracticePanel({
     return (
       <div className="space-y-3">
         {[1, 2].map(i => (
-          <div key={i} className="h-32 bg-muted animate-pulse rounded-xl" />
+          <div key={i} className="h-32 bg-muted skeleton-shimmer rounded-xl" />
         ))}
       </div>
     );
@@ -1426,7 +1426,7 @@ function NearMeTab({ riderEmail }: { riderEmail?: string | null }) {
   if (isLoading) {
     return (
       <div className="space-y-3">
-        {[1, 2, 3].map(i => <div key={i} className="h-28 bg-muted animate-pulse rounded-xl" />)}
+        {[1, 2, 3].map(i => <div key={i} className="h-28 bg-muted skeleton-shimmer rounded-xl" />)}
       </div>
     );
   }
@@ -2491,9 +2491,9 @@ export default function RiderHistory({ riderId: riderIdProp, riderSwitcher }: { 
       {riderSwitcher && <div className="mb-5">{riderSwitcher}</div>}
       {isLoading ? (
         <div className="space-y-4">
-          <div className="h-24 bg-muted animate-pulse rounded-xl" />
+          <div className="h-24 bg-muted skeleton-shimmer rounded-xl" />
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-40 bg-muted animate-pulse rounded-xl" />
+            <div key={i} className="h-40 bg-muted skeleton-shimmer rounded-xl" />
           ))}
         </div>
       ) : error ? (
@@ -2601,7 +2601,7 @@ export default function RiderHistory({ riderId: riderIdProp, riderSwitcher }: { 
             <div>
               {scheduleLoading ? (
                 <div className="space-y-4">
-                  {[1, 2].map(i => <div key={i} className="h-40 bg-muted animate-pulse rounded-xl" />)}
+                  {[1, 2].map(i => <div key={i} className="h-40 bg-muted skeleton-shimmer rounded-xl" />)}
                 </div>
               ) : todayEvents.length === 0 ? (
                 <Card>
@@ -2631,7 +2631,7 @@ export default function RiderHistory({ riderId: riderIdProp, riderSwitcher }: { 
             <div>
               {scheduleLoading ? (
                 <div className="space-y-4">
-                  {[1, 2].map(i => <div key={i} className="h-40 bg-muted animate-pulse rounded-xl" />)}
+                  {[1, 2].map(i => <div key={i} className="h-40 bg-muted skeleton-shimmer rounded-xl" />)}
                 </div>
               ) : upcomingEvents.length === 0 ? (
                 <Card>
@@ -2816,7 +2816,7 @@ export default function RiderHistory({ riderId: riderIdProp, riderSwitcher }: { 
                 practiceLoading ? (
                   <div className="space-y-3">
                     {[1, 2].map(i => (
-                      <div key={i} className="h-24 bg-muted animate-pulse rounded-xl" />
+                      <div key={i} className="h-24 bg-muted skeleton-shimmer rounded-xl" />
                     ))}
                   </div>
                 ) : practiceSessions.length === 0 ? (

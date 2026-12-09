@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { RENTAL_UNITS_KEY, useRentalUnits } from "@/components/organizer/RentalInventory";
-import { useParams } from "wouter";
+import { Link, useParams } from "wouter";
 import { useGetEvent, useListCheckins, useGetRaceDaySummary, useCheckinRider, useAssignRfid, useUpdateRegistration } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -808,7 +809,7 @@ export default function Checkin() {
     return allCheckins.some(c => c.riderId !== riderId && c.registrationBib != null && String(c.registrationBib) === v);
   };
 
-  if (eventLoading || checkinsOfflineLoading) return <div className="p-8">Loading...</div>;
+  if (eventLoading || checkinsOfflineLoading) return <PageSkeleton tiles={0} rows={8} />;
 
   return (
     <>
@@ -1329,7 +1330,13 @@ export default function Checkin() {
             {filteredCheckins.length === 0 && allCheckins.length === 0 && (
               <div className="col-span-full py-12 text-center text-muted-foreground">
                 <Search size={40} className="mx-auto mb-3 opacity-20" />
-                <p className="text-base font-medium">No registrations found for this event.</p>
+                <p className="text-base font-medium text-foreground">No registrations yet</p>
+                <p className="text-sm mt-1">Riders show up here as soon as they register.</p>
+                {!isDesktop && (
+                  <Link href={`/events/${eventId}/registrations`}>
+                    <Button variant="outline" size="sm" className="mt-4">Go to Registrations</Button>
+                  </Link>
+                )}
                 {isDesktop && (
                   <p className="text-sm mt-1 opacity-70">
                     If riders registered via the web portal, tap the&nbsp;
@@ -1341,7 +1348,8 @@ export default function Checkin() {
             {filteredCheckins.length === 0 && allCheckins.length > 0 && (
               <div className="col-span-full py-12 text-center text-muted-foreground">
                 <Search size={40} className="mx-auto mb-3 opacity-20" />
-                <p className="text-base font-medium">No riders found matching your search or filter.</p>
+                <p className="text-base font-medium text-foreground">No riders match this search or filter</p>
+                <Button variant="outline" size="sm" className="mt-4" onClick={() => { setSearch(""); setStatusFilter("all"); }}>Clear search and filter</Button>
               </div>
             )}
           </div>

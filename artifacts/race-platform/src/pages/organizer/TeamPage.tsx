@@ -375,7 +375,7 @@ export default function TeamPage() {
           toast({ title: "Saved", description: "Rider acknowledgement form saved." });
         },
         onError: (err: any) => {
-          toast({ title: "Error", description: err?.data?.error ?? "Couldn't save", variant: "destructive" });
+          toast({ title: "Couldn't save the form", description: err?.data?.error ?? "Check your connection and try again.", variant: "destructive" });
         },
         onSettled: () => setAckSaving(false),
       }
@@ -445,7 +445,7 @@ export default function TeamPage() {
       {
         onError: (err: any) => {
           setClasses(classes);
-          toast({ title: "Error", description: err?.data?.error ?? "Couldn't save", variant: "destructive" });
+          toast({ title: "Couldn't add class", description: err?.data?.error ?? "Check your connection and try again.", variant: "destructive" });
         },
       }
     );
@@ -462,7 +462,7 @@ export default function TeamPage() {
       {
         onError: (err: any) => {
           setClasses(classes);
-          toast({ title: "Error", description: err?.data?.error ?? "Couldn't save", variant: "destructive" });
+          toast({ title: "Couldn't remove class", description: err?.data?.error ?? "Check your connection and try again.", variant: "destructive" });
         },
       }
     );
@@ -484,7 +484,7 @@ export default function TeamPage() {
         onSuccess: () => toast({ title: "Class saved" }),
         onError: (err: any) => {
           setClasses(classes);
-          toast({ title: "Error", description: err?.data?.error ?? "Couldn't save", variant: "destructive" });
+          toast({ title: "Couldn't save class", description: err?.data?.error ?? "Check your connection and try again.", variant: "destructive" });
         },
       }
     );
@@ -510,7 +510,7 @@ export default function TeamPage() {
         },
         onError: (err: any) => {
           setBrands(brands);
-          toast({ title: "Error", description: err?.data?.error ?? "Couldn't save", variant: "destructive" });
+          toast({ title: "Couldn't add brand", description: err?.data?.error ?? "Check your connection and try again.", variant: "destructive" });
         },
       }
     );
@@ -529,7 +529,7 @@ export default function TeamPage() {
         },
         onError: (err: any) => {
           setBrands(brands);
-          toast({ title: "Error", description: err?.data?.error ?? "Couldn't save", variant: "destructive" });
+          toast({ title: "Couldn't remove brand", description: err?.data?.error ?? "Check your connection and try again.", variant: "destructive" });
         },
       }
     );

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListDiscountCategories,
@@ -164,7 +165,7 @@ function DiscountCodeCategories() {
         </div>
 
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <ListSkeleton rows={3} />
         ) : categories.length === 0 ? (
           <p className="text-sm text-muted-foreground">No categories yet.</p>
         ) : (
@@ -460,7 +461,7 @@ function DiscountCodesTable() {
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <ListSkeleton rows={3} />
         ) : codes.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground">
             <Tag size={32} className="mx-auto mb-3 opacity-30" />
@@ -917,7 +918,7 @@ function UsageHistoryPanel({ code }: { code: DiscountCode }) {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground py-4 text-center">Loading…</p>
+        <ListSkeleton rows={3} />
       ) : entries.length === 0 ? (
         <div className="py-10 text-center text-muted-foreground">
           <History size={28} className="mx-auto mb-2 opacity-30" />

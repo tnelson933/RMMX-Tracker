@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Wifi, Trash2, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -78,7 +79,7 @@ export function RiderTranspondersCard({ riderId }: { riderId: number }) {
         </p>
       </div>
 
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {isLoading && <ListSkeleton rows={2} />}
       {isError && <p className="text-sm text-destructive">Couldn't load your transponders. Refresh the page.</p>}
       {!isLoading && !isError && transponders.length === 0 && (
         <p className="text-sm text-muted-foreground italic">None on file yet. Add the number printed on your RM TrackR below.</p>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,7 +98,7 @@ export function SellItemsManager() {
       {isError ? (
         <p className="text-sm text-muted-foreground">Couldn't load your items. <button className="underline" onClick={() => refetch()}>Try again</button></p>
       ) : isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <ListSkeleton rows={2} />
       ) : (
         <div className="space-y-2">
           {items.map(item => (

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { StatusPanel } from "@/components/StatusPanel";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { AdvancedSection } from "@/components/organizer/AdvancedSection";
 import { useRoute, useLocation } from "wouter";
@@ -700,7 +701,7 @@ export default function EventDetail() {
   };
 
   if (isLoading) return <PageSkeleton />;
-  if (!event) return <div className="p-8">Event not found</div>;
+  if (!event) return <StatusPanel role="alert" title="We can't find this event">It may have been deleted, or it belongs to another club.</StatusPanel>;
 
   const limits = (event.raceClassLimits ?? {}) as Record<string, number | null>;
 

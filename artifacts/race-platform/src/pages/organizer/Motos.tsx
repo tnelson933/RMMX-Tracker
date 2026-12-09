@@ -1,4 +1,5 @@
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
+import { ListSkeleton } from "@/components/PageSkeleton";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { isQualifyingRace } from "@workspace/race-day-engine/lineups";
 import { DEFAULT_LINEUP_SOURCE, LineupOptions, lineupSourceBody, type LineupSourceValue } from "@/components/organizer/LineupOptions";
@@ -997,7 +998,7 @@ function LapTimesDialog({ target, onClose }: { target: LapEditTarget; onClose: (
         </DialogHeader>
 
         {loading ? (
-          <div className="py-10 text-center text-sm text-muted-foreground animate-pulse">Loading…</div>
+          <ListSkeleton rows={4} />
         ) : (
           <div className="space-y-3">
             {laps.length === 0 && (

@@ -15,7 +15,7 @@ const SEG_COLOR: Record<string, string> = { wins: CHART.best, podiums: CHART.you
 
 export function CareerStatsPanel({ riderId }: { riderId: number }) {
   const { data, isLoading, error } = useQuery({ queryKey: ["rider-career", riderId], queryFn: () => riderApi.careerStats(riderId) });
-  if (isLoading) return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
+  if (isLoading) return <div className="h-40 skeleton-shimmer rounded-xl bg-muted" />;
   if (error) return <p className="text-sm text-destructive">{(error as Error).message}</p>;
   const stats = data?.stats;
   if (!stats || stats.starts === 0) {

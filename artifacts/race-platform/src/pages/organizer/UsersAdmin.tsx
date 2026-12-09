@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TableRowsSkeleton } from "@/components/PageSkeleton";
 import { useListUsers, useCreateUser, useDeleteUser, useResendUserInvite, getListUsersQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -215,7 +216,7 @@ export default function UsersAdmin() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-16">Loading...</TableCell></TableRow>
+              <TableRowsSkeleton rows={6} cols={6} />
             ) : users.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-16 text-muted-foreground">

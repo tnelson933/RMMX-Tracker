@@ -560,7 +560,17 @@ export default function RidersList() {
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-16 text-muted-foreground">
                     <Users size={48} className="mx-auto opacity-20 mb-4" />
-                    <p className="text-lg font-medium">No riders found</p>
+                    {search.trim() ? (
+                      <>
+                        <p className="text-lg font-medium text-foreground">No riders match "{search.trim()}"</p>
+                        <Button variant="outline" size="sm" className="mt-4" onClick={() => setSearch("")}>Clear search</Button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-lg font-medium text-foreground">No riders yet</p>
+                        <p className="text-sm mt-1">Riders are added when they register for one of your events.</p>
+                      </>
+                    )}
                   </TableCell>
                 </TableRow>
               )}

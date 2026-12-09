@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { TableRowsSkeleton } from "@/components/PageSkeleton";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { useRoute } from "wouter";
 import { useForm } from "react-hook-form";
@@ -1862,7 +1863,7 @@ export default function Registrations() {
             </TableHeader>
             <TableBody>
               {registrationsOfflineLoading ? (
-                <TableRow><TableCell colSpan={8} className="text-center py-8">Loading...</TableCell></TableRow>
+                <TableRowsSkeleton rows={8} cols={8} />
               ) : sortedRegs.length > 0 ? (
                 sortedRegs.map(reg => {
                   const suggested = suggestions.get(reg.id);
@@ -2114,7 +2115,22 @@ export default function Registrations() {
                   );
                 })
               ) : (
-                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">No registrations found.</TableCell></TableRow>
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-12">
+                    {search.trim() ? (
+                      <>
+                        <p className="font-medium">No entries match "{search.trim()}"</p>
+                        <p className="text-sm text-muted-foreground mt-1">Search by rider name or number.</p>
+                        <Button variant="outline" size="sm" className="mt-4" onClick={() => setSearch("")}>Clear search</Button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-medium">No registrations yet</p>
+                        <p className="text-sm text-muted-foreground mt-1">Riders who sign up online appear here. Add a walk-up rider with Add Registration.</p>
+                      </>
+                    )}
+                  </TableCell>
+                </TableRow>
               )}
             </TableBody>
           </Table>

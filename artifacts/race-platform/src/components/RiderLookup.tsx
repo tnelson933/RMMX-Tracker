@@ -87,7 +87,7 @@ export function RiderLookupHost() {
             ) : null}
           </div>
         ) : (
-          <div className="h-24 animate-pulse rounded-lg bg-[#2E2E2E]" />
+          <div className="h-24 skeleton-shimmer rounded-lg bg-[#2E2E2E]" />
         )}
       </DialogContent>
     </Dialog>

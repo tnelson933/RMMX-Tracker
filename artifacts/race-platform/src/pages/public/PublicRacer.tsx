@@ -24,7 +24,7 @@ export default function PublicRacer() {
     <div className="bg-[#161616]">
       <div className="container mx-auto max-w-3xl px-4 py-8">
         {isLoading ? (
-          <div className="h-64 animate-pulse rounded-2xl bg-[#242424]" />
+          <div className="h-64 skeleton-shimmer rounded-2xl bg-[#242424]" />
         ) : error || !data ? (
           <div className="rounded-xl border border-[#3A3A3A] bg-[#242424] p-10 text-center">
             <Lock size={32} className="mx-auto mb-3 text-[#A8A8A8]" aria-hidden />
