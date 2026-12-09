@@ -1,4 +1,4 @@
-import { getStripeSync, getUncachableStripeClient } from "./stripeClient";
+import { getUncachableStripeClient } from "./stripeClient";
 import { logger } from "../logger";
 import { isRegistrationIntent, paymentIntentAsPaid, registrationClubStripe, type PaidLike } from "../stripePayments";
 import { confirmRegistrationSession, confirmAddonSession } from "../../services/registrations/payments";
@@ -10,18 +10,21 @@ export class WebhookHandlers {
     if (!Buffer.isBuffer(payload)) {
       throw new Error("Webhook payload must be a Buffer. Ensure webhook route is registered before express.json().");
     }
-    const sync = await getStripeSync();
-    // Verifies the signature (throws if it doesn't match) and syncs Stripe data.
-    await sync.processWebhook(payload, signature);
+    // The platform endpoint's signing secret, from the Stripe dashboard. This
+    // replaced stripe-replit-sync (owner 2026-12-09), which also copied Stripe
+    // data into a "stripe" schema nothing reads. Throws on a bad signature.
+    const secret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!secret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
+    const stripe = await getUncachableStripeClient();
+    const event = stripe.webhooks.constructEvent(payload, signature, secret);
 
     // A finished checkout pays for registrations even if the rider never got
     // back to the success page (closed the tab, lost signal).
     try {
-      const event = JSON.parse(payload.toString("utf8")) as { type?: string; data?: { object?: { id?: string; object?: string } } };
-      const sessionId = event.data?.object?.id;
+      const object = event.data.object as { id?: string; object?: string };
+      const sessionId = object?.id;
       // Card-reader payments (Stripe Terminal) arrive as PaymentIntents.
-      if (event.type === "payment_intent.succeeded" && sessionId && event.data?.object?.object === "payment_intent") {
-        const stripe = await getUncachableStripeClient();
+      if (event.type === "payment_intent.succeeded" && sessionId && object.object === "payment_intent") {
         const pi = paymentIntentAsPaid(await stripe.paymentIntents.retrieve(sessionId));
         if (isRegistrationIntent(pi)) {
           const confirmed = await confirmRegistrationSession(pi);
@@ -29,9 +32,8 @@ export class WebhookHandlers {
           if (await confirmAddonSession(pi)) logger.info({ paymentIntentId: sessionId }, "Check-in add-on paid on card reader (Stripe webhook)");
         }
       }
-      if (event.type && PAID_CHECKOUT_EVENTS.has(event.type) && sessionId && event.data?.object?.object === "checkout.session") {
+      if (PAID_CHECKOUT_EVENTS.has(event.type) && sessionId && object.object === "checkout.session") {
         // Re-read the session from Stripe rather than trusting the payload.
-        const stripe = await getUncachableStripeClient();
         const session = await stripe.checkout.sessions.retrieve(sessionId);
         const confirmed = await confirmRegistrationSession(session);
         if (confirmed.length) logger.info({ sessionId, entries: confirmed.length }, "Registration paid (Stripe webhook)");

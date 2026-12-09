@@ -1,5 +1,4 @@
 import Stripe from "stripe";
-import { StripeSync } from "stripe-replit-sync";
 
 async function getCredentials(): Promise<{ publishableKey: string; secretKey: string }> {
   const configuredSecretKey = process.env.STRIPE_SECRET_KEY ?? process.env.Stripe_secret_key;
@@ -58,18 +57,4 @@ export async function getStripePublishableKey(): Promise<string> {
 export async function getUncachableStripeClient(): Promise<Stripe> {
   const { secretKey } = await getCredentials();
   return new Stripe(secretKey, { apiVersion: "2025-08-27.basil" as any });
-}
-
-/** Returns a fresh StripeSync instance. */
-export async function getStripeSync(): Promise<StripeSync> {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error("DATABASE_URL required");
-  const { secretKey } = await getCredentials();
-  return new StripeSync({
-    poolConfig: { connectionString: databaseUrl },
-    stripeSecretKey: secretKey,
-    // On Replit the managed webhook secret lives in the sync schema; elsewhere
-    // supply the endpoint's signing secret from the Stripe dashboard.
-    stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || undefined,
-  });
 }
