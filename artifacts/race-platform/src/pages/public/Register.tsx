@@ -1310,14 +1310,15 @@ export default function Register() {
     return (
       <div className="flex items-center justify-center px-4 py-16">
         <div className="max-w-md w-full text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto">
+          {/* Success moment (rare, earned): the check springs in, then the rest rises in. */}
+          <div className="success-pop w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto">
             <CheckCircle2 size={40} className="text-green-600" />
           </div>
-          <div>
+          <div className="rise-in" style={{ animationDelay: "140ms" }}>
             <h2 className="text-3xl font-heading font-bold uppercase tracking-tight">You're Registered!</h2>
             <p className="text-muted-foreground mt-2">Your spot is confirmed. See you at the track.</p>
           </div>
-          <Card>
+          <Card className="rise-in" style={{ animationDelay: "220ms" }}>
             <CardContent className="p-6 space-y-3 text-left">
               <div className="flex justify-between">
                 <span className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Rider</span>
@@ -1347,8 +1348,10 @@ export default function Register() {
               )}
             </CardContent>
           </Card>
-          <GetTheAppCard />
-          <Link href="/"><Button variant="outline" className="w-full font-heading uppercase">Back to Home</Button></Link>
+          <div className="rise-in space-y-6" style={{ animationDelay: "290ms" }}>
+            <GetTheAppCard />
+            <Link href="/"><Button variant="outline" className="w-full font-heading uppercase">Back to Home</Button></Link>
+          </div>
         </div>
         <GetTheAppDialog open={appPromoOpen} onOpenChange={setAppPromoOpen} />
       </div>

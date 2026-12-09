@@ -142,12 +142,12 @@ export default function Organizers() {
         <div className="max-w-2xl mx-auto rounded-[12px] border-2 border-[#ECECEC] bg-white p-5 sm:p-8">
           {sent ? (
             <div className="text-center py-6" role="status">
-              <CheckCircle2 className="mx-auto text-[#2E7D32]" size={48} aria-hidden />
-              <h2 id="org-form" className="font-heading font-extrabold uppercase text-[26px] text-[#242424] mt-3">Thanks, we got it</h2>
-              <p className="text-[#333] mt-2">
+              <CheckCircle2 className="success-pop mx-auto text-[#2E7D32]" size={48} aria-hidden />
+              <h2 id="org-form" className="rise-in font-heading font-extrabold uppercase text-[26px] text-[#242424] mt-3" style={{ animationDelay: "140ms" }}>Thanks, we got it</h2>
+              <p className="rise-in text-[#333] mt-2" style={{ animationDelay: "200ms" }}>
                 Someone from RM Roost will reach out soon at <strong>{form.email.trim()}</strong> to talk about the software and timing hardware for {form.clubName.trim()}.
               </p>
-              <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
+              <div className="rise-in mt-6 flex flex-col sm:flex-row justify-center gap-3" style={{ animationDelay: "260ms" }}>
                 <Link href="/hardware"><Button variant="outline" className="w-full sm:w-auto">How the hardware works</Button></Link>
                 <Link href="/"><Button className="w-full sm:w-auto">Back to home</Button></Link>
               </div>

@@ -479,6 +479,26 @@
   }
 }
 
+/* Success moments (rare, so they may delight): a check that springs in and
+   content that rises in behind it. Both start visible-ish (scale 0.6 / 8px),
+   never from nothing, and are skipped entirely with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .success-pop {
+    animation: success-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .rise-in {
+    animation: rise-in 360ms var(--ease-out) both;
+  }
+}
+@keyframes success-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* Skeletons: a soft light sweep instead of a blinking pulse; still with reduced motion. */
 .skeleton-shimmer {
   position: relative;
