@@ -7,7 +7,6 @@ import {
   RequestUploadUrlResponse,
 } from "@workspace/api-zod";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
-import { ObjectPermission } from "../lib/objectAcl";
 
 import { UPLOADS_DIR, cloudStorageEnabled, saveUpload } from "../lib/uploadStore";
 /** Upload types accepted by POST /storage/uploads/file (and served inline). */
