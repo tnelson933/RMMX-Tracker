@@ -86,6 +86,8 @@ export default defineConfig(async ({ command }) => {
 
   return {
   base: basePath,
+  // ES module workers, so the background remover's worker can load code on demand.
+  worker: { format: "es" },
   plugins: [
     react(),
     tailwindcss(),

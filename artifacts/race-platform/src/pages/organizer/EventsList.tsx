@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
+import { removeImageBackground } from "@/lib/removeBackground";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { useAuth } from "@/contexts/AuthContext";
 import { RM_TRACKR_OPTION_ID, RM_TRACKR_NAME, RM_TRACKR_PRICE } from "@/lib/rmTrackr";
@@ -738,8 +739,7 @@ export default function EventsList() {
         setCreateImgState("processing");
         let cleanBlob: Blob = pendingImageFile;
         if (removeBgOnCreate) {
-          const { removeBackground } = await import("@imgly/background-removal");
-          cleanBlob = await removeBackground(pendingImageFile);
+          cleanBlob = await removeImageBackground(pendingImageFile);
         }
         setCreateImgState("uploading");
         // Background removal always yields a PNG; otherwise keep the file's own type.

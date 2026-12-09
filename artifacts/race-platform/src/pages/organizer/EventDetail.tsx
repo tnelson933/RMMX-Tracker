@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { removeImageBackground } from "@/lib/removeBackground";
 import { StatusPanel } from "@/components/StatusPanel";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { AdvancedSection } from "@/components/organizer/AdvancedSection";
@@ -286,8 +287,7 @@ export default function EventDetail() {
     let blob: Blob = file;
     if (removeBg) {
       try {
-        const { removeBackground } = await import("@imgly/background-removal");
-        blob = await removeBackground(file);
+        blob = await removeImageBackground(file);
       } catch {
         blob = file;
       }
