@@ -2321,7 +2321,13 @@ router.post("/clubs/:clubId/sync-pull", async (req, res) => {
           .where(inArray(ridersTable.id, regRiderIds))
       : [];
 
-  const riders = ridersWithEmail;
+  // A staff member's Offline Mode laptop gets phone and emergency contact (race-day
+  // needs) but not date of birth or street address (owner decision 2026-12-09,
+  // audit S-9). They are sent as null rather than left out, so copies an older
+  // pull left on a staff laptop are cleared; a push never sends them back.
+  const riders = canReceivePasswordHashes(user)
+    ? ridersWithEmail
+    : ridersWithEmail.map((r) => ({ ...r, dateOfBirth: null, streetAddress: null }));
   // Every transponder these riders own (several RM TrackRs / stickers per rider),
   // so the offline server times any of them. The desktop replaces each pulled
   // rider's list with this one unless it has an unpushed edit of its own.
