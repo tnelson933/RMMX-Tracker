@@ -518,7 +518,7 @@ function App() {
       <AuthProvider>
         <RiderAuthProvider>
           <BroadcastProvider>
-            <TooltipProvider>
+            <TooltipProvider delayDuration={400} skipDelayDuration={400}>
               <DesktopSyncWatcher />
               <OptionalLazy>
                 <OfflineBanner />
