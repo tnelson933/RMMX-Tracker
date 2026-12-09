@@ -82,11 +82,9 @@ const regs = await call("GET", "/events/1/registrations", { cookie: orgA });
 const lookupEmail = (Array.isArray(regs.json) ? regs.json : []).find(r => r.email)?.email;
 if (lookupEmail) {
   const anon = await call("GET", `/public/riders/lookup?email=${encodeURIComponent(lookupEmail)}`);
-  const r = anon.json?.riders?.[0] ?? {};
-  check("anon lookup finds rider", anon.json?.found === true, JSON.stringify(anon.json).slice(0, 120));
-  check("anon lookup hides phone/DOB/address/emergency",
-    ["phone", "dateOfBirth", "emergencyContact", "emergencyPhone", "streetAddress", "city", "zip"].every(k => !r[k]),
-    Object.keys(r).filter(k => r[k]).join(","));
+  // Since 2026-11-20 a signed-out caller learns nothing, not even whether the email has a profile.
+  check("anon lookup reveals nothing", anon.status === 200 && anon.json?.found === false && (anon.json?.riders ?? []).length === 0,
+    JSON.stringify(anon.json).slice(0, 120));
   const org = await call("GET", `/public/riders/lookup?email=${encodeURIComponent(lookupEmail)}`, { cookie: orgA });
   check("organizer lookup still returns full profile", org.json?.found === true);
 } else {

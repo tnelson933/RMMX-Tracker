@@ -1,7 +1,7 @@
 // Live feeds: who is connected to each moto's leaderboard SSE, its announcer
 // SSE and each event's RMonitor bridge feed, and broadcasting to them. One set
 // of registries per process. Moved from routes/timing.ts (Phase F).
-import type { Request, Response } from "express";
+import type { Response } from "express";
 
 // ── SSE registry: motoId → connected Response objects ─────────────────────────
 export const sseClients = new Map<number, Set<Response>>();

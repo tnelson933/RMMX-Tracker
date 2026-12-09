@@ -3,6 +3,10 @@ import { motosTable } from "@workspace/db/schema";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { flagTimeFor } from "@workspace/race-day-engine/lap-scoring";
 import { logger } from "./logger";
+import { buildLeaderboard } from "../services/timing/leaderboard";
+import { publishTimingSnapshot } from "../services/timing/announcer";
+import { completeMotoNow, completeTimedMotoIfFinished } from "../services/timing/crossings";
+import { withMotoLock } from "../services/timing/motoLock";
 
 /**
  * The race clock for timed motos runs on the server, not in an organizer's
@@ -29,7 +33,6 @@ export async function tickRaceClock(nowMs = Date.now()): Promise<void> {
   } catch (err) {
     logger.warn({ err: err instanceof Error ? err.message : String(err) }, "Race clock: practice countdown check failed");
   }
-  const { buildLeaderboard, publishTimingSnapshot, completeMotoNow, completeTimedMotoIfFinished, withMotoLock } = await import("../routes/timing");
   const motos = await db.select().from(motosTable).where(and(
     eq(motosTable.status, "in_progress"),
     isNotNull(motosTable.timeLimitMs),

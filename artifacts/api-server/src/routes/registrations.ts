@@ -250,8 +250,8 @@ router.post("/events/:eventId/registrations", async (req, res) => {
   const {
     riderId, raceClass, bibNumber, bikeBrand, bikeModel, bikeYear, clubIdNumber,
     // Full on-site rider info (alternative to riderId)
-    firstName, lastName, email, phone, dateOfBirth, emergencyContact, emergencyPhone,
-    streetAddress, city, homeState, zip, amaNumber, sponsors,
+    // (phone, DOB, address and emergency contact are read by submittedRiderProfile)
+    firstName, lastName, email, amaNumber, sponsors,
     // Active transponder fields (legacy API property retained for compatibility)
     rentTransponder, myLapsTransponderNumber,
     // Purchase options
