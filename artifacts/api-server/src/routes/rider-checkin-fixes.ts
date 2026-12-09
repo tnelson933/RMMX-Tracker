@@ -18,7 +18,7 @@ import { requireRiderAuth, TIMING_NUMBER_LOCKED } from "./rider-portal";
 import { canManageRider } from "../lib/riderAccess";
 import { resolvePurchaseOptions } from "../lib/purchaseOptions";
 import { quoteRegistration, toCents } from "@workspace/pricing/quote";
-import { getUncachableStripeClient } from "../stripeClient";
+import { getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { confirmRegistrationSession } from "./registrations";
 import { riderCardError } from "../lib/stripeErrors";
 import type Stripe from "stripe";
@@ -128,7 +128,7 @@ router.post("/rider/registrations/:regId/checkout", requireRiderAuth, async (req
     // The rider app pays in its own Stripe payment sheet (a PaymentIntent),
     // never on a web page. Confirmed by verify-payment, webhooks and the sweeper.
     if (req.body?.paymentSheet === true) {
-      const { getStripePublishableKey } = await import("../stripeClient");
+      const { getStripePublishableKey } = await import("../lib/payments/stripeClient");
       const publishableKey = await getStripePublishableKey().catch(() => "");
       if (!publishableKey) return res.status(503).json({ error: "Card payments aren't available in the app right now. Pay at the gate." });
       const totalCents = clubCents + feeCents;

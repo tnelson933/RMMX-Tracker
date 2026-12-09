@@ -9,7 +9,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { registrationsTable, ridersTable, checkinsTable, eventsTable, clubsTable, compCodesTable, rfidAssignmentsTable, clubSettingsTable, riderAccountsTable, raceResultsTable, liabilityWaiverSignaturesTable, rentalTranspondersTable } from "@workspace/db";
 import { eq, and, sql, desc, asc, ne, isNull, isNotNull, inArray, or, lt, count } from "drizzle-orm";
-import { getUncachableStripeClient } from "../stripeClient";
+import { getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { normalizeActiveTransponderIdentifier } from "../lib/riderTimingIdentity";
 import { isRegistrationTransponderRequirementSatisfied } from "../lib/registrationTransponderRequirement";
 import { resolvePurchaseOptions } from "../lib/purchaseOptions";
@@ -2180,7 +2180,7 @@ router.post("/public/events/:eventId/register", publicRegistrationLimit, async (
         // PaymentIntent instead of a Checkout page, on the same account and
         // confirmed by the same code (verify-payment, webhooks, sweeper).
         const sheetKey = req.body?.paymentSheet === true
-          ? await (await import("../stripeClient")).getStripePublishableKey().catch(() => "")
+          ? await (await import("../lib/payments/stripeClient")).getStripePublishableKey().catch(() => "")
           : "";
         // The app never sends riders to a web page to pay: without the key, undo and say so.
         if (req.body?.paymentSheet === true && !sheetKey) {

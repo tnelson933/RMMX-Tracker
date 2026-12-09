@@ -1,6 +1,6 @@
 import { getStripeSync, getUncachableStripeClient } from "./stripeClient";
-import { logger } from "./lib/logger";
-import { isRegistrationIntent, paymentIntentAsPaid, registrationClubStripe, type PaidLike } from "./lib/stripePayments";
+import { logger } from "../logger";
+import { isRegistrationIntent, paymentIntentAsPaid, registrationClubStripe, type PaidLike } from "../stripePayments";
 
 const PAID_CHECKOUT_EVENTS = new Set(["checkout.session.completed", "checkout.session.async_payment_succeeded"]);
 
@@ -23,7 +23,7 @@ export class WebhookHandlers {
         const stripe = await getUncachableStripeClient();
         const pi = paymentIntentAsPaid(await stripe.paymentIntents.retrieve(sessionId));
         if (isRegistrationIntent(pi)) {
-          const { confirmRegistrationSession, confirmAddonSession } = await import("./routes/registrations");
+          const { confirmRegistrationSession, confirmAddonSession } = await import("../../routes/registrations");
           const confirmed = await confirmRegistrationSession(pi);
           if (confirmed.length) logger.info({ paymentIntentId: sessionId }, "Registration paid on card reader (Stripe webhook)");
           if (await confirmAddonSession(pi)) logger.info({ paymentIntentId: sessionId }, "Check-in add-on paid on card reader (Stripe webhook)");
@@ -33,7 +33,7 @@ export class WebhookHandlers {
         // Re-read the session from Stripe rather than trusting the payload.
         const stripe = await getUncachableStripeClient();
         const session = await stripe.checkout.sessions.retrieve(sessionId);
-        const { confirmRegistrationSession, confirmAddonSession } = await import("./routes/registrations");
+        const { confirmRegistrationSession, confirmAddonSession } = await import("../../routes/registrations");
         const confirmed = await confirmRegistrationSession(session);
         if (confirmed.length) logger.info({ sessionId, entries: confirmed.length }, "Registration paid (Stripe webhook)");
         // Rentals and transponder or tag sales paid by card at check-in.
@@ -80,7 +80,7 @@ export async function processConnectWebhook(payload: Buffer, signature: string):
       return;
     }
   }
-  const { confirmRegistrationSession, confirmAddonSession } = await import("./routes/registrations");
+  const { confirmRegistrationSession, confirmAddonSession } = await import("../../routes/registrations");
   const confirmed = await confirmRegistrationSession(paid);
   if (confirmed.length) logger.info({ id: paid.id, entries: confirmed.length }, "Registration paid on the club's account (Stripe Connect webhook)");
   if (await confirmAddonSession(paid as any)) logger.info({ id: paid.id }, "Check-in add-on paid on the club's account (Stripe Connect webhook)");

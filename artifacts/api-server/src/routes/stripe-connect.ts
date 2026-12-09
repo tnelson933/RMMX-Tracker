@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { clubsTable, usersTable, registrationsTable, eventsTable, ridersTable } from "@workspace/db";
 import { and, eq, gt, isNotNull, isNull, ne } from "drizzle-orm";
 import type Stripe from "stripe";
-import { getUncachableStripeClient } from "../stripeClient";
+import { getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { isStripeAccountUnreachable } from "../lib/stripeErrors";
 import { stripeNeeds, type StripeNeeds } from "../lib/stripeRequirements";
 

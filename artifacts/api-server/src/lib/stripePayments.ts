@@ -181,7 +181,7 @@ export function browserAccount(c: ClubStripe): string | null {
 /** The in-page form works only with the publishable key set; without it, Stripe's page is used (nobody gets stuck). */
 export async function embeddedAllowed(requested: boolean): Promise<boolean> {
   if (!requested) return false;
-  const { getStripePublishableKey } = await import("../stripeClient");
+  const { getStripePublishableKey } = await import("./payments/stripeClient");
   return !!(await getStripePublishableKey().catch(() => ""));
 }
 

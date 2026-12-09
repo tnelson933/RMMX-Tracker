@@ -31,7 +31,7 @@ export async function sweepPendingPayments(): Promise<number> {
     .limit(MAX_SESSIONS_PER_SWEEP);
   if (rows.length === 0) return 0;
 
-  const { getUncachableStripeClient } = await import("../stripeClient");
+  const { getUncachableStripeClient } = await import("./payments/stripeClient");
   const { confirmRegistrationSession } = await import("../routes/registrations");
   const stripe = await getUncachableStripeClient();
   let confirmed = 0;
