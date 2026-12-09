@@ -7,7 +7,7 @@ import { checkMoney, checkOneOf } from "../lib/validateInput";
 import { registrationOpenNow } from "../lib/eventStatus";
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { registrationsTable, ridersTable, checkinsTable, eventsTable, clubsTable, compCodesTable, rfidAssignmentsTable, clubSettingsTable, riderAccountsTable, raceResultsTable, liabilityWaiverSignaturesTable, rentalTranspondersTable } from "@workspace/db";
+import { registrationsTable, ridersTable, checkinsTable, eventsTable, clubsTable, compCodesTable, rfidAssignmentsTable, clubSettingsTable, raceResultsTable, liabilityWaiverSignaturesTable, rentalTranspondersTable } from "@workspace/db";
 import { eq, and, sql, desc, asc, ne, isNull, isNotNull, inArray, or, lt, count } from "drizzle-orm";
 import { getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { normalizeActiveTransponderIdentifier } from "../lib/riderTimingIdentity";
@@ -20,11 +20,8 @@ import { checkinSellPrices, listClubSellItems } from "../lib/sellItems";
 import { RM_TRACKR_NAME, RM_TRACKR_OPTION_ID } from "@workspace/db";
 import { canManageRider } from "../lib/riderAccess";
 import { ridersTiedToClub, riderTiedToClub, scopeFromResponse, RIDER_NOT_IN_CLUB_ERROR } from "../lib/clubRiderAccess";
-import { profileMatchingName } from "../lib/registrationIdentity";
-import { riderAccountForMobileToken } from "../lib/riderMobileTokens";
 import { reminderAvailability, reminderStatusText, rentalReplacementCharge, sendRentalReminders, unreturnedRentals, type ReminderStatus } from "../lib/rentalReminders";
 import { teamMembersTable } from "@workspace/db";
-import { isMasked } from "@workspace/race-day-engine/privacy-mask";
 import { parseTeamInput, parseTeamGear, saveTeamRoster, saveTeamTags, listTeamMembers, teamRegistrationId, teamRegistrationHasRoster, teamTagConflict, teamGearCounts } from "../lib/teams";
 import { eventTrackrPrice } from "../lib/sellItems";
 import { addonIsPaid, confirmAddonPayment, parseCashTendered, recordCardAddonPending, recordCashAddon, type AddonItem } from "../lib/addonPayments";
@@ -34,6 +31,9 @@ import { addRiderTransponderIfFree, riderIdForTransponder, TRANSPONDER_TAKEN_FOR
 import { entryPriceOn, quoteRegistration, toCents } from "@workspace/pricing/quote";
 import { getStaffClubId } from "../middleware/staffClub";
 import { getAppUrl } from "../lib/appUrl";
+import { confirmRegistrationSession } from "../services/registrations/payments";
+import { RiderRow, RiderResolution, resolveRegistrationRider, submittedRiderProfile, requestRiderAccount, fillOnlyEmptyProfileFields, keepSavedTimingNumbers } from "../services/registrations/riders";
+import { autoLinkTransponder, releaseCompCodeIfCheckoutInactive } from "../services/registrations/entries";
 
 /** Payment-check failures: an unknown/invalid Stripe session is the caller's error (404), anything else a 500 without Stripe's internals. */
 function sendPaymentCheckError(res: any, err: any) {
@@ -45,201 +45,7 @@ function sendPaymentCheckError(res: any, err: any) {
 
 const router = Router();
 
-// ── Auto-link an active transponder when it's provided at registration ──────────
-// Saves it to the rider's permanent profile and marks the check-in row linked so
-// the check-in screen shows the transponder already linked — no manual entry needed.
-// Timing matches it from the registration; RFID sticker rows (rfid_assignments)
-// are only for stickers, since one event can use both kinds of reader.
-async function autoLinkTransponder(riderId: number, eventId: number, transponderNumber: string) {
-  const normalized = normalizeActiveTransponderIdentifier(transponderNumber);
-  if (!normalized) {
-    throw new Error("Cannot auto-link an invalid active transponder identifier");
-  }
 
-  // 1. Add it to the rider's transponders (a rider may own several, one per bike)
-  //    so it pre-fills and times them next time. A registration (often anonymous)
-  //    never removes or replaces a saved transponder, and never takes a number
-  //    another rider owns: the registration still times this rider at this event.
-  await addRiderTransponderIfFree(riderId, normalized, "trackr");
-
-  // 2. Mark the check-in row as transponder-linked
-  await db.update(checkinsTable)
-    .set({ rfidNumber: normalized, rfidLinked: true })
-    .where(and(
-      eq(checkinsTable.riderId, riderId),
-      eq(checkinsTable.eventId, eventId),
-    ));
-}
-
-/**
- * Gives back the discount-code use a checkout took, once every entry of that
- * checkout carrying the code (same rider, event and code) is void or refunded.
- * Call it only after an entry has just moved from active to void/refunded, so a
- * checkout releases its one use once, when its last entry goes.
- */
-export async function releaseCompCodeIfCheckoutInactive(eventId: number, riderId: number, code: string | null | undefined): Promise<void> {
-  if (!code) return;
-  const [{ active }] = await db.select({ active: sql<number>`count(*)::int` })
-    .from(registrationsTable)
-    .where(and(
-      eq(registrationsTable.eventId, eventId),
-      eq(registrationsTable.riderId, riderId),
-      eq(registrationsTable.compCode, code),
-      ne(registrationsTable.status, "void"),
-      ne(registrationsTable.paymentStatus, "refunded"),
-    ));
-  if (active > 0) return;
-  await db.update(compCodesTable)
-    .set({ usesCount: sql`GREATEST(${compCodesTable.usesCount} - 1, 0)` })
-    .where(eq(compCodesTable.code, code));
-}
-
-type RiderRow = typeof ridersTable.$inferSelect;
-
-type RiderResolution =
-  | { rider: RiderRow | null }
-  | { status: number; error: string };
-
-async function resolveRegistrationRider(
-  email: string | null,
-  riderId: unknown,
-  /** The signed-in rider account, if any: it may pick a profile it manages whatever email it gives. */
-  caller: { id: number; email: string } | null = null,
-  /**
-   * Public registration: the typed name. When the caller can't manage the
-   * profiles on this email (signed out, or another account), only a profile
-   * with this name is reused; otherwise a new one is made (profileMatchingName).
-   */
-  typedName: { firstName: unknown; lastName: unknown } | null = null,
-): Promise<RiderResolution> {
-  const normalizedEmail = email?.trim().toLowerCase() || null;
-
-  if (riderId !== undefined && riderId !== null && riderId !== "") {
-    const parsedRiderId = Number(riderId);
-    if (!Number.isInteger(parsedRiderId) || parsedRiderId <= 0) {
-      return { status: 400, error: "This link looks broken. Go back and open it again from the list." };
-    }
-    if (!normalizedEmail) {
-      return { status: 400, error: "Enter the rider's email address." };
-    }
-    const [selected] = await db.select().from(ridersTable).where(eq(ridersTable.id, parsedRiderId));
-    if (!selected) {
-      return { status: 404, error: "This rider profile couldn't be found. It may have been deleted. Refresh the page and try again." };
-    }
-    // A managed profile (a child or a rider coached) may have no email of its own,
-    // or a different one: its owner or manager registers it from their account.
-    if ((selected.email ?? "").trim().toLowerCase() !== normalizedEmail
-      && !(caller && await canManageRider(caller, selected))) {
-      return { status: 409, error: "The selected rider profile does not match the supplied email" };
-    }
-    return { rider: selected };
-  }
-
-  if (!normalizedEmail) {
-    return { status: 400, error: "Enter an email address." };
-  }
-  const emailMatches = await db.select().from(ridersTable)
-    .where(sql`lower(${ridersTable.email}) = ${normalizedEmail}`)
-    .orderBy(asc(ridersTable.id));
-  if (emailMatches.length === 0) return { rider: null };
-  if (typedName) {
-    let callerManages = false;
-    if (caller) for (const m of emailMatches) if (await canManageRider(caller, m)) { callerManages = true; break; }
-    if (!callerManages) return { rider: profileMatchingName(emailMatches, typedName.firstName, typedName.lastName) };
-  }
-  if (emailMatches.length === 1) return { rider: emailMatches[0] };
-
-  return {
-    status: 409,
-    error: "profile-selection-required: Multiple rider profiles use this email. Select the correct rider profile before registering.",
-  };
-}
-
-function submittedRiderProfile(
-  body: Record<string, unknown>,
-  normalizedTransponderNumber: string | null,
-): Partial<typeof ridersTable.$inferInsert> {
-  const profile: Record<string, string | null> = {};
-  const copy = (source: string, destination = source) => {
-    if (!Object.prototype.hasOwnProperty.call(body, source)) return;
-    const value = body[source];
-    // A blank field keeps the saved value, and so does one still partly hidden
-    // ("***-***-0100"): the public lookup hides contact details from anyone who
-    // isn't signed in as that rider.
-    if (typeof value === "string" && value.trim() && !isMasked(value)) profile[destination] = value.trim();
-  };
-
-  copy("firstName");
-  copy("lastName");
-  copy("email");
-  copy("phone");
-  copy("dateOfBirth");
-  copy("emergencyContact");
-  copy("emergencyPhone");
-  copy("streetAddress");
-  copy("city");
-  copy("homeState");
-  copy("zip");
-  copy("bibNumber");
-  copy("amaNumber");
-  copy("bikeBrand", "bikeManufacturer");
-  copy("bikeModel");
-  copy("bikeYear");
-  copy("sponsors");
-  // Like the fields above, no number (renting or buying one this time) keeps the saved one.
-  if (normalizedTransponderNumber) profile.mylapsTransponderId = normalizedTransponderNumber;
-
-  return profile;
-}
-
-/** Rider account behind this request (web session or mobile Bearer token), without touching the session. */
-async function requestRiderAccount(req: any): Promise<{ id: number; email: string } | null> {
-  let accountId = (req.session as any)?.riderAccountId as number | undefined;
-  if (!accountId) {
-    const auth = (req.headers.authorization ?? "") as string;
-    if (auth.startsWith("Bearer ")) {
-      accountId = (await riderAccountForMobileToken(auth.slice(7))) ?? undefined;
-    }
-  }
-  if (!accountId) return null;
-  const [account] = await db.select({ id: riderAccountsTable.id, email: riderAccountsTable.email })
-    .from(riderAccountsTable).where(eq(riderAccountsTable.id, accountId));
-  return account ?? null;
-}
-
-/**
- * For callers who can't manage the matched rider (anonymous or another account),
- * keep only submitted fields the saved profile doesn't have yet. Existing values,
- * including transponder, bib and AMA numbers, are never replaced. The submitted
- * values still go on the registration row.
- */
-function fillOnlyEmptyProfileFields(
-  existing: RiderRow,
-  submitted: Partial<typeof ridersTable.$inferInsert>,
-): Partial<typeof ridersTable.$inferInsert> {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(submitted)) {
-    const current = (existing as Record<string, unknown>)[key];
-    const isEmpty = current == null || (typeof current === "string" && current.trim() === "");
-    if (isEmpty && value != null && value !== "") out[key] = value;
-  }
-  return out as Partial<typeof ridersTable.$inferInsert>;
-}
-
-/**
- * Riders (and their managers) may edit their own profile while registering, but
- * a saved RM TrackR or RFID sticker number is only changed by organizers. The
- * number they enter still goes on this registration.
- */
-function keepSavedTimingNumbers(
-  existing: RiderRow,
-  submitted: Partial<typeof ridersTable.$inferInsert>,
-): Partial<typeof ridersTable.$inferInsert> {
-  const out = { ...submitted };
-  if (existing.mylapsTransponderId?.trim()) delete out.mylapsTransponderId;
-  if (existing.rfidNumber?.trim()) delete out.rfidNumber;
-  return out;
-}
 
 async function checkEventOwnership(eventId: number, staffCId: number | null, res: any): Promise<boolean> {
   if (staffCId === null) return true;
@@ -1321,29 +1127,6 @@ router.post("/public/registrations/:id/verify-transponder-rental", async (req, r
   }
 });
 
-/**
- * A paid check-in add-on checkout reported by Stripe's webhook (the check-in
- * page may confirm it too): give the rider the add-on and mark it paid.
- */
-export async function confirmAddonSession(
-  session: { id: string; payment_status: string | null; amount_total: number | null; metadata?: Record<string, string> | null },
-): Promise<boolean> {
-  const type = session.metadata?.type;
-  const registrationId = Number(session.metadata?.registrationId);
-  if (session.payment_status !== "paid" || !registrationId || !["transponder_rental", "rm_trackr", "rfid_sticker"].includes(type ?? "")) return false;
-  const [reg] = await db.select({ riderId: registrationsTable.riderId, eventId: registrationsTable.eventId })
-    .from(registrationsTable).where(eq(registrationsTable.id, registrationId));
-  if (!reg) return false;
-  if (type === "transponder_rental") {
-    await db.update(registrationsTable).set({ transponderRental: true }).where(eq(registrationsTable.id, registrationId));
-  } else if (type === "rm_trackr") {
-    await markRmTrackrPurchased(reg.eventId, reg.riderId);
-  } else {
-    await db.update(registrationsTable).set({ rfidStickerPurchased: true })
-      .where(and(eq(registrationsTable.eventId, reg.eventId), eq(registrationsTable.riderId, reg.riderId)));
-  }
-  return confirmAddonPayment(session, reg.eventId);
-}
 
 // ── Organizer: waiver acknowledgment history for a rider ──────────────────────
 router.get("/clubs/:clubId/riders/:riderId/waiver-acknowledgments", async (req, res) => {
@@ -2618,98 +2401,6 @@ router.patch("/events/:eventId/cancellations/:registrationId/verify", async (req
   });
 });
 
-// ── Public: verify Stripe payment and confirm registration(s) ─────────────────
-/**
- * Records a paid Stripe Checkout session against the entries it covers: paid,
- * confirmed, the amount each entry was charged, a check-in row, and the
- * rider's own transponder. Safe to run more than once (the rider's browser,
- * Stripe's webhook and the background check can all deliver the same
- * session). Cancelled entries are never re-confirmed. Returns the entries
- * that are now paid.
- */
-export async function confirmRegistrationSession(
-  session: { id: string; payment_status: string | null; amount_total: number | null; metadata?: Record<string, string> | null },
-) {
-  if (session.payment_status !== "paid") return [];
-  const sessionType = session.metadata?.type;
-  if (sessionType && sessionType !== "registration") return [];
-  const regIdsStr = session.metadata?.registrationIds || session.metadata?.registrationId;
-  const regIds = (regIdsStr ?? "").split(",").map(Number).filter(Boolean);
-  if (regIds.length === 0) return [];
-
-  const regs = await db.select().from(registrationsTable).where(inArray(registrationsTable.id, regIds));
-  // Each entry's own charge when it was stored at checkout; otherwise split the
-  // total, with any leftover cent on the last entry so the parts add up.
-  // RM Roost's service fee (in the metadata) isn't the club's money.
-  const feeCents = Math.max(0, Number(session.metadata?.serviceFeeCents ?? 0) || 0);
-  const totalCents = Math.max(0, (session.amount_total ?? 0) - feeCents);
-  const evenCents = regIds.length ? Math.floor(totalCents / regIds.length) : 0;
-  const amountFor = (regId: number) => {
-    const reg = regs.find(r => r.id === regId);
-    if (reg?.amountDue != null && reg.stripeSessionId === session.id) return String(reg.amountDue);
-    const cents = regId === regIds[regIds.length - 1] ? totalCents - evenCents * (regIds.length - 1) : evenCents;
-    return (cents / 100).toFixed(2);
-  };
-
-  const updatedRegs: Array<typeof registrationsTable.$inferSelect> = [];
-  for (const regId of regIds) {
-    // Only entries still waiting for payment are confirmed. Voided (cancelled) and
-    // refunded entries are never flipped back to paid by a later payment check.
-    const [row] = await db.update(registrationsTable)
-      .set({
-        paymentStatus: "paid",
-        status: "confirmed",
-        paymentMethod: "card",
-        stripeSessionId: session.id,
-        // Keep an amount the organizer corrected; only fill it in the first time.
-        amountPaid: sql`coalesce(${registrationsTable.amountPaid}, ${amountFor(regId)})`,
-      })
-      .where(and(
-        eq(registrationsTable.id, regId),
-        ne(registrationsTable.status, "void"),
-        eq(registrationsTable.paymentStatus, "unpaid"),
-      ))
-      .returning();
-    if (row) {
-      updatedRegs.push(row);
-      continue;
-    }
-    // Already recorded by another delivery (webhook, redirect or background check):
-    // report it as paid without writing it again.
-    const [already] = await db.select().from(registrationsTable).where(and(
-      eq(registrationsTable.id, regId),
-      ne(registrationsTable.status, "void"),
-      eq(registrationsTable.paymentStatus, "paid"),
-      eq(registrationsTable.stripeSessionId, session.id),
-    ));
-    if (already) updatedRegs.push(already);
-  }
-  if (!updatedRegs.length) return updatedRegs;
-
-  // One check-in record per rider per event (and class). The webhook and the
-  // rider's redirect can confirm at the same moment, so the unique index
-  // (migration 0012) settles the race instead of a read-then-insert.
-  const primaryReg = updatedRegs[0];
-  const [existingCheckin] = await db.select({ id: checkinsTable.id })
-    .from(checkinsTable)
-    .where(and(eq(checkinsTable.eventId, primaryReg.eventId), eq(checkinsTable.riderId, primaryReg.riderId)))
-    .limit(1);
-  if (!existingCheckin) {
-    await db.insert(checkinsTable).values({
-      eventId: primaryReg.eventId,
-      riderId: primaryReg.riderId,
-      raceClass: primaryReg.raceClass,
-      bibNumber: primaryReg.bibNumber,
-      checkedIn: false,
-      rfidLinked: false,
-    }).onConflictDoNothing();
-  }
-  // Auto-link transponder if the rider entered their own number (not a rental)
-  if (!primaryReg.transponderRental && primaryReg.myLapsTransponderNumber?.trim()) {
-    await autoLinkTransponder(primaryReg.riderId, primaryReg.eventId, primaryReg.myLapsTransponderNumber).catch(() => {});
-  }
-  return updatedRegs;
-}
 
 router.post("/public/registrations/:id/verify-payment", async (req, res) => {
   const id = Number(req.params.id);

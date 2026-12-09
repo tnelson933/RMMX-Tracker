@@ -20,7 +20,7 @@ import { canManageRider } from "../lib/riderAccess";
 import { resolvePurchaseOptions } from "../lib/purchaseOptions";
 import { quoteRegistration, toCents } from "@workspace/pricing/quote";
 import { getUncachableStripeClient } from "../lib/payments/stripeClient";
-import { confirmRegistrationSession } from "./registrations";
+import { confirmRegistrationSession } from "../services/registrations/payments";
 import { riderCardError } from "../lib/stripeErrors";
 import type Stripe from "stripe";
 import { browserAccount, clubStripeOf, onClub, onClubOrPlatform, paymentIntentAsPaid, RIDER_APP_PAYMENT, transferTo, applicationFee, serviceFeeForCharge, SERVICE_FEE_LABEL } from "../lib/stripePayments";

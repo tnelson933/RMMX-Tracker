@@ -2,6 +2,7 @@ import { db } from "@workspace/db";
 import { registrationsTable } from "@workspace/db";
 import { and, desc, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
 import { logger } from "./logger";
+import { confirmRegistrationSession } from "../services/registrations/payments";
 
 /**
  * Catches card payments neither the rider's browser nor Stripe's webhook
@@ -32,7 +33,6 @@ export async function sweepPendingPayments(): Promise<number> {
   if (rows.length === 0) return 0;
 
   const { getUncachableStripeClient } = await import("./payments/stripeClient");
-  const { confirmRegistrationSession } = await import("../routes/registrations");
   const stripe = await getUncachableStripeClient();
   let confirmed = 0;
   const { onClubOrPlatform, registrationClubStripe, paymentIntentAsPaid } = await import("./stripePayments");
