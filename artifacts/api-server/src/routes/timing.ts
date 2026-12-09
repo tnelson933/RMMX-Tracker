@@ -1,4 +1,5 @@
 import { teamTagRider, teamNamesByRider } from "../lib/teams";
+import { withMotoLock } from "../services/timing/motoLock";
 import { announcerSpeechLimit } from "../lib/routeLimits";
 import { gateTrackrRead } from "../lib/trackrRegistry";
 import { riderIdForTransponder } from "../lib/riderTransponders";
@@ -418,19 +419,8 @@ type LeaderboardSnapshot = NonNullable<Awaited<ReturnType<typeof buildLeaderboar
 
 // Burst duplicates and the minimum lap time: race-day engine crossings.ts (BURST_DUPLICATE_MS).
 
-// ── Per-moto async lock ────────────────────────────────────────────────────────
-// Node.js yields at every `await`, so two simultaneous requests can interleave:
-//   both read the same prev-crossings list → both compute lap #N → positions flip.
-// This lock serialises all crossing processing for a given moto, preventing
-// duplicate lap numbers and position collisions under real-track load.
-const motoLocks = new Map<number, Promise<void>>();
-export function withMotoLock<T>(motoId: number, fn: () => Promise<T>): Promise<T> {
-  let unlock!: () => void;
-  const token = new Promise<void>(r => { unlock = r; });
-  const prev = motoLocks.get(motoId) ?? Promise.resolve();
-  motoLocks.set(motoId, prev.then(() => token));
-  return prev.then(() => fn()).finally(unlock);
-}
+// Per-moto async lock: services/timing/motoLock.ts (one lock map for the process).
+export { withMotoLock };
 
 /** The database or the open transaction a crossing is saved in (all or nothing). */
 type Queryable = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];

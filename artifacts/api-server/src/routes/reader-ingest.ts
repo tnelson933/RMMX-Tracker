@@ -33,7 +33,8 @@ import {
 } from "@workspace/db/schema";
 import { eq, and, count, ilike, or, desc, isNotNull, inArray } from "drizzle-orm";
 import { pickEnduroGate } from "@workspace/api-zod";
-import { processCrossing, handleFacilityCrossing, handlePing, buildLeaderboard, sseBroadcast, withMotoLock, motoForRider, RiderMotoFinishedError, EnduroCrossingRejected } from "./timing";
+import { processCrossing, handleFacilityCrossing, handlePing, buildLeaderboard, sseBroadcast, motoForRider, RiderMotoFinishedError, EnduroCrossingRejected } from "./timing";
+import { withMotoLock } from "../services/timing/motoLock";
 import { recordSplitCrossing, splitForReader } from "../lib/sectors";
 import { broadcastPracticeBoard, processPracticeCrossing } from "./practice";
 import { practiceSplitFor, recordPracticeSplit } from "../lib/practiceSplits";

@@ -11,7 +11,8 @@ import {
   raceTypeFor, seedRiders, type HeatForMain, type HeatResult, type LineupEntry,
 } from "@workspace/race-day-engine/lineups";
 import { existingRaces, loadLineupRiders, loadSeedData, optionalId } from "../lib/lineupData";
-import { sseBroadcast, buildLeaderboard, publishTimingSnapshot, resetSharedAnnouncer, withMotoLock } from "./timing";
+import { sseBroadcast, buildLeaderboard, publishTimingSnapshot, resetSharedAnnouncer } from "./timing";
+import { withMotoLock } from "../services/timing/motoLock";
 import { shouldPublishAnnouncerSnapshotForMotoPatch } from "../lib/announcerLifecycle";
 import { sendPushNotifications } from "../lib/push";
 import { sendConnectorCommand } from "../lib/connectorRelay";

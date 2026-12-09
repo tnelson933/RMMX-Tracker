@@ -15,7 +15,7 @@ import { isLowerBetter, olympicPenalty } from "@workspace/race-day-engine/overal
 import { logger } from "../lib/logger";
 import { notifyFollowersOfResults } from "../lib/riderCareer";
 import { callerOwnsClub } from "../middleware/accessControl";
-import { withMotoLock } from "./timing";
+import { withMotoLock } from "../services/timing/motoLock";
 import { sendRaceDayStats } from "../lib/raceDayStats";
 import { queueRaceGasCredits } from "../lib/raceGasCredits";
 

@@ -16,6 +16,7 @@ import {
 } from "@workspace/db";
 import { eq, and, asc, ne } from "drizzle-orm";
 import { rankEnduroTest } from "../enduroOverall";
+import { withMotoLock } from "../../services/timing/motoLock";
 
 /** Placeholder class enduro tests are created with (tests are event-wide). */
 export const ENDURO_ALL_CLASSES = "All Classes";
@@ -200,7 +201,6 @@ export async function recomputeEnduroPositionsForEvent(eventId: number): Promise
     .from(motosTable)
     .where(and(eq(motosTable.eventId, eventId), eq(motosTable.type, "enduro_test")));
   // Lazy import: timing.ts imports this module.
-  const { withMotoLock } = await import("../../routes/timing");
   for (const moto of motos) {
     await withMotoLock(moto.id, () => rerankEnduroTest(moto.id, penaltyMap));
   }
