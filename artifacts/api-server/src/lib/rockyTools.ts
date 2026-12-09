@@ -6,7 +6,7 @@ import {
 import { and, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { getConnectorStatus } from "./connectorRelay";
 import { eventTimingTags, splitRegistrationTag, timingTagsLabel } from "./eventTimingTags";
-import { getStripePublishableKey, getUncachableStripeClient } from "../stripeClient";
+import { getStripePublishableKey, getUncachableStripeClient } from "./payments/stripeClient";
 import { stripeNeeds } from "./stripeRequirements";
 import { onClub } from "./stripePayments";
 

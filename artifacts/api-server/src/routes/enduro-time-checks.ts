@@ -13,7 +13,7 @@ import {
   type EnduroPenaltyConfig,
 } from "@workspace/db/schema";
 import { eq, asc, and, inArray } from "drizzle-orm";
-import { computeEnduroPenalty, recomputeEnduroPositionsForEvent } from "./enduro-scoring";
+import { computeEnduroPenalty, recomputeEnduroPositionsForEvent } from "../lib/scoring/enduro";
 import { callerOwnsClub } from "../middleware/accessControl";
 import { eventTimeZone } from "@workspace/api-zod";
 

@@ -3,18 +3,12 @@ import { db } from "@workspace/db";
 import { clubsTable, usersTable, registrationsTable, eventsTable, ridersTable } from "@workspace/db";
 import { and, eq, gt, isNotNull, isNull, ne } from "drizzle-orm";
 import type Stripe from "stripe";
-import { getUncachableStripeClient } from "../stripeClient";
+import { getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { isStripeAccountUnreachable } from "../lib/stripeErrors";
 import { stripeNeeds, type StripeNeeds } from "../lib/stripeRequirements";
+import { getAppUrl } from "../lib/appUrl";
 
 const router = Router();
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL;
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 /** Setup is complete only when Stripe will both take card payments and pay the club out. */
 function isOnboardingComplete(account: { charges_enabled?: boolean | null; payouts_enabled?: boolean | null }): boolean {

@@ -9,10 +9,10 @@ import { pool } from "@workspace/db";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { redactLogUrl } from "./lib/logRedaction";
-import { WebhookHandlers, processConnectWebhook } from "./webhookHandlers";
+import stripeWebhooksRouter from "./routes/stripe-webhooks";
+import { errorHandler } from "./middleware/errorHandler";
 import { accessControlMiddleware } from "./middleware/accessControl";
 import { ingestObservationMiddleware } from "./middleware/ingestObservation";
-import { noteServerError } from "./lib/serverErrorAlerts";
 import { sharePageHandler } from "./routes/share-meta";
 
 const app: Express = express();
@@ -102,40 +102,8 @@ if (!process.env.WEB_DIST_DIR) {
   });
 }
 
-// Stripe webhook — must be registered BEFORE express.json() to receive raw Buffer
-app.post(
-  "/api/stripe/webhook",
-  express.raw({ type: "application/json" }),
-  async (req, res) => {
-    const signature = req.headers["stripe-signature"];
-    if (!signature) { res.status(400).json({ error: "Missing stripe-signature" }); return; }
-    const sig = Array.isArray(signature) ? signature[0] : signature;
-    try {
-      await WebhookHandlers.processWebhook(req.body as Buffer, sig);
-      res.status(200).json({ received: true });
-    } catch (err: any) {
-      logger.error({ err: err?.message }, "Stripe webhook error");
-      res.status(400).json({ error: "Webhook processing error" });
-    }
-  }
-);
-
-// Events from clubs' own Stripe accounts (direct charges), also raw.
-app.post(
-  "/api/stripe/connect-webhook",
-  express.raw({ type: "application/json" }),
-  async (req, res) => {
-    const signature = req.headers["stripe-signature"];
-    if (!signature) { res.status(400).json({ error: "Missing stripe-signature" }); return; }
-    try {
-      await processConnectWebhook(req.body as Buffer, Array.isArray(signature) ? signature[0] : signature);
-      res.status(200).json({ received: true });
-    } catch (err: any) {
-      logger.error({ err: err?.message }, "Stripe Connect webhook error");
-      res.status(400).json({ error: "Webhook processing error" });
-    }
-  }
-);
+// Stripe webhooks need the raw body: mounted before express.json().
+app.use(stripeWebhooksRouter);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -221,39 +189,6 @@ app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
-// Last-resort error handler. Express 5 routes thrown errors (including async
-// ones) here; without it, the default handler returns an HTML page with SQL and
-// file paths. Bad input that reaches Postgres is the caller's mistake, not a 500.
-const CLIENT_ERROR_PG_CODES = new Set([
-  "22P02", // invalid text representation (e.g. "abc" as an id)
-  "22007", // invalid datetime format
-  "22008", // datetime out of range
-  "22003", // numeric value out of range
-  "23503", // foreign key violation (referenced record doesn't exist)
-  "23502", // not-null violation
-]);
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (res.headersSent) return next(err);
-  const pgCode = err?.code ?? err?.cause?.code;
-  const clientError = typeof pgCode === "string" && CLIENT_ERROR_PG_CODES.has(pgCode);
-  const status = clientError ? 400 : typeof err?.status === "number" && err.status < 500 ? err.status : 500;
-  if (status >= 500) {
-    (req as any).log?.error({ err }, "Unhandled API error");
-    // Route pattern only (never the raw URL: reader tokens and ids live in paths), no bodies.
-    const route = req.route?.path ? `${req.baseUrl}${req.route.path}` : "unmatched";
-    logger.error({ event: "server_error", route, method: req.method, status, requestId: (req as any).id }, "server_error");
-    noteServerError(`${req.method} ${route}`);
-  }
-  res.status(status).json({
-    error: status === 500
-      ? "Something went wrong on our end. Please try again in a minute. If it keeps happening, ask the AI Assistant for help."
-      : status === 413
-        ? "That's too much to send at once. Use a smaller file or fewer items, then try again."
-        // body-parser messages ("Unexpected token … in JSON") are technical, so they never pass through.
-        : clientError || typeof err?.type === "string"
-          ? "Some of the information sent wasn't valid. Check what you entered and try again."
-          : err?.message ?? "That didn't work. Please try again.",
-  });
-});
+app.use(errorHandler);
 
 export default app;

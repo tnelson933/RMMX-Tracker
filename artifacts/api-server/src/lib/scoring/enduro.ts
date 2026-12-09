@@ -15,7 +15,8 @@ import {
   type EnduroPenaltyConfig,
 } from "@workspace/db";
 import { eq, and, asc, ne } from "drizzle-orm";
-import { rankEnduroTest } from "../lib/enduroOverall";
+import { rankEnduroTest } from "../enduroOverall";
+import { withMotoLock } from "../../services/timing/motoLock";
 
 /** Placeholder class enduro tests are created with (tests are event-wide). */
 export const ENDURO_ALL_CLASSES = "All Classes";
@@ -102,7 +103,7 @@ export function computeEnduroPenalty(
  * Returns a Map<riderId, { penaltySeconds, disqualified }>.
  * Returns an empty map if no penalty config is set on the event.
  */
-export async function fetchEnduoPenaltyMap(
+export async function fetchEnduroPenaltyMap(
   eventId: number,
 ): Promise<Map<number, { penaltySeconds: number; disqualified: boolean }>> {
   const [ev] = await db
@@ -171,7 +172,7 @@ export async function rerankEnduroTest(
 ): Promise<void> {
   const results = await q.select().from(raceResultsTable).where(eq(raceResultsTable.motoId, motoId));
   if (results.length === 0) return;
-  const penalties = penaltyMap ?? await fetchEnduoPenaltyMap(results[0].eventId);
+  const penalties = penaltyMap ?? await fetchEnduroPenaltyMap(results[0].eventId);
   const positions = rankEnduroTest(results.map((r) => ({
     id: r.id,
     raceClass: r.raceClass,
@@ -194,13 +195,12 @@ export async function rerankEnduroTest(
  * is re-ranked inside its moto lock.
  */
 export async function recomputeEnduroPositionsForEvent(eventId: number): Promise<void> {
-  const penaltyMap = await fetchEnduoPenaltyMap(eventId);
+  const penaltyMap = await fetchEnduroPenaltyMap(eventId);
   const motos = await db
     .select({ id: motosTable.id })
     .from(motosTable)
     .where(and(eq(motosTable.eventId, eventId), eq(motosTable.type, "enduro_test")));
   // Lazy import: timing.ts imports this module.
-  const { withMotoLock } = await import("./timing");
   for (const moto of motos) {
     await withMotoLock(moto.id, () => rerankEnduroTest(moto.id, penaltyMap));
   }

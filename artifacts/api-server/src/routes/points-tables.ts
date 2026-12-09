@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { pointsTablesTable, usersTable, seriesTable, eventsTable } from "@workspace/db";
 import { eq, isNull, or } from "drizzle-orm";
 import { formulaError, pointsScaleError, scoringMethodError } from "../lib/scoringTables";
-import { recalculateSeriesPoints, scoreMotoPoints } from "./results";
+import { recalculateSeriesPoints, scoreMotoPoints } from "../services/scoring/points";
 import { motosTable } from "@workspace/db";
 import { and, inArray, ne } from "drizzle-orm";
 import { logger } from "../lib/logger";

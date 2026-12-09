@@ -4,19 +4,15 @@ import { seriesTable, eventsTable, registrationsTable, clubsTable } from "@works
 import { eq, inArray, and } from "drizzle-orm";
 import { computeSeriesStandings } from "../lib/seriesStandings";
 import { scoringTableUsable } from "../lib/scoringTables";
-import { recalculateSeriesPoints } from "./results";
+import { recalculateSeriesPoints } from "../services/scoring/points";
 import { SCORING_STYLE_MISMATCH, seriesMismatchesEvents } from "../lib/seriesScoringMatch";
+import { getStaffClubId } from "../middleware/staffClub";
 
 const router = Router();
 
 /** Event ids without duplicates (a duplicate would count an event twice). */
 function uniqueIds(ids: unknown): number[] {
   return Array.isArray(ids) ? [...new Set(ids.map(Number).filter(Number.isFinite))] : [];
-}
-
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
 }
 
 /** Event IDs from `eventIds` that don't belong to `clubId` (a series may only use its own club's events). */

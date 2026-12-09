@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { buildEnduroEventOverall, buildEventOverall } from "@workspace/api-zod";
 import type { EnduroOverallTestInfo, EventOverallRider } from "@workspace/api-zod";
 import { compareOverall, isLowerBetter, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
-import { fetchEnduoPenaltyMap, loadEnduroRiderClasses } from "../routes/enduro-scoring";
+import { fetchEnduroPenaltyMap, loadEnduroRiderClasses } from "./scoring/enduro";
 
 /** Whether the event's scoring table is Olympic (lowest total wins). */
 export async function eventLowerIsBetter(eventId: number): Promise<boolean> {
@@ -98,7 +98,7 @@ export async function computeEnduroEventOverall(eventId: number): Promise<{
       .leftJoin(ridersTable, eq(raceResultsTable.riderId, ridersTable.id))
       .where(inArray(raceResultsTable.motoId, tests.map((t) => t.id))),
     loadEnduroRiderClasses(eventId),
-    fetchEnduoPenaltyMap(eventId),
+    fetchEnduroPenaltyMap(eventId),
   ]);
 
   return buildEnduroEventOverall(tests, rows, riderClasses, penalties);

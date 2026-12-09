@@ -1,7 +1,7 @@
 import express, { Router } from "express";
 import { db, riderAccountsTable, ridersTable, riderFollowsTable, riderProfileManagersTable, riderMaintenanceTable } from "@workspace/db";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
-import { requireRiderAuth } from "./rider-portal";
+import { requireRiderAuth } from "../middleware/riderAuth";
 import { canManageRider, managedRiderIds, ownsRider } from "../lib/riderAccess";
 import { loadCareerStats, loadRacerResume, loadResultsFeed, searchPublicRiders } from "../lib/riderCareer";
 import { buildRacerProfile, loadProfileRider } from "../lib/racerProfileView";

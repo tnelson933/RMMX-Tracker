@@ -1,4 +1,7 @@
 import { teamTagRider, teamNamesByRider } from "../lib/teams";
+import { afterMotoCompleted } from "../services/motos/lifecycle";
+import { scoreMotoPoints } from "../services/scoring/points";
+import { withMotoLock } from "../services/timing/motoLock";
 import { announcerSpeechLimit } from "../lib/routeLimits";
 import { gateTrackrRead } from "../lib/trackrRegistry";
 import { riderIdForTransponder } from "../lib/riderTransponders";
@@ -17,7 +20,7 @@ import {
   usersTable,
   registrationsTable,
 } from "@workspace/db";
-import { ENDURO_ALL_CLASSES, rerankEnduroTest, resolveEnduroRiderClass } from "./enduro-scoring";
+import { ENDURO_ALL_CLASSES, rerankEnduroTest, resolveEnduroRiderClass } from "../lib/scoring/enduro";
 import { pairEnduroRuns } from "../lib/enduroOverall";
 import { logger } from "../lib/logger";
 import { eq, and, asc, desc, isNotNull, isNull, gt, gte, lt, sql, inArray, ne } from "drizzle-orm";
@@ -78,6 +81,7 @@ import {
   type AnnouncerEntry,
   type AnnouncerPositionChange,
 } from "../lib/announcerScript";
+import { getStaffClubId } from "../middleware/staffClub";
 
 const router = Router();
 
@@ -88,11 +92,6 @@ function ingestCrossingTime(value: unknown, source: string): Date {
 
 function ingestDirectActiveCrossingTime(value: unknown, body: Record<string, unknown>, source: string): Date {
   return directActiveCrossingTime(value, body, source);
-}
-
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
 }
 
 async function checkMotoClubAccess(motoId: number, staffCId: number | null): Promise<boolean> {
@@ -418,19 +417,8 @@ type LeaderboardSnapshot = NonNullable<Awaited<ReturnType<typeof buildLeaderboar
 
 // Burst duplicates and the minimum lap time: race-day engine crossings.ts (BURST_DUPLICATE_MS).
 
-// ── Per-moto async lock ────────────────────────────────────────────────────────
-// Node.js yields at every `await`, so two simultaneous requests can interleave:
-//   both read the same prev-crossings list → both compute lap #N → positions flip.
-// This lock serialises all crossing processing for a given moto, preventing
-// duplicate lap numbers and position collisions under real-track load.
-const motoLocks = new Map<number, Promise<void>>();
-export function withMotoLock<T>(motoId: number, fn: () => Promise<T>): Promise<T> {
-  let unlock!: () => void;
-  const token = new Promise<void>(r => { unlock = r; });
-  const prev = motoLocks.get(motoId) ?? Promise.resolve();
-  motoLocks.set(motoId, prev.then(() => token));
-  return prev.then(() => fn()).finally(unlock);
-}
+// Per-moto async lock: services/timing/motoLock.ts (one lock map for the process).
+export { withMotoLock };
 
 /** The database or the open transaction a crossing is saved in (all or nothing). */
 type Queryable = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -548,7 +536,6 @@ export async function completeMotoNow(motoId: number): Promise<boolean> {
   if (!done) return false;
   const snapshot = await buildLeaderboard(motoId);
   if (snapshot) publishTimingSnapshot(snapshot);
-  const { afterMotoCompleted } = await import("./motos");
   afterMotoCompleted(done).catch(() => {});
   return true;
 }
@@ -1720,7 +1707,6 @@ router.delete("/timing/crossings/:crossingId", async (req, res) => {
   // A lap removed after the race finished changes the finishing order: the
   // points follow it (a running race is scored when it finishes).
   if (moto.status === "completed" && moto.type !== "practice") {
-    const { scoreMotoPoints } = await import("./results");
     await scoreMotoPoints(motoId).catch(() => {});
   }
 

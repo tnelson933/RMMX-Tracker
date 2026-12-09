@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { pool } from "@workspace/db";
 import { POINTS_FIXTURES } from "@workspace/race-day-engine/points-fixtures";
 
-const { scoreMotoPoints } = await import("../routes/results");
+const { scoreMotoPoints } = await import("../services/scoring/points");
 
 const BASE = 990000;
 const TOP = 990999;

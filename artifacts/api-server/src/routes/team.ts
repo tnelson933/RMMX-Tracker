@@ -5,6 +5,7 @@ import { db } from "@workspace/db";
 import { usersTable, passwordSetupTokensTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { sendSetupEmail } from "../lib/email";
+import { getAppUrl } from "../lib/appUrl";
 
 const VALID_PERMISSIONS = new Set([
   "dashboard",
@@ -27,13 +28,6 @@ function sanitizePermissions(raw: unknown): string[] {
 }
 
 const router = Router();
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL;
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 async function requireOrganizerSession(req: any, res: any): Promise<{ userId: number; clubId: number } | null> {
   const sessionUserId = (req.session as any).userId;

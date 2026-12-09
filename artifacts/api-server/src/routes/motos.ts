@@ -1,25 +1,30 @@
 import { eventToday, practiceInsertNumber } from "@workspace/api-zod";
+import { scoreMotoPoints } from "../services/scoring/points";
 import { syncEventPublication } from "../lib/resultsVisibility";
 import { notifyFollowersOfResults } from "../lib/riderCareer";
 import { combineProblem, planCombinedStarts, type CombineCandidate } from "@workspace/api-zod";
 import { Router, type Response } from "express";
 import { db } from "@workspace/db";
-import { motosTable, checkinsTable, ridersTable, eventsTable, raceResultsTable, pointsTablesTable, lapCrossingsTable, splitCrossingsTable, riderPushTokensTable } from "@workspace/db";
+import { motosTable, checkinsTable, ridersTable, eventsTable, raceResultsTable, lapCrossingsTable, splitCrossingsTable } from "@workspace/db";
 import { eq, and, inArray, ne, gte, asc, sql } from "drizzle-orm";
 import {
-  allHeatsFinished, autoTopPerHeat, gatePickFrom, lineupEntries, mainEventLineup, minRacesBetweenFrom, planEventLineups,
-  raceTypeFor, seedRiders, type HeatForMain, type HeatResult, type LineupEntry,
+  gatePickFrom,
+  lineupEntries,
+  minRacesBetweenFrom,
+  planEventLineups,
+  raceTypeFor,
+  seedRiders,
 } from "@workspace/race-day-engine/lineups";
 import { existingRaces, loadLineupRiders, loadSeedData, optionalId } from "../lib/lineupData";
-import { sseBroadcast, buildLeaderboard, publishTimingSnapshot, resetSharedAnnouncer, withMotoLock } from "./timing";
+import { sseBroadcast, buildLeaderboard, publishTimingSnapshot, resetSharedAnnouncer } from "./timing";
+import { withMotoLock } from "../services/timing/motoLock";
 import { shouldPublishAnnouncerSnapshotForMotoPatch } from "../lib/announcerLifecycle";
-import { sendPushNotifications } from "../lib/push";
-import { sendConnectorCommand } from "../lib/connectorRelay";
-import { accountIdsForRiders } from "../lib/riderAccess";
-import { alertFollowersUpNext, alertFollowersMotoStarted } from "../lib/raceStartAlerts";
+import { alertFollowersMotoStarted } from "../lib/raceStartAlerts";
 import { callerOwnsClub } from "../middleware/accessControl";
 import { sendRaceDayStats } from "../lib/raceDayStats";
 import { queueRaceGasCredits } from "../lib/raceGasCredits";
+import { notifyConnectors, getEventFormat, buildMainLineup, afterMotoCompleted } from "../services/motos/lifecycle";
+import { getStaffClubId } from "../middleware/staffClub";
 
 export type NormalizedMotoTiming =
   | { lapCount: number | null; timeLimitMs: number | null; plusLaps: number | null; error?: never }
@@ -50,81 +55,9 @@ export function normalizeMotoTiming(lapCount: unknown, timeLimitMs: unknown, plu
   return { lapCount: normalizedLapCount, timeLimitMs: normalizedTimeLimitMs, plusLaps: normalizedPlusLaps };
 }
 
-/**
- * Broadcast a moto start/stop command to any RM Connect apps for the club.
- * Fire-and-forget — never blocks the HTTP response.
- */
-async function notifyConnectors(
-  moto: { id: number; eventId: number; name: string; type: string },
-  action: "start_moto" | "stop_moto",
-): Promise<void> {
-  const [event] = await db
-    .select({ clubId: eventsTable.clubId })
-    .from(eventsTable)
-    .where(eq(eventsTable.id, moto.eventId));
-  if (!event) return;
-  sendConnectorCommand(event.clubId, {
-    type: action,
-    motoId: moto.id,
-    eventId: moto.eventId,
-    motoName: moto.name,
-    motoType: moto.type,
-  });
-}
-
-/** Notify riders who are next up or 3 races away after a moto completes. Fire-and-forget. */
-async function sendRaceNotifications(eventId: number): Promise<void> {
-  const scheduled = await db
-    .select()
-    .from(motosTable)
-    .where(and(eq(motosTable.eventId, eventId), eq(motosTable.status, "scheduled")))
-    .orderBy(asc(motosTable.motoNumber));
-
-  const toNotify: Array<{ riderIds: number[]; title: string; body: string }> = [];
-
-  if (scheduled[0]) {
-    const lineup = (scheduled[0].lineup as Array<{ riderId: number }> | null) ?? [];
-    toNotify.push({
-      riderIds: lineup.map((l) => l.riderId).filter(Boolean),
-      title: "You're up next! 🏁",
-      body: `${scheduled[0].name} is about to start — head to staging now!`,
-    });
-  }
-  if (scheduled[2]) {
-    const lineup = (scheduled[2].lineup as Array<{ riderId: number }> | null) ?? [];
-    toNotify.push({
-      riderIds: lineup.map((l) => l.riderId).filter(Boolean),
-      title: "3 races away",
-      body: `You're in ${scheduled[2].name} — start getting ready!`,
-    });
-  }
-
-  for (const { riderIds, title, body } of toNotify) {
-    if (riderIds.length === 0) continue;
-
-    // Owners and anyone they've added as a manager (second parent, coach).
-    const accountIds = await accountIdsForRiders(riderIds);
-    if (accountIds.length === 0) continue;
-
-    const pushRows = await db
-      .select({ token: riderPushTokensTable.expoPushToken })
-      .from(riderPushTokensTable)
-      .where(inArray(riderPushTokensTable.riderAccountId, accountIds));
-    if (pushRows.length === 0) continue;
-
-    await sendPushNotifications(pushRows.map((r) => ({ to: r.token, title, body })));
-  }
-}
-
 const router = Router();
 
 const MOTO_STATUSES = new Set(["scheduled", "in_progress", "completed", "cancelled"]);
-
-/** Returns the staff user's club restriction, or null for organizer/admin. */
-function getStaffClubId(res: Response): number | null {
-  const id = res.locals.staffClubId;
-  return typeof id === "number" ? id : null;
-}
 
 /**
  * Fetches the clubId of the event that owns a moto.
@@ -154,44 +87,6 @@ async function rejectOtherClubEvent(res: Response, eventId: number): Promise<boo
   if (eventClubId === null) { res.status(404).json({ error: "This event couldn't be found. It may have been deleted. Go back to Events and open it again." }); return true; }
   if (eventClubId !== scopedClubId) { res.status(403).json({ error: "Your account doesn't have access to this. If it should, ask your club's owner to check your role on the Team page." }); return true; }
   return false;
-}
-
-// Helper: check if event uses Supercross format (mainEventOnly=true)
-async function getEventFormat(eventId: number): Promise<{ isSupercross: boolean; topPerHeat: number }> {
-  const [event] = await db.select({ scoringTableId: eventsTable.scoringTableId })
-    .from(eventsTable).where(eq(eventsTable.id, eventId));
-  if (!event?.scoringTableId) return { isSupercross: false, topPerHeat: 5 };
-
-  const [table] = await db.select({ mainEventOnly: pointsTablesTable.mainEventOnly })
-    .from(pointsTablesTable).where(eq(pointsTablesTable.id, event.scoringTableId));
-  return {
-    isSupercross: table?.mainEventOnly ?? false,
-    topPerHeat: 5,
-  };
-}
-
-/** A class's heats and its Main, with the Main's lineup from the heats' top finishers. */
-async function buildMainLineup(eventId: number, raceClass: string, topPerHeat: number | "auto"): Promise<{ mainId: number; lineup: LineupEntry[] } | "no_heats" | "no_main" | "heats_running"> {
-  const classMotos = await db.select().from(motosTable)
-    .where(and(eq(motosTable.eventId, eventId), eq(motosTable.raceClass, raceClass)))
-    .orderBy(asc(motosTable.motoNumber), asc(motosTable.id));
-  const heats: HeatForMain[] = classMotos.filter(m => m.type === "heat")
-    .map(m => ({ id: m.id, motoNumber: m.motoNumber, status: m.status, lineup: (Array.isArray(m.lineup) ? m.lineup : []) as LineupEntry[] }));
-  if (heats.length === 0) return "no_heats";
-  const main = classMotos.find(m => m.type === "main");
-  if (!main) return "no_main";
-  if (topPerHeat === "auto" && !allHeatsFinished(heats)) return "heats_running";
-  const results = await db.select().from(raceResultsTable).where(inArray(raceResultsTable.motoId, heats.map(h => h.id)));
-  const byHeat = new Map<number, HeatResult[]>();
-  for (const r of results) byHeat.set(r.motoId, [...(byHeat.get(r.motoId) ?? []), r]);
-  return { mainId: main.id, lineup: mainEventLineup(heats, byHeat, topPerHeat === "auto" ? autoTopPerHeat(heats) : topPerHeat) };
-}
-
-// Supercross: once every heat of the class is finished, its Main fills by itself.
-async function autoAdvanceToMain(eventId: number, raceClass: string) {
-  const built = await buildMainLineup(eventId, raceClass, "auto");
-  if (typeof built === "string") return;
-  await db.update(motosTable).set({ lineup: built.lineup }).where(eq(motosTable.id, built.mainId));
 }
 
 router.get("/events/:eventId/motos", async (req, res) => {
@@ -417,27 +312,6 @@ router.patch("/motos/:motoId", async (req, res) => {
   });
 });
 
-/**
- * Follow-ups once a moto is completed, by the organizer or by the race clock:
- * stop the readers, notify riders who are up next, and in Supercross advance
- * heat finishers to the main.
- */
-export async function afterMotoCompleted(moto: typeof motosTable.$inferSelect): Promise<void> {
-  notifyConnectors(moto, "stop_moto").catch(() => {});
-  // Points from the finishing order (live timing never runs the manual results save).
-  import("./results").then(({ scoreMotoPoints }) => scoreMotoPoints(moto.id)).catch(() => {});
-  sendRaceNotifications(moto.eventId).catch(() => {});
-  // "<Rider> is about to start their race" to followers of riders in the next race.
-  void alertFollowersUpNext(moto.eventId, moto.completedAt);
-  // Race Gas: riders in this race earn their website credit now.
-  if (moto.type !== "practice") void queueRaceGasCredits(moto.eventId);
-  if (moto.type === "heat" && moto.raceClass) {
-    getEventFormat(moto.eventId).then(async ({ isSupercross }) => {
-      if (isSupercross) await autoAdvanceToMain(moto.eventId, moto.raceClass!);
-    }).catch(() => {});
-  }
-}
-
 // POST /motos/:motoId/finalize — the organizer reviewed this finished moto:
 // its results become "Official results" (they're public as "Unofficial" before).
 // POST /motos/:motoId/unfinalize — back to unofficial to make more changes.
@@ -455,7 +329,6 @@ for (const action of ["finalize", "unfinalize"] as const) {
       .where(eq(motosTable.id, id))
       .returning();
     if (action === "finalize") {
-      const { scoreMotoPoints } = await import("./results");
       await scoreMotoPoints(id).catch(() => {});
     }
     const nowOfficial = await syncEventPublication(moto.eventId);

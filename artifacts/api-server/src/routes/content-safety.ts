@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { contentReportsTable, db, riderAccountsTable, riderBlocksTable, riderFollowsTable, ridersTable, usersTable } from "@workspace/db";
 import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
-import { requireRiderAuth } from "./rider-portal";
+import { requireRiderAuth } from "../middleware/riderAuth";
 import { canManageRider } from "../lib/riderAccess";
 import {
   ADMIN_ACTIONS, DAILY_REPORT_LIMIT, escapeHtml, parseReport, REPORT_REASONS, reportAlertRecipients, reportKindLabel,

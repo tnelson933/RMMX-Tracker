@@ -6,6 +6,7 @@ import { decideFix, startInvestigation } from "../lib/supportInvestigation";
 import { isAlertPhone, setOptedOut } from "../lib/smsAlerts";
 import { parseReply, replyCodeMatches, twilioSignatureValid, twiml } from "../lib/smsReplies";
 import { logger } from "../lib/logger";
+import { getAppUrl } from "../lib/appUrl";
 
 /**
  * Replies to support-alert texts (Twilio's "A message comes in" webhook):
@@ -15,13 +16,6 @@ import { logger } from "../lib/logger";
  * Twilio with the registered replies; here they only update the opt-out record.
  */
 const router = Router();
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 /** The URL Twilio signed: what's set on the Twilio number, by default APP_URL + this path. */
 function webhookUrl(): string {

@@ -14,11 +14,12 @@ import {
 } from "@workspace/db";
 import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { eventTimeZone, normalizeActiveTransponderIdentifier, todayInZone } from "@workspace/api-zod";
-import { requireRiderAuth, TIMING_NUMBER_LOCKED } from "./rider-portal";
+import { TIMING_NUMBER_LOCKED } from "./rider-portal";
+import { requireRiderAuth } from "../middleware/riderAuth";
 import { canManageRider } from "../lib/riderAccess";
 import { resolvePurchaseOptions } from "../lib/purchaseOptions";
 import { quoteRegistration, toCents } from "@workspace/pricing/quote";
-import { getUncachableStripeClient } from "../stripeClient";
+import { getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { confirmRegistrationSession } from "./registrations";
 import { riderCardError } from "../lib/stripeErrors";
 import type Stripe from "stripe";
@@ -26,6 +27,7 @@ import { browserAccount, clubStripeOf, onClub, onClubOrPlatform, paymentIntentAs
 import { acknowledgementSnapshot, liabilityWaiverSnapshot, waiverPdfOf } from "../lib/waiverSettings";
 import { sendLiabilityWaiverConfirmation } from "../lib/email";
 import { addRiderTransponderIfFree, transponderOnAnotherRider, TRANSPONDER_TAKEN_FOR_RIDER } from "../lib/riderTransponders";
+import { getAppUrl } from "../lib/appUrl";
 
 // Lets a rider fix what keeps them from Quick Check-In without staff:
 // pay an unfinished registration, sign the waiver, or add the transponder or
@@ -33,13 +35,6 @@ import { addRiderTransponderIfFree, transponderOnAnotherRider, TRANSPONDER_TAKEN
 // account's own (or managed) rider's registrations.
 
 const router = Router();
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL;
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 /** The registration, its event and rider, if the signed-in account may manage it. Sends the error otherwise. */
 async function loadOwnedRegistration(req: any, res: any) {
@@ -128,7 +123,7 @@ router.post("/rider/registrations/:regId/checkout", requireRiderAuth, async (req
     // The rider app pays in its own Stripe payment sheet (a PaymentIntent),
     // never on a web page. Confirmed by verify-payment, webhooks and the sweeper.
     if (req.body?.paymentSheet === true) {
-      const { getStripePublishableKey } = await import("../stripeClient");
+      const { getStripePublishableKey } = await import("../lib/payments/stripeClient");
       const publishableKey = await getStripePublishableKey().catch(() => "");
       if (!publishableKey) return res.status(503).json({ error: "Card payments aren't available in the app right now. Pay at the gate." });
       const totalCents = clubCents + feeCents;

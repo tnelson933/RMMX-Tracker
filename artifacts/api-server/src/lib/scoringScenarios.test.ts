@@ -9,7 +9,7 @@ import { compareStandings, computeFinishAt, scoreRider, type ScoringMoto } from 
 import { AMA_POINTS, compareOverall, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
 import { motoNeedsScoringAfterPush, scoreMotoRows, scoringFormatChanged, type MotoScoringSettings } from "@workspace/race-day-engine/points";
 import { buildSeriesStandings, orderSeriesRounds, type SeriesMotoRow, type SeriesResultRow } from "./seriesStandingsCore";
-import { buildEventOverall } from "../../../../lib/api-zod/src/eventOverall";
+import { buildEventOverall } from "@workspace/api-zod";
 
 // The website's own overall ranking (Report tab, widgets). Loaded by path so
 // this package's typecheck doesn't pull in the website's sources.

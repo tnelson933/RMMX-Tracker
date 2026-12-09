@@ -5,13 +5,13 @@ import { validateEventInput } from "../lib/validateInput";
 import { normalizeRidersPerGroup } from "../lib/teams";
 import { advanceEventStatuses } from "../lib/eventStatus";
 import { eventToday } from "@workspace/api-zod";
-import { Router, type Response } from "express";
+import { Router } from "express";
 import { db } from "@workspace/db";
 import { eventsTable, clubsTable, registrationsTable, raceResultsTable, motosTable, eventPublicationTable, discountCategoriesTable, checkinsTable, rfidAssignmentsTable, lapCrossingsTable, splitCrossingsTable, compCodesTable, enduroTimeChecksTable, enduroCheckpointArrivalsTable, eventReaderAssignmentsTable, liabilityWaiverSignaturesTable } from "@workspace/db";
 import { eq, and, sql, inArray, isNull, ne } from "drizzle-orm";
 import { normalizeEventPurchaseOptions } from "../lib/rmTrackr";
 import { clubBuiltInPrice, eventTrackrPrice } from "../lib/sellItems";
-import { normalizeState } from "../utils/normalizeState";
+import { normalizeState } from "../lib/normalizeState";
 import { quickCheckinRequirements } from "../lib/quickCheckinRequirements";
 import { missingWaiverSetup } from "../lib/waiverSettings";
 import { callerOwnsClub } from "../middleware/accessControl";
@@ -19,16 +19,11 @@ import { eventTimingTags, eventsTimingTags } from "../lib/eventTimingTags";
 import { cardPaymentsBlocked } from "../lib/stripePayments";
 import { scoringFormatChanged } from "@workspace/race-day-engine/points";
 import { SCORING_STYLE_MISMATCH, eventMismatchesSeries, seriesIdsInMap, seriesOfEvent } from "../lib/seriesScoringMatch";
+import { getStaffClubId } from "../middleware/staffClub";
 
 const router = Router();
 const normalizeTimingTechnology = (value: unknown) =>
   value === "mylaps" || value === "active_transponder" ? "active_transponder" : "rfid";
-
-/** Returns the staff user's club restriction, or null for organizer/admin. */
-function getStaffClubId(res: Response): number | null {
-  const id = res.locals.staffClubId;
-  return typeof id === "number" ? id : null;
-}
 
 type EventRow = { id: number; date: string; endDate?: string | null; status: string; registrationOpen: string | null; registrationClose: string | null; state?: string | null; trackLat?: number | null; trackLng?: number | null };
 

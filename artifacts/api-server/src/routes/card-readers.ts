@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db, clubsTable, eventsTable, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { getStripePublishableKey, getUncachableStripeClient } from "../stripeClient";
+import { getStripePublishableKey, getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { cancelReaderCharge, clubStripe, clubTerminalLocation, onClub, type ClubStripe } from "../lib/stripePayments";
 import { checkStatesCode } from "../lib/cardReaderInput";
 

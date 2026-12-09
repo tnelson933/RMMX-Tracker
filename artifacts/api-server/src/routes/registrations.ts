@@ -1,7 +1,7 @@
 import { eventToday } from "@workspace/api-zod";
 import { publicRegistrationLimit } from "../lib/routeLimits";
 import { trackrFieldProblem } from "../lib/trackrRegistry";
-import { rentalsOut } from "./rental-transponders";
+import { rentalsOut } from "../services/rentals/rentalsOut";
 import { releaseRentalLink, rentalExpiry } from "../lib/rentalTransponders";
 import { checkMoney, checkOneOf } from "../lib/validateInput";
 import { registrationOpenNow } from "../lib/eventStatus";
@@ -9,7 +9,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { registrationsTable, ridersTable, checkinsTable, eventsTable, clubsTable, compCodesTable, rfidAssignmentsTable, clubSettingsTable, riderAccountsTable, raceResultsTable, liabilityWaiverSignaturesTable, rentalTranspondersTable } from "@workspace/db";
 import { eq, and, sql, desc, asc, ne, isNull, isNotNull, inArray, or, lt, count } from "drizzle-orm";
-import { getUncachableStripeClient } from "../stripeClient";
+import { getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { normalizeActiveTransponderIdentifier } from "../lib/riderTimingIdentity";
 import { isRegistrationTransponderRequirementSatisfied } from "../lib/registrationTransponderRequirement";
 import { resolvePurchaseOptions } from "../lib/purchaseOptions";
@@ -24,7 +24,7 @@ import { profileMatchingName } from "../lib/registrationIdentity";
 import { riderAccountForMobileToken } from "../lib/riderMobileTokens";
 import { reminderAvailability, reminderStatusText, rentalReplacementCharge, sendRentalReminders, unreturnedRentals, type ReminderStatus } from "../lib/rentalReminders";
 import { teamMembersTable } from "@workspace/db";
-import { isMasked } from "../lib/privacyMask";
+import { isMasked } from "@workspace/race-day-engine/privacy-mask";
 import { parseTeamInput, parseTeamGear, saveTeamRoster, saveTeamTags, listTeamMembers, teamRegistrationId, teamRegistrationHasRoster, teamTagConflict, teamGearCounts } from "../lib/teams";
 import { eventTrackrPrice } from "../lib/sellItems";
 import { addonIsPaid, confirmAddonPayment, parseCashTendered, recordCardAddonPending, recordCashAddon, type AddonItem } from "../lib/addonPayments";
@@ -32,6 +32,8 @@ import { browserAccount, chargeOnReader, embeddedAllowed, checkoutUiParams, club
 import { acknowledgementSnapshot, clubWaiverSettings, waiverPdfOf } from "../lib/waiverSettings";
 import { addRiderTransponderIfFree, riderIdForTransponder, TRANSPONDER_TAKEN_FOR_RIDER } from "../lib/riderTransponders";
 import { entryPriceOn, quoteRegistration, toCents } from "@workspace/pricing/quote";
+import { getStaffClubId } from "../middleware/staffClub";
+import { getAppUrl } from "../lib/appUrl";
 
 /** Payment-check failures: an unknown/invalid Stripe session is the caller's error (404), anything else a 500 without Stripe's internals. */
 function sendPaymentCheckError(res: any, err: any) {
@@ -67,11 +69,6 @@ async function autoLinkTransponder(riderId: number, eventId: number, transponder
       eq(checkinsTable.riderId, riderId),
       eq(checkinsTable.eventId, eventId),
     ));
-}
-
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
 }
 
 /**
@@ -358,13 +355,6 @@ router.get("/public/riders/lookup", async (req, res) => {
 
   return res.json({ found: true, count: result.length, riders: result });
 });
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL;
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 router.get("/events/:eventId/registrations", async (req, res) => {
   const eventId = Number(req.params.eventId);
@@ -2180,7 +2170,7 @@ router.post("/public/events/:eventId/register", publicRegistrationLimit, async (
         // PaymentIntent instead of a Checkout page, on the same account and
         // confirmed by the same code (verify-payment, webhooks, sweeper).
         const sheetKey = req.body?.paymentSheet === true
-          ? await (await import("../stripeClient")).getStripePublishableKey().catch(() => "")
+          ? await (await import("../lib/payments/stripeClient")).getStripePublishableKey().catch(() => "")
           : "";
         // The app never sends riders to a web page to pay: without the key, undo and say so.
         if (req.body?.paymentSheet === true && !sheetKey) {

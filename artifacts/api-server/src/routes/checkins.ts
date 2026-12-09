@@ -7,13 +7,9 @@ import { splitRegistrationTag } from "../lib/eventTimingTags";
 import { paidAddonsByRegistration } from "../lib/addonPayments";
 import { addRiderTransponderIfFree, listTranspondersForRiders } from "../lib/riderTransponders";
 import { riderTiedToClub, RIDER_NOT_IN_CLUB_ERROR } from "../lib/clubRiderAccess";
+import { getStaffClubId } from "../middleware/staffClub";
 
 const router = Router();
-
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
-}
 
 async function checkEventOwnership(eventId: number, staffCId: number | null, res: any): Promise<boolean> {
   if (staffCId === null) return true;

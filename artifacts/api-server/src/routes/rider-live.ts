@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db, riderAccountsTable, ridersTable } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
-import { requireRiderAuth } from "./rider-portal";
+import { requireRiderAuth } from "../middleware/riderAuth";
 import { canManageRider, managedRiderIds } from "../lib/riderAccess";
 import { effectiveVisibility } from "../lib/riderResume";
 import { isBlocked } from "../lib/contentSafety";
