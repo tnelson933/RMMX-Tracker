@@ -22,7 +22,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { liveMotoForClub } from "./liveSession";
 import type { IncomingMessage, Server } from "http";
 import { db } from "@workspace/db";
-import { readersTable, motosTable, eventsTable, practiceSessionsTable } from "@workspace/db/schema";
+import { readersTable, practiceSessionsTable } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
 import { logger } from "./logger";
 

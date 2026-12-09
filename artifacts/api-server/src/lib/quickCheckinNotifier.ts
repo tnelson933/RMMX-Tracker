@@ -1,4 +1,4 @@
-import { eventToday, eventTimeZone, todayInZone, hourInZone } from "@workspace/api-zod";
+import { eventTimeZone, todayInZone, hourInZone } from "@workspace/api-zod";
 import {
   db,
   eventsTable,

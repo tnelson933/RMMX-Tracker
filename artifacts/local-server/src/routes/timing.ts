@@ -3,7 +3,7 @@ import { clearRegistryAlerts, gateTrackrRead, registryAlerts, verifyReader } fro
 import { recordTagsInPayload, scannerOpen } from "../lib/recentTags";
 import { Router } from "express";
 import { pickEnduroGate } from "@workspace/api-zod";
-import { compareStandings, computeFinishAt, everyoneFinished, finishGraceMs, flagTimeFor, scoreRider, type ScoringMoto } from "@workspace/race-day-engine/lap-scoring";
+import { flagTimeFor, type ScoringMoto } from "@workspace/race-day-engine/lap-scoring";
 import {
   BURST_DUPLICATE_MS,
   checkinForResult,
@@ -30,7 +30,7 @@ import {
   storedTime,
 } from "@workspace/race-day-engine/crossing-time";
 import type { Response } from "express";
-import { getDb, parseJsonArr, parseJson } from "../db";
+import { getDb, parseJsonArr } from "../db";
 import { rejectForeignBrowserIngest } from "../lib/request-origin";
 import { afterMotoCompleted, scoreMotoPoints } from "./results";
 import {

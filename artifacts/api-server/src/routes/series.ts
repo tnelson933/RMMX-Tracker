@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { seriesTable, seriesPointsTable, raceResultsTable, ridersTable, eventsTable, motosTable, registrationsTable, pointsTablesTable, clubsTable, eventPublicationTable, usersTable } from "@workspace/db";
+import { seriesTable, eventsTable, registrationsTable, clubsTable } from "@workspace/db";
 import { eq, inArray, and } from "drizzle-orm";
 import { computeSeriesStandings } from "../lib/seriesStandings";
 import { scoringTableUsable } from "../lib/scoringTables";

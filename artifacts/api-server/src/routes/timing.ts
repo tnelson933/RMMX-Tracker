@@ -15,13 +15,12 @@ import {
   checkinsTable,
   eventsTable,
   usersTable,
-  practiceSessionsTable,
   registrationsTable,
 } from "@workspace/db";
 import { ENDURO_ALL_CLASSES, rerankEnduroTest, resolveEnduroRiderClass } from "./enduro-scoring";
 import { pairEnduroRuns } from "../lib/enduroOverall";
 import { logger } from "../lib/logger";
-import { eq, and, asc, desc, isNotNull, isNull, or, gt, gte, lt, sql, inArray, ilike, ne, type AnyColumn } from "drizzle-orm";
+import { eq, and, asc, desc, isNotNull, isNull, gt, gte, lt, sql, inArray, ne } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { authorizeIngest, clubIdForEvent, clubIdForMoto, ingestCallerIsAuthenticated } from "../lib/ingestAuth";
 import { riderTiedToClub, RIDER_NOT_IN_CLUB_ERROR } from "../lib/clubRiderAccess";
@@ -65,15 +64,7 @@ import {
   effectiveCrossingTime,
   isImplausiblyFutureCrossing,
 } from "../lib/crossingTimestamp";
-import {
-  compareStandings,
-  computeFinishAt,
-  everyoneFinished,
-  finishGraceMs,
-  lapTimeToMs,
-  scoreRider,
-  type ScoringMoto,
-} from "@workspace/race-day-engine/lap-scoring";
+import { type ScoringMoto } from "@workspace/race-day-engine/lap-scoring";
 import {
   advanceAnnouncerLifecycle,
   createAnnouncerLifecycleState,

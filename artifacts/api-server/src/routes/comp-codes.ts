@@ -2,7 +2,7 @@ import { Router } from "express";
 import { compCodeCheckLimit } from "../lib/routeLimits";
 import { db } from "@workspace/db";
 import { compCodesTable, eventsTable, ridersTable, clubsTable, registrationsTable } from "@workspace/db";
-import { eq, and, isNull, sql } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import crypto from "crypto";
 
 const router = Router();

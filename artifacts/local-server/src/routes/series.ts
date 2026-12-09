@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { compareOverall, isLowerBetter, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
+import { isLowerBetter } from "@workspace/race-day-engine/overall-order";
 import { getDb } from "../db";
 import { computeSeriesStandings } from "../lib/series-standings";
 import { newDesktopId } from "../lib/desktop-ids";
@@ -65,11 +65,6 @@ function foreignEventIds(eventIds: unknown, clubId: number): number[] {
     (getDb().prepare(`SELECT id FROM events WHERE club_id = ? AND id IN (${ids.map(() => "?").join(",")})`).all(clubId, ...ids) as Array<{ id: number }>).map(r => r.id),
   );
   return ids.filter(id => !own.has(id));
-}
-
-/** A class's standings are official once all its finished races are finalized (as in the cloud). */
-function classOfficial(motos: any[], raceClass: string): boolean {
-  return motos.filter((m: any) => (m.race_class ?? "") === raceClass).every((m: any) => m.results_finalized_at != null);
 }
 
 router.get("/series", (req, res) => {

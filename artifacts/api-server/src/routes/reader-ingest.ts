@@ -27,9 +27,7 @@ import {
   eventsTable,
   lapCrossingsTable,
   rfidAssignmentsTable,
-  ridersTable,
   enduroCheckpointArrivalsTable,
-  practiceSessionsTable,
   motosTable,
   registrationsTable,
 } from "@workspace/db/schema";

@@ -1,6 +1,6 @@
 import { tagEquals } from "./tagMatch";
 import { db, ridersTable, riderTranspondersTable } from "@workspace/db";
-import { and, asc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { effectiveVisibility } from "./riderResume";
 import {
   normalizeTransponderNumber,
@@ -62,18 +62,6 @@ export async function riderIdsForTransponders(tags: string[]): Promise<Map<strin
       }
     }
   }
-  return out;
-}
-
-/** Every number each rider owns (normalized), for lookups that start from riders. */
-export async function transponderNumbersByRider(riderIds: number[]): Promise<Map<number, string[]>> {
-  const out = new Map<number, string[]>(riderIds.map((id) => [id, []]));
-  if (riderIds.length === 0) return out;
-  const rows = await db.select({ riderId: riderTranspondersTable.riderId, number: riderTranspondersTable.transponderNumber })
-    .from(riderTranspondersTable)
-    .where(inArray(riderTranspondersTable.riderId, riderIds))
-    .orderBy(asc(riderTranspondersTable.id));
-  for (const r of rows) out.get(r.riderId)?.push(r.number);
   return out;
 }
 

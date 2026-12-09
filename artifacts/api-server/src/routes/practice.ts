@@ -11,11 +11,10 @@ import {
   ridersTable,
   eventsTable,
   usersTable,
-  clubSettingsTable,
   registrationsTable,
   riderAccountsTable,
 } from "@workspace/db";
-import { eq, and, desc, asc, ilike, or, inArray, ne, isNull, isNotNull, gt } from "drizzle-orm";
+import { eq, and, desc, asc, or, inArray, ne, isNull, isNotNull, gt } from "drizzle-orm";
 import { PRACTICE_DURATION_ERROR, practiceDurationMs, practiceEndsAt, practiceTimeRemainingMs, practiceTimeUp } from "@workspace/race-day-engine/practice-clock";
 import { managedRiderIds } from "../lib/riderAccess";
 import { riderIdForTransponder } from "../lib/riderTransponders";

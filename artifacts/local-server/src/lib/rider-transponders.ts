@@ -22,9 +22,6 @@ export const TRANSPONDER_KIND_NAMES: Record<TransponderKind, string> = {
   rfid: "RFID sticker",
 };
 
-/** _rider_profile_dirty field name for "this rider's list changed offline". */
-export const TRANSPONDERS_DIRTY_FIELD = "transponders";
-
 export function normalizeTransponderNumber(value: string | null | undefined): string | null {
   const v = typeof value === "string" ? value.trim().toLowerCase() : "";
   return v || null;

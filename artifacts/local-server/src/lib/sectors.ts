@@ -34,7 +34,7 @@ export {
   type SplitGap,
   type TimingPoint,
 } from "@workspace/race-day-engine/sectors";
-import { bestSectors, computeRiderSectors, courseFromAssignments, fieldBestSectors, riderTimingPoints, sectorNames, type Course, type CoursePoint, type LapSectors, type MotoSectors } from "@workspace/race-day-engine/sectors";
+import { bestSectors, computeRiderSectors, courseFromAssignments, fieldBestSectors, riderTimingPoints, sectorNames, type Course, type CoursePoint, type MotoSectors } from "@workspace/race-day-engine/sectors";
 export { practiceSectors, practiceSplitFor, type PracticeCourse, type PracticeRiderSectors } from "@workspace/race-day-engine/sectors";
 import { planSplitRefile, practiceSplitFor, type PracticeCourse } from "@workspace/race-day-engine/sectors";
 import { storedTime } from "@workspace/race-day-engine/crossing-time";

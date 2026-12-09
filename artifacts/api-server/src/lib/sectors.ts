@@ -15,7 +15,7 @@
  */
 import { db } from "@workspace/db";
 import { eventReaderAssignmentsTable, lapCrossingsTable, splitCrossingsTable, motosTable } from "@workspace/db/schema";
-import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, sql } from "drizzle-orm";
 
 export {
   bestSectors,
@@ -33,7 +33,7 @@ export {
   type SplitGap,
   type TimingPoint,
 } from "@workspace/race-day-engine/sectors";
-import { bestSectors, computeRiderSectors, courseFromAssignments, fieldBestSectors, riderTimingPoints, sectorNames, type Course, type CoursePoint, type LapSectors, type MotoSectors } from "@workspace/race-day-engine/sectors";
+import { bestSectors, computeRiderSectors, courseFromAssignments, fieldBestSectors, riderTimingPoints, sectorNames, type Course, type CoursePoint, type MotoSectors } from "@workspace/race-day-engine/sectors";
 
 /** The event-wide course (finish + ordered splits). Enduro test gates are not part of it. */
 export async function getCourse(eventId: number): Promise<Course> {
@@ -139,10 +139,4 @@ export async function recordSplitCrossing(input: {
 export async function splitForReader(eventId: number, readerId: number): Promise<CoursePoint | null> {
   const course = await getCourse(eventId);
   return course.splits.find(s => s.readerId === readerId) ?? null;
-}
-
-/** Splits recorded so far, newest last (for results exports and the rider app). */
-export async function listSplitCrossings(motoId: number) {
-  return db.select().from(splitCrossingsTable).where(eq(splitCrossingsTable.motoId, motoId))
-    .orderBy(asc(splitCrossingsTable.crossingTime), asc(splitCrossingsTable.id));
 }

@@ -11,7 +11,7 @@
  * Lookups are cached for a short time; every registry write clears the cache.
  */
 import { db, trackrReadersTable, trackrTranspondersTable } from "@workspace/db";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
   classifyRead,
   normalizeTrackrNumber as normalizeActiveTransponderIdentifier,
