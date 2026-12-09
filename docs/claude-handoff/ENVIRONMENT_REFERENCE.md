@@ -20,6 +20,18 @@ process environment or add a reviewed development-only loader.
 | `LOG_LEVEL` | API logger | Optional logging verbosity |
 | `VITE_CLOUD_URL` | Built web client / desktop UI | Public cloud origin, not a secret; used for links from desktop |
 
+## Security switches and hosting (cloud API)
+
+| Name | Purpose / notes |
+| --- | --- |
+| `TIMING_INGEST_ENFORCE` | `1`/`true`/`on` makes every club's timing ingest require a reader token or signed-in organizer. Default off: older RM Connect, bridges and hand-programmed reader URLs send no credential and are only logged (`timing_ingest_unauthenticated`). Owner decision (audit S-2) |
+| `TIMING_INGEST_AUTH_OVERRIDE` | `off` is the emergency kill switch: ingest is open again for every club, overriding `TIMING_INGEST_ENFORCE` and per-club settings |
+| `CORS_EXTRA_ORIGINS` | Optional. Extra browser origins (comma-separated) allowed to call the API with cookies, beyond rmroost.com, `APP_URL` and the Railway domain |
+| `RAILWAY_PUBLIC_DOMAIN` | Set by Railway; added to the allowed browser origins |
+| `WEB_DIST_DIR` | Built website the API serves on the same origin (Railway image sets it) |
+| `UPLOADS_DIR` | Persistent folder for uploaded files (Railway: `/data/uploads` on a volume) |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the platform Stripe webhook (`/api/stripe/webhook`). Off Replit it must be set for that endpoint to verify events |
+
 ## Payments, email, storage and AI
 
 | Name | Purpose / migration constraint |
@@ -42,7 +54,7 @@ process environment or add a reviewed development-only loader.
 | `SUPPORT_GITHUB_BRANCH` | Branch it reads and opens pull requests against (default `claude/railway-deploy`) |
 | `PUBLIC_OBJECT_SEARCH_PATHS` | Current storage search prefixes, comma-separated |
 | `PRIVATE_OBJECT_DIR` | Current private object prefix |
-| `DEFAULT_OBJECT_STORAGE_BUCKET_ID` | Replit-provisioned bucket identifier; inventory may include it even where application code reads the other paths |
+| `DEFAULT_OBJECT_STORAGE_BUCKET_ID` | Replit-provisioned bucket identifier. Not read by any code (2026-12 audit) |
 | `AI_INTEGRATIONS_ANTHROPIC_BASE_URL` | Current Anthropic-compatible proxy base; replace/adapt outside Replit |
 | `AI_INTEGRATIONS_ANTHROPIC_API_KEY` | Current managed proxy credential; not a portable direct Anthropic key |
 | `AI_INTEGRATIONS_OPENAI_BASE_URL` | Current OpenAI-compatible proxy base |
@@ -88,6 +100,7 @@ deploy healthcheck.
 | `SYNC_TOKEN` | Secret sync credential where supported |
 | `CLOUD_EMAIL` | Private login identifier for authorized sync fallback |
 | `CLOUD_PASSWORD` | Secret; never commit or include in export |
+| `DESKTOP_CONTROL_TOKEN` | Set by the desktop app for each launch of its local server; guards the local server's desktop-only routes. Not configured by hand |
 | `GITHUB_TOKEN` / workflow `GH_TOKEN` | Owner-controlled source/release automation, not needed by ordinary race operators |
 
 Electron also stores credentials using its own encrypted storage. Those local
@@ -98,7 +111,7 @@ user stores are not in the source package.
 | Name | Purpose / notes |
 | --- | --- |
 | `EXPO_PUBLIC_DOMAIN` | API hostname, **without** `https://`; current code prepends HTTPS |
-| `EXPO_PUBLIC_REPL_ID` | Replit preview/build metadata; review necessity outside Replit |
+| `EXPO_PUBLIC_REPL_ID` | Replit preview/build metadata. Not read by any code (2026-12 audit) |
 | `EXPO_PACKAGER_PROXY_URL` | Replit preview proxy configuration; adapt normal Expo development |
 | `REACT_NATIVE_PACKAGER_HOSTNAME` | Development bundler reachability |
 | `METRO_PORT` | Optional Metro build diagnostic/export port |
@@ -107,6 +120,15 @@ user stores are not in the source package.
 Public-prefixed mobile variables are embedded in the application binary.
 Do not put credentials there. Inspect `app.json`, `eas.json`, Metro config,
 the mobile build script, and the EAS workflow together.
+
+## Development and CI only
+
+| Name | Purpose |
+| --- | --- |
+| `DEV_API_PROXY` | Vite dev server: where `/api` (and WebSockets) is proxied; set by `scripts/dev-local.mjs` |
+| `PG_BIN` / `PGPORT` | `scripts/local-pg.mjs`: portable PostgreSQL binaries folder and port (default 5432) |
+| `ADMIN_DATABASE_URL` | `scripts/ci/migration-rehearsal.mjs`: a server connection allowed to create and drop the rehearsal databases |
+| `REHEARSAL_DB_PREFIX` / `KEEP_REHEARSAL_DBS` | Migration rehearsal: database name prefix (default `ci_rehearsal`); set the second to keep the databases for inspection |
 
 ## Replit-specific runtime variables
 
@@ -118,6 +140,8 @@ These are platform metadata/identity, not values to recreate from guessed text:
 - `REPLIT_CONNECTORS_HOSTNAME`, `REPL_IDENTITY`, `WEB_REPL_RENEWAL`.
 
 The last two identity variables are sensitive runtime tokens. Do not copy them.
+
+`REPL_ID`, `REPLIT_DEV_DOMAIN`, `REPLIT_INTERNAL_APP_DOMAIN` and `REPLIT_ENVIRONMENT` are not read by any code (2026-12 audit). `REPLIT_DOMAINS` is still the last fallback for public links, and the Replit connector variables are still a fallback for Stripe keys.
 Refactor integration fallback code to target-host credentials where needed.
 Do not use the old development domain as a replacement production origin.
 
