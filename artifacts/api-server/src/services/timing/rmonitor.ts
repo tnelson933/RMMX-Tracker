@@ -1,7 +1,7 @@
 // RMonitor protocol lines for the rfid_bridge.py --rmonitor feed. Moved from
 // routes/timing.ts (Phase F).
 import { formatLapTime } from "@workspace/race-day-engine/leaderboard";
-import { buildLeaderboard } from "./leaderboard";
+import type { buildLeaderboard } from "./leaderboard";
 
 export function rmonitorEscape(s: string): string {
   return s.replace(/"/g, "'");
