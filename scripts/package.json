@@ -4,11 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "import-data": "tsx ./src/import-event-data.ts",
-    "sync-to-cloud": "tsx ./src/sync-to-cloud.ts",
-    "seed:rmmx": "tsx ./src/seed-rmmx-riders.ts",
-    "migrate:entry-fee-category": "tsx ./src/migrate-entry-fee-category.ts",
-    "check:github-sync": "tsx ./src/check-github-sync.ts",
     "validate:registration-schema": "tsx ./src/validate-registration-schema.ts",
     "benchmark:live-timing": "tsx ./src/benchmark-live-timing.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
