@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect } from "react";
 import { useRouteTitle } from "@/hooks/useDocumentTitle";
+import { isPlatformStaff, isPlatformTeam, RACE_RUNNING_PERM_KEYS } from "@/lib/platformTeam";
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -234,6 +235,14 @@ function ProtectedRoute({ children, permKey, bare }: { children: React.ReactNode
   useOrganizerPreload(isAuthenticated);
   if (isLoading) return <Loading />;
   if (!isAuthenticated) return <Redirect to={loginWithNext()} />;
+
+  // The RM platform team doesn't run races: no race-day, practice or setup pages (owner, 2026-12-09).
+  if (permKey && isPlatformTeam(user) && RACE_RUNNING_PERM_KEYS.has(permKey)) return <Redirect to="/dashboard" />;
+  // RM staff (no club) have the owner dashboard and nothing else.
+  if (isPlatformStaff(user)) {
+    if (permKey === "dashboard") return bare ? <>{children}</> : <OrganizerLayout>{children}</OrganizerLayout>;
+    if (permKey) return <Redirect to="/dashboard" />;
+  }
 
   // Staff permission enforcement
   if (user?.role === "staff" && permKey && !permissions.includes(permKey)) {
