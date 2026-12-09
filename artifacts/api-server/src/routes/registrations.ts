@@ -29,6 +29,7 @@ import { waiverPdfOf } from "../lib/waiverSettings";
 import { addRiderTransponderIfFree } from "../lib/riderTransponders";
 import { entryPriceOn, quoteRegistration, toCents } from "@workspace/pricing/quote";
 import { getStaffClubId } from "../middleware/staffClub";
+import { staffMayTakePayments, PAYMENTS_PERMISSION_ERROR } from "../middleware/staffPermissions";
 import { getAppUrl } from "../lib/appUrl";
 import { confirmRegistrationSession } from "../services/registrations/payments";
 import { RiderRow, resolveRegistrationRider, submittedRiderProfile, requestRiderAccount, fillOnlyEmptyProfileFields, keepSavedTimingNumbers } from "../services/registrations/riders";
@@ -446,6 +447,9 @@ router.patch("/registrations/:registrationId", async (req, res) => {
     checkOneOf(req.body, "paymentStatus", ["unpaid", "paid", "refunded"]) ??
     checkMoney(req.body, ["amountPaid"]);
   if (invalid) return res.status(400).json({ error: invalid });
+  // Marking an entry paid or refunded, or changing what was paid, is Payments work.
+  const touchesMoney = [paymentStatus, amountPaid, paymentMethod, req.body.cashTendered].some(v => v !== undefined);
+  if (touchesMoney && !staffMayTakePayments(res)) return res.status(403).json({ error: PAYMENTS_PERMISSION_ERROR });
   const updates: Record<string, unknown> = {};
   if (status !== undefined) updates.status = status;
   if (paymentStatus !== undefined) {

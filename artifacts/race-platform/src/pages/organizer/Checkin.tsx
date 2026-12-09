@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RENTAL_UNITS_KEY, useRentalUnits } from "@/components/organizer/RentalInventory";
 import { Link, useParams } from "wouter";
@@ -281,6 +282,8 @@ export default function Checkin() {
   const eventId = parseInt(params.eventId || "0");
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  // Renting or selling a tag and collecting its fee take money: staff need Payments.
+  const canTakePayments = useAuth().hasPermission("payments");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -1128,7 +1131,7 @@ export default function Checkin() {
                         {/* One button rents or sells whichever tag this rider can still get (Hick's law:
                             one chip instead of two). Renting alone keeps its own red button. */}
                         {(() => {
-                          if (groupRace) return null;
+                          if (groupRace || !canTakePayments) return null;
                           const canRent = transponderRentalEnabled && transponderRentalFee != null
                             && !(checkin as any).transponderRental && !(checkin as any).rmTrackrPurchased;
                           const rent = () => setRentalTarget({ registrationId: checkin.registrationId!, riderName: checkin.riderName });
@@ -1231,7 +1234,7 @@ export default function Checkin() {
                           ) : (
                             <span className="flex-1 min-w-[12rem]"><strong>Rented a transponder.</strong> Hand them a rental unit and record its number so you know which one comes back.</span>
                           )}
-                          {rentalUnpaid && !isOffline && (
+                          {rentalUnpaid && !isOffline && canTakePayments && (
                             <Button size="sm" className="h-7 text-xs bg-red-600 hover:bg-red-700" onClick={() => setRentalTarget({ registrationId: checkin.registrationId!, riderName: checkin.riderName, collect: true })}>
                               Collect ${Number(transponderRentalFee).toFixed(2)}
                             </Button>
@@ -1253,7 +1256,7 @@ export default function Checkin() {
                           ) : (
                             <span className="flex-1 min-w-[12rem]"><strong>Bought an {RM_TRACKR_NAME}.</strong> Hand them a new one and assign its number.</span>
                           )}
-                          {trackrUnpaid && !isOffline && (
+                          {trackrUnpaid && !isOffline && canTakePayments && (
                             <Button size="sm" className="h-7 text-xs bg-red-600 hover:bg-red-700" onClick={() => setTrackrTarget({ registrationId: checkin.registrationId!, riderName: checkin.riderName, collect: true })}>
                               Collect ${(trackrPrice ?? RM_TRACKR_PRICE).toFixed(2)}
                             </Button>

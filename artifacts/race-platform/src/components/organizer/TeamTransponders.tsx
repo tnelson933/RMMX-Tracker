@@ -8,6 +8,7 @@ import { CardPaymentPanel, type CardStarted, type CardStartOptions } from "@/com
 import { responseErrorMessage } from "@/lib/friendlyErrors";
 import { RM_TRACKR_NAME } from "@/lib/rmTrackr";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface TeamMember {
   id: number;
@@ -60,7 +61,9 @@ export function TeamTranspondersDialog({ eventId, registrationId, teamName, ride
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const priceOf = (i: SaleItem) => (i === "rfid" ? rfidPrice : i === "trackr" ? trackrPrice : rentalPrice);
-  const sellable = (["trackr", "rental", "rfid"] as SaleItem[]).filter(i => priceOf(i) != null);
+  // Selling takes money: staff need the Payments permission (organizers always can).
+  const canTakePayments = useAuth().hasPermission("payments");
+  const sellable = canTakePayments ? (["trackr", "rental", "rfid"] as SaleItem[]).filter(i => priceOf(i) != null) : [];
   const [item, setItem] = useState<SaleItem>(sellable[0] ?? "rfid");
   const [qty, setQty] = useState(1);
   const [saleStep, setSaleStep] = useState<"pick" | "cash" | "card">("pick");
