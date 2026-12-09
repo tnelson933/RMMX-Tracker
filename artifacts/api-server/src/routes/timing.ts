@@ -1,4 +1,4 @@
-import { teamTagRider, teamNamesByRider } from "../lib/teams";
+import { teamTagRider } from "../lib/teams";
 import { afterMotoCompleted } from "../services/motos/lifecycle";
 import { scoreMotoPoints } from "../services/scoring/points";
 import { withMotoLock } from "../services/timing/motoLock";
@@ -23,14 +23,13 @@ import {
 import { ENDURO_ALL_CLASSES, rerankEnduroTest, resolveEnduroRiderClass } from "../lib/scoring/enduro";
 import { pairEnduroRuns } from "../lib/enduroOverall";
 import { logger } from "../lib/logger";
-import { eq, and, asc, desc, isNotNull, isNull, gt, gte, lt, sql, inArray, ne } from "drizzle-orm";
+import { eq, and, asc, desc, isNotNull, isNull, lt, sql, inArray, ne } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { authorizeIngest, clubIdForEvent, clubIdForMoto, ingestCallerIsAuthenticated } from "../lib/ingestAuth";
 import { riderTiedToClub, RIDER_NOT_IN_CLUB_ERROR } from "../lib/clubRiderAccess";
 import { callerOwnsClub } from "../middleware/accessControl";
 import { textToSpeech, speakScript } from "@workspace/integrations-openai-ai-server/audio";
 import { processPracticeCrossing } from "./practice";
-import { computeMotoSectors } from "../lib/sectors";
 import { tagEquals } from "../lib/tagMatch";
 import { planSplitRefile } from "@workspace/race-day-engine/sectors";
 import {
@@ -48,21 +47,10 @@ import {
   timedRaceShouldClose,
   type RoutingMoto,
 } from "@workspace/race-day-engine/crossings";
-import {
-  analyticsLapNumbers,
-  firstBestLapNumber,
-  formatLapTime,
-  leaderboardEntries,
-  leaderboardSnapshot,
-  raceAnalytics,
-  withLeaderboardGaps,
-  withSectorDetail,
-  type LeaderboardEntry,
-} from "@workspace/race-day-engine/leaderboard";
+import { formatLapTime } from "@workspace/race-day-engine/leaderboard";
 import { recordTagSeen } from "../lib/recentTags";
 import {
   canonicalizeCrossingTimestamp,
-  deriveClockSkewRepair,
   directActiveCrossingTime,
   effectiveCrossingTime,
   isImplausiblyFutureCrossing,
@@ -82,6 +70,9 @@ import {
   type AnnouncerPositionChange,
 } from "../lib/announcerScript";
 import { getStaffClubId } from "../middleware/staffClub";
+import { AnnouncerEvent, sseSubscribe, sseUnsubscribe, sseBroadcast, broadcastAnnouncement, announcerSubscribe, announcerUnsubscribe, broadcastCrossingAccepted, rmonitorSubscribe, rmonitorUnsubscribe, rmonitorBroadcast, rmonitorClientCount } from "../services/timing/liveFeeds";
+import { buildLeaderboard, LeaderboardSnapshot } from "../services/timing/leaderboard";
+import { buildRMonitorLines } from "../services/timing/rmonitor";
 
 const router = Router();
 
@@ -107,21 +98,6 @@ async function checkEventClubAccess(eventId: number, staffCId: number | null): P
   const [event] = await db.select({ clubId: eventsTable.clubId }).from(eventsTable).where(eq(eventsTable.id, eventId));
   return !!event && event.clubId === staffCId;
 }
-
-// ── SSE registry: motoId → connected Response objects ─────────────────────────
-const sseClients = new Map<number, Set<Response>>();
-
-type AnnouncerEvent = {
-  id: string;
-  sequence: number;
-  kind: "start" | "lap" | "time_expired" | "extra_lap" | "finish";
-  lap: number;
-  createdAt: string;
-  /** When the race moment happened (leader's crossing, start, flag); players drop calls that arrive too late. */
-  eventAt: string;
-  audioUrl: string;
-  label: string;
-};
 
 type AnnouncerState = {
   sequence: number;
@@ -156,269 +132,18 @@ function activeAnnouncement(state: AnnouncerState): AnnouncerEvent | null {
   return ageMs <= ANNOUNCER_CLIP_WINDOW_MS ? state.currentEvent : null;
 }
 
-function sseSubscribe(motoId: number, res: Response) {
-  if (!sseClients.has(motoId)) sseClients.set(motoId, new Set());
-  sseClients.get(motoId)!.add(res);
-}
-
-function sseUnsubscribe(motoId: number, res: Response) {
-  sseClients.get(motoId)?.delete(res);
-}
-
-export function sseBroadcast(motoId: number, data: object) {
-  const clients = sseClients.get(motoId);
-  if (!clients?.size) return;
-  const payload = `data: ${JSON.stringify(data)}\n\n`;
-  for (const client of [...clients]) {
-    try {
-      (client as any).write(payload);
-    } catch {
-      clients.delete(client);
-    }
-  }
-}
-
-function broadcastAnnouncement(motoId: number, announcement: AnnouncerEvent) {
-  const clients = announcerClients.get(motoId);
-  if (!clients?.size) return;
-  const payload = `data: ${JSON.stringify({ type: "announcement", announcement })}\n\n`;
-  for (const client of [...clients]) {
-    try {
-      (client as any).write(payload);
-    } catch {
-      clients.delete(client);
-    }
-  }
-}
-
-const announcerClients = new Map<number, Set<Response>>();
-
-function announcerSubscribe(motoId: number, res: Response) {
-  if (!announcerClients.has(motoId)) announcerClients.set(motoId, new Set());
-  announcerClients.get(motoId)!.add(res);
-}
-
-function announcerUnsubscribe(motoId: number, res: Response) {
-  announcerClients.get(motoId)?.delete(res);
-}
-
-function broadcastCrossingAccepted(input: {
-  motoId: number;
-  crossingId: number;
-  lapNumber: number;
-  lapTimeMs: number;
-  crossingTime: Date;
-  readerId?: string;
-  readerReceivedAt?: string;
-  ingestStartedAt: string;
-}) {
-  sseBroadcast(input.motoId, {
-    type: "crossing_accepted",
-    motoId: input.motoId,
-    crossingId: input.crossingId,
-    lapNumber: input.lapNumber,
-    lapTimeMs: input.lapTimeMs,
-    crossingTime: input.crossingTime.toISOString(),
-    readerReceivedAt: input.readerReceivedAt ?? null,
-    ingestStartedAt: input.ingestStartedAt,
-    acknowledgedAt: new Date().toISOString(),
-    readerId: input.readerId ?? null,
-  });
-}
-
-// ── RMonitor SSE registry: eventId → bridge connections ───────────────────────
-// Each entry is a bridge running rfid_bridge.py with --rmonitor enabled.
-// Messages are RMonitor protocol lines (\r\n terminated) wrapped as JSON arrays.
-const rmonitorClients = new Map<number, Set<Response>>();
-
-function rmonitorSubscribe(eventId: number, res: Response) {
-  if (!rmonitorClients.has(eventId)) rmonitorClients.set(eventId, new Set());
-  rmonitorClients.get(eventId)!.add(res);
-}
-
-function rmonitorUnsubscribe(eventId: number, res: Response) {
-  rmonitorClients.get(eventId)?.delete(res);
-}
-
-function rmonitorBroadcast(eventId: number, lines: string[]) {
-  const clients = rmonitorClients.get(eventId);
-  if (!clients?.size) return;
-  const payload = `data: ${JSON.stringify({ lines })}\n\n`;
-  for (const client of [...clients]) {
-    try {
-      (client as any).write(payload);
-    } catch {
-      clients.delete(client);
-    }
-  }
-}
-
-export function rmonitorClientCount(eventId: number): number {
-  return rmonitorClients.get(eventId)?.size ?? 0;
-}
-
 // ── RMonitor message builders ──────────────────────────────────────────────────
 // All times in "M:SS.cc" (centiseconds) — the active transponder timing format.
 // Lines do NOT include the trailing \r\n — the bridge adds that when sending TCP.
 
-function rmonitorEscape(s: string): string {
-  return s.replace(/"/g, "'");
-}
-
-function buildRMonitorLines(
-  snapshot: NonNullable<Awaited<ReturnType<typeof buildLeaderboard>>>,
-  crossing?: { riderId: number | null; bibNumber?: string | null; lapTimeMs: number; lapNumber: number }
-): string[] {
-  const lines: string[] = [];
-
-  // $B — session info
-  lines.push(`$B,"1","${rmonitorEscape(snapshot.motoName)}"`);
-
-  // $A — one competitor record per known rider
-  for (const e of snapshot.leaderboard) {
-    const reg = e.bibNumber ?? String(e.riderId ?? "?");
-    const name = rmonitorEscape(e.riderName ?? "");
-    const [first = "", ...rest] = name.split(" ");
-    const last = rest.join(" ");
-    lines.push(`$A,"${reg}","${reg}",0,"${first}","${last}","USA",1`);
-  }
-
-  // $F — new crossing (the lap that just happened)
-  if (crossing) {
-    const entry = snapshot.leaderboard.find((e) => e.riderId === crossing.riderId);
-    const reg = crossing.bibNumber ?? (entry?.bibNumber ?? String(crossing.riderId ?? "?"));
-    const lapStr = formatLapTime(crossing.lapTimeMs);
-    const totalMs = entry?.totalMs ?? crossing.lapTimeMs;
-    lines.push(`$F,"${reg}","${reg}","${lapStr}","${formatLapTime(totalMs)}",${crossing.lapNumber}`);
-  }
-
-  // $G — full leaderboard positions
-  for (const e of snapshot.leaderboard) {
-    const reg = e.bibNumber ?? String(e.riderId ?? "?");
-    lines.push(
-      `$G,${e.position},"${reg}","${reg}","${e.bestLap ?? ""}","${e.lastLap ?? ""}","${e.totalTime ?? ""}",${e.laps}`
-    );
-  }
-
-  return lines;
-}
-
 export { formatLapTime };
-
-/**
- * Race callouts (race-day engine raceAnalytics) from the crossings on the
- * laps it needs and each rider's best lap.
- */
-async function loadRaceAnalytics(motoId: number, raceStyle: string | null | undefined, entries: LeaderboardEntry[]) {
-  const lapNumbers = analyticsLapNumbers(entries);
-  const [crossings, bestLaps] = await Promise.all([
-    lapNumbers.length > 0
-      ? db.select({ riderId: lapCrossingsTable.riderId, lapNumber: lapCrossingsTable.lapNumber })
-        .from(lapCrossingsTable)
-        .where(and(eq(lapCrossingsTable.motoId, motoId), inArray(lapCrossingsTable.lapNumber, lapNumbers)))
-        .orderBy(asc(lapCrossingsTable.crossingTime), asc(lapCrossingsTable.id))
-      : Promise.resolve([]),
-    db.select({ riderId: lapCrossingsTable.riderId, bestLapMs: sql<number | null>`min(${lapCrossingsTable.lapTimeMs})` })
-      .from(lapCrossingsTable)
-      .where(and(
-        eq(lapCrossingsTable.motoId, motoId),
-        isNotNull(lapCrossingsTable.riderId),
-        gte(lapCrossingsTable.lapNumber, firstBestLapNumber(raceStyle)),
-        gt(lapCrossingsTable.lapTimeMs, 0),
-      ))
-      .groupBy(lapCrossingsTable.riderId),
-  ]);
-  return raceAnalytics(entries, crossings, bestLaps);
-}
-
-// ── Leaderboard snapshot from current race_results ─────────────────────────────
-export async function buildLeaderboard(motoId: number) {
-  const [moto] = await db.select().from(motosTable).where(eq(motosTable.id, motoId));
-  if (!moto) return null;
-  const [event] = await db
-    .select({ raceStyle: eventsTable.raceStyle })
-    .from(eventsTable)
-    .where(eq(eventsTable.id, moto.eventId));
-
-  // Repair the distinctive failure mode produced by a reader clock running in
-  // the future. lapNumber plus insertion id is the logical order; absolute
-  // crossing_time cannot be trusted in this case. Delayed (past) uploads are
-  // deliberately left untouched. Enduro tests pair start/finish reads by
-  // insertion order instead, so this lap-based repair doesn't apply to them.
-  if (moto.startedAt && moto.type !== "enduro_test") {
-    const crossings = await db
-      .select()
-      .from(lapCrossingsTable)
-      .where(eq(lapCrossingsTable.motoId, motoId))
-      .orderBy(asc(lapCrossingsTable.lapNumber), asc(lapCrossingsTable.id));
-    const byRider = new Map<number, typeof crossings>();
-    for (const crossing of crossings) {
-      if (crossing.riderId == null) continue;
-      const group = byRider.get(crossing.riderId) ?? [];
-      group.push(crossing);
-      byRider.set(crossing.riderId, group);
-    }
-    for (const [riderId, riderCrossings] of byRider) {
-      const repaired = deriveClockSkewRepair(moto.startedAt, riderCrossings);
-      if (!repaired?.length) continue;
-      await db.transaction(async tx => {
-        for (const crossing of repaired) {
-          await tx.update(lapCrossingsTable)
-            .set({ crossingTime: crossing.crossingTime, lapTimeMs: crossing.lapTimeMs })
-            .where(eq(lapCrossingsTable.id, crossing.id));
-        }
-        const lapTimes = repaired.map(c => c.lapTimeMs);
-        const totalMs = lapTimes.reduce((sum, value) => sum + value, 0);
-        await tx.update(raceResultsTable)
-          .set({ lapTimes, totalTime: formatLapTime(totalMs) })
-          .where(and(
-            eq(raceResultsTable.motoId, motoId),
-            eq(raceResultsTable.riderId, riderId),
-          ));
-      });
-    }
-  }
-
-  const results = await db
-    .select({
-      id: raceResultsTable.id,
-      riderId: raceResultsTable.riderId,
-      raceClass: raceResultsTable.raceClass,
-      position: raceResultsTable.position,
-      lapTimes: raceResultsTable.lapTimes,
-      totalTime: raceResultsTable.totalTime,
-      dnf: raceResultsTable.dnf,
-      dns: raceResultsTable.dns,
-      bibNumber: raceResultsTable.bibNumber,
-      firstName: ridersTable.firstName,
-      lastName: ridersTable.lastName,
-    })
-    .from(raceResultsTable)
-    .leftJoin(ridersTable, eq(raceResultsTable.riderId, ridersTable.id))
-    .where(eq(raceResultsTable.motoId, motoId))
-    .orderBy(asc(raceResultsTable.position));
-
-  // Group race: results are filed under each team's captain; show the team.
-  const teamNames = await teamNamesByRider(moto.eventId);
-  const entries = withLeaderboardGaps(leaderboardEntries(
-    results.map(r => ({ ...r, lapTimes: Array.isArray(r.lapTimes) ? (r.lapTimes as unknown[]) : [] })),
-    { raceStyle: event?.raceStyle, motoType: moto.type, teamNames },
-  ));
-  const analytics = await loadRaceAnalytics(motoId, event?.raceStyle, entries);
-  // Sector times when the event's course map has split readers (null otherwise).
-  const sectors = await computeMotoSectors(motoId);
-  return leaderboardSnapshot({
-    ...moto,
-    lineupSize: Array.isArray(moto.lineup) ? moto.lineup.length : 0,
-  }, { leaderboard: withSectorDetail(entries, sectors), sectors, analytics });
-}
-
-type LeaderboardSnapshot = NonNullable<Awaited<ReturnType<typeof buildLeaderboard>>>;
 
 // Burst duplicates and the minimum lap time: race-day engine crossings.ts (BURST_DUPLICATE_MS).
 
 // Per-moto async lock: services/timing/motoLock.ts (one lock map for the process).
 export { withMotoLock };
+export { buildLeaderboard };
+export { sseBroadcast, rmonitorClientCount };
 
 /** The database or the open transaction a crossing is saved in (all or nothing). */
 type Queryable = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
