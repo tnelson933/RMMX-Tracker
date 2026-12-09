@@ -80,9 +80,14 @@ test("crossing gate: registered reader and transponder are timed; anything else 
   }
 
   // A retired reader stays off RM's review list; a never-registered one goes on it.
-  await new Promise((r) => setTimeout(r, 200));
-  const listed = await db.select({ m: trackrReaderSightingsTable.machineId }).from(trackrReaderSightingsTable)
+  // The sighting is written in the background: wait for it (up to 5 s) rather than a fixed delay.
+  const listSightings = () => db.select({ m: trackrReaderSightingsTable.machineId }).from(trackrReaderSightingsTable)
     .where(inArray(trackrReaderSightingsTable.machineId, ["NOT-ON-THE-LIST", RETIRED_READER]));
+  let listed = await listSightings();
+  for (let waited = 0; listed.length === 0 && waited < 5000; waited += 50) {
+    await new Promise((r) => setTimeout(r, 50));
+    listed = await listSightings();
+  }
   assert.deepEqual(listed.map((r) => r.m), ["NOT-ON-THE-LIST"]);
 
   // The organizer sees one alert per unit, newest first, with repeat counts.

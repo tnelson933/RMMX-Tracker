@@ -9,7 +9,7 @@ import { scoreMotoRows, scoringStylesMatch, type ScoringStyle } from "@workspace
 import { fingerprintsByRider, resultsFingerprint, ridersToNotify } from "./resultsNotifyCore";
 import { riderSeriesEntries, sortRiderSeries } from "./riderSeriesCore";
 import { buildSeriesStandings } from "./seriesStandingsCore";
-import { combineProblem, motoRounds, planCombinedStarts, type CombineCandidate } from "../../../../lib/api-zod/src/combinedStarts";
+import { combineProblem, motoRounds, planCombinedStarts, type CombineCandidate } from "@workspace/api-zod";
 
 // ── A race must be scored like the series it counts toward ───────────────────
 
