@@ -434,6 +434,60 @@
   }
 }
 
+/* Hand-built pill buttons across the site (not the shared Button) get the same
+   press response: a quick scale so every pill feels like it heard the tap. */
+@media (prefers-reduced-motion: no-preference) {
+  button[class*="rounded-full"]:not(:disabled),
+  a[class*="rounded-full"][href] {
+    transition-property: color, background-color, border-color, box-shadow, scale, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out);
+  }
+  button[class*="rounded-full"]:not(:disabled):active,
+  a[class*="rounded-full"][href]:active {
+    scale: 0.97;
+  }
+}
+
+/* Clickable cards (a card that is, or sits inside, a link/button): the border
+   warms and a soft shadow lifts it on hover; it presses in slightly on tap. */
+@utility press-card {
+  transition-property: border-color, box-shadow, scale;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover, a:hover > &, button:hover > & {
+      border-color: hsl(var(--primary));
+      box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.28);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:active, a:active > &, button:active > & {
+      scale: 0.985;
+    }
+  }
+}
+
+/* Skeletons: a soft light sweep instead of a blinking pulse; still with reduced motion. */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.55), transparent);
+  animation: skeleton-sweep 1.4s var(--ease-in-out) infinite;
+}
+@keyframes skeleton-sweep {
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after { animation: none; display: none; }
+}
+
 @utility hide-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

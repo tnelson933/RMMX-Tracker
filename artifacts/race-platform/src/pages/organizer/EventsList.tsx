@@ -2315,7 +2315,7 @@ export default function EventsList() {
           ) : filteredEvents.length > 0 ? (
             filteredEvents.map(event => (
               <Link key={event.id} href={`/events/${event.id}`}>
-                <Card className="hover-elevate cursor-pointer hover:border-primary transition-all">
+                <Card className="press-card cursor-pointer">
                   <CardContent className="p-0 flex items-center">
                     <div className="bg-sidebar p-4 flex flex-col justify-center items-center text-sidebar-foreground w-24 shrink-0 rounded-l-md border-r">
                       <span className="text-xs font-bold uppercase tracking-widest mb-1">{format(parseISO(event.date.substring(0, 10)), 'MMM')}</span>

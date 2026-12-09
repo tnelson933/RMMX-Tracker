@@ -273,7 +273,7 @@ export default function Dashboard() {
                 {dashboard?.upcomingEventList?.length ? (
                   dashboard.upcomingEventList.map(event => (
                     <Link key={event.id} href={`/events/${event.id}`}>
-                      <Card className="hover:border-primary transition-colors cursor-pointer hover-elevate">
+                      <Card className="press-card cursor-pointer">
                         <CardContent className="p-4 flex items-center justify-between">
                           <div className="flex items-center gap-4">
                             <div className="bg-muted px-4 py-2 rounded text-center min-w-16">

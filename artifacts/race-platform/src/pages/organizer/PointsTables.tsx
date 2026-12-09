@@ -1183,7 +1183,7 @@ function TableCard({ table, onClick }: { table: PointsTable; onClick: () => void
   return (
     <button
       onClick={onClick}
-      className="group w-full text-left rounded-xl border bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-5 flex flex-col gap-3"
+      className="group w-full text-left rounded-xl border bg-card press-card p-5 flex flex-col gap-3"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">

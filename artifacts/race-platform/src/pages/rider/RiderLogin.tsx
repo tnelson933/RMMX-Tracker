@@ -40,7 +40,7 @@ function PrimaryButton({ busy, disabled, children }: { busy: boolean; disabled?:
     <button
       type="submit"
       disabled={busy || disabled}
-      className="w-full min-h-[56px] rounded-full bg-[#B30000] text-white font-heading font-extrabold uppercase tracking-[1px] text-[18px] flex items-center justify-center gap-2 hover:bg-[#990000] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+      className="w-full min-h-[56px] rounded-full bg-[#B30000] text-white font-heading font-extrabold uppercase tracking-[1px] text-[18px] flex items-center justify-center gap-2 hover:bg-[#990000] disabled:opacity-45 disabled:cursor-not-allowed transition-[background-color,scale] duration-150 ease-[var(--ease-out)] active:scale-[0.98] motion-reduce:active:scale-100"
     >
       {busy ? <Loader2 size={20} className="animate-spin" /> : children}
     </button>
