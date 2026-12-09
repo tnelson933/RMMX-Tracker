@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -140,7 +141,7 @@ export function RentalInventory() {
   }
 
   async function remove(unit: RentalUnit) {
-    if (!window.confirm(`Remove ${unit.label ?? unit.transponderNumber.toUpperCase()} from your rental units?`)) return;
+    if (!(await confirmAction({ title: `Remove ${unit.label ?? unit.transponderNumber.toUpperCase()}?`, description: "It comes off your rental units.", confirmLabel: "Remove", destructive: true }))) return;
     setBusyId(unit.id);
     try {
       const res = await fetch(`/api/rental-transponders/${unit.id}`, { method: "DELETE", credentials: "include" });

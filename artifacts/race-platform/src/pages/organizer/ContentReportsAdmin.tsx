@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ export default function ContentReportsAdmin() {
   if (!isAdmin) return <div className="p-8 text-muted-foreground">Only RM Roost admins can review reports.</div>;
 
   const act = async (r: Report, action: Action) => {
-    if (action !== "dismiss" && !window.confirm(`${ACTION_LABEL[action]} for ${r.riderName}? This can't be undone from here.`)) return;
+    if (action !== "dismiss" && !(await confirmAction({ title: `${ACTION_LABEL[action]} for ${r.riderName}?`, description: "This can't be undone from here.", confirmLabel: ACTION_LABEL[action], destructive: true }))) return;
     setBusy(`${r.id}:${action}`);
     try {
       const out = await getJson<{ closed: number; note: string | null }>(`/api/admin/content-reports/${r.id}/resolve`, { method: "POST", body: JSON.stringify({ action }) });
@@ -96,8 +97,8 @@ export default function ContentReportsAdmin() {
                 {r.reporterEmail ? <p className="mt-1 text-xs text-muted-foreground">From {r.reporterEmail}</p> : null}
               </div>
               <div className="flex gap-3 items-start">
-                {r.avatarUrl ? <img src={r.avatarUrl} alt="Headshot" className="h-20 w-20 rounded-full object-cover border" /> : null}
-                {r.coverUrl ? <img src={r.coverUrl} alt="Background" className="h-20 w-36 rounded object-cover border" /> : null}
+                {r.avatarUrl ? <img src={r.avatarUrl} loading="lazy" decoding="async" alt="Headshot" className="h-20 w-20 rounded-full object-cover border" /> : null}
+                {r.coverUrl ? <img src={r.coverUrl} loading="lazy" decoding="async" alt="Background" className="h-20 w-36 rounded object-cover border" /> : null}
                 <div className="text-sm text-muted-foreground min-w-0">
                   {r.bio ? <p className="whitespace-pre-wrap">{r.bio}</p> : <p className="italic">No bio</p>}
                   {r.sponsors ? <p className="mt-1">Sponsors: {r.sponsors}</p> : null}

@@ -24,7 +24,7 @@ const NAV = [
 function Lockup({ onClick }: { onClick?: () => void }) {
   return (
     <Link href="/" className="flex items-center gap-3 shrink-0" onClick={onClick}>
-      <img src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="RM Roost" className="h-11 md:h-14 w-auto" />
+      <img width={640} height={200} src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="RM Roost" className="h-11 md:h-14 w-auto" />
     </Link>
   );
 }
@@ -221,7 +221,7 @@ function PublicFooter() {
             <div className="col-span-2 md:col-span-1 flex md:justify-end items-start">
               <div className="flex flex-col gap-2">
                 <span className="text-[13px] text-[#A8A8A8] uppercase tracking-[2px]">Powered by</span>
-                <img src={`${BASE}brand/rmatv-wordmark.svg`} alt="Rocky Mountain ATV/MC" className="h-12 w-auto" />
+                <img width={336} height={72} loading="lazy" src={`${BASE}brand/rmatv-wordmark.svg`} alt="Rocky Mountain ATV/MC" className="h-12 w-auto" />
               </div>
             </div>
           </div>

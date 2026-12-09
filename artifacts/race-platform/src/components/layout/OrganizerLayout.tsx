@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { toast } from "@/hooks/use-toast";
+import { confirmAction } from "@/components/ConfirmHost";
 import { RegistryAlerts } from "@/components/organizer/RegistryAlerts";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -93,7 +95,7 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
   const quit = async () => {
     setQuitting(true);
     try { await quitMirror(); }
-    catch { setQuitting(false); window.alert("Couldn't quit mirroring. Check your connection and try again."); }
+    catch { setQuitting(false); toast({ title: "Couldn't quit mirroring", description: "Check your connection and try again.", variant: "destructive" }); }
   };
 
   const isStaff = user?.role === "staff";
@@ -159,7 +161,7 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
   const SidebarContent = () => (
     <>
       <div className="h-16 flex items-center px-4 gap-3 border-b border-sidebar-border/50 shrink-0">
-        <img src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="RM Roost" className="h-11 w-auto shrink-0" />
+        <img width={640} height={200} src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="RM Roost" className="h-11 w-auto shrink-0" />
         {/* Close button — mobile only */}
         <button
           className="ml-auto md:hidden p-1 rounded hover:bg-sidebar-accent text-sidebar-foreground/70"
@@ -390,7 +392,7 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
           >
             <Menu size={22} />
           </button>
-          <img src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="RM Roost" className="h-8 w-auto" />
+          <img width={640} height={200} src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="RM Roost" className="h-8 w-auto" />
           <div className="ml-auto">
             <LocalSyncBadge />
           </div>
@@ -447,8 +449,8 @@ export function OrganizerLayout({ children }: { children: React.ReactNode }) {
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => {
-              if (streaming.length === 1 || window.confirm(`End all ${streaming.length} live cameras?`)) stopAll();
+            onClick={async () => {
+              if (streaming.length === 1 || await confirmAction({ title: `End all ${streaming.length} live cameras?`, confirmLabel: "End all", destructive: true })) stopAll();
             }}
             className="h-7 text-xs font-heading uppercase tracking-wider text-red-400 hover:bg-red-500/20 hover:text-red-300 px-3"
           >

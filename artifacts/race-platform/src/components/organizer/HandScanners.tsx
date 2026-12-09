@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { Link } from "wouter";
 import { QRCodeSVG } from "qrcode.react";
 import { ChevronDown, ScanLine, Plus, Loader2, Trash2, Copy, Check, CheckCircle2, MapPin, KeyRound } from "lucide-react";
@@ -90,7 +91,7 @@ export function HandScanners() {
   };
 
   const remove = async (s: Scanner) => {
-    if (!window.confirm(`Remove "${s.name}"? It stops sending reads and comes off the Course Map.`)) return;
+    if (!(await confirmAction({ title: `Remove "${s.name}"?`, description: "It stops sending reads and comes off the Course Map.", confirmLabel: "Remove", destructive: true }))) return;
     const res = await fetch(`/api/readers/${s.id}`, { method: "DELETE", credentials: "include" });
     if (res.ok) { if (connecting?.id === s.id) setConnecting(null); load(); }
     else toast({ title: "Couldn't remove the scanner", description: (await res.json().catch(() => ({}))).error, variant: "destructive" });

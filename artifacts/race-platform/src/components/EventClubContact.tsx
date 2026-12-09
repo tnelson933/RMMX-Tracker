@@ -28,7 +28,7 @@ export function EventClubContact({ info, compact = false }: { info: ClubContactI
   return (
     <div className="flex items-start gap-4 min-w-0">
       {info.clubLogoUrl && !compact && (
-        <img src={info.clubLogoUrl} alt="" className="h-12 w-12 shrink-0 rounded-[10px] border border-[#ECECEC] bg-white object-contain p-1" />
+        <img loading="lazy" decoding="async" src={info.clubLogoUrl} alt="" className="h-12 w-12 shrink-0 rounded-[10px] border border-[#ECECEC] bg-white object-contain p-1" />
       )}
       <div className="min-w-0 space-y-1">
         <div className="text-[13px] font-bold uppercase tracking-[1.5px] text-[#555]">Hosted by</div>

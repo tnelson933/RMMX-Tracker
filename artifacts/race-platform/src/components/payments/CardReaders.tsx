@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -108,7 +109,7 @@ export function CardReaders() {
   }
 
   async function remove(r: Reader) {
-    if (!window.confirm(`Remove ${r.label}? You can add it again later with a new pairing code.`)) return;
+    if (!(await confirmAction({ title: `Remove ${r.label}?`, description: "You can add it again later with a new pairing code.", confirmLabel: "Remove", destructive: true }))) return;
     setBusy(r.id);
     try {
       await send("DELETE", `/api/stripe/connect/readers/${r.id}`);

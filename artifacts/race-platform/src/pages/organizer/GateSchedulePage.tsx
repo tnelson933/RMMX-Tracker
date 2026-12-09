@@ -667,7 +667,7 @@ function Header({ event, events, selectedId, onSelect, healthy }: {
   return (
     <div className="bg-[#0d1220] border-b border-white/[0.08] px-6 py-4 flex items-center gap-4 shrink-0">
       <div className="flex items-center gap-3 shrink-0">
-        <img src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="RM Roost" className="h-11 w-auto" />
+        <img width={640} height={200} src={`${import.meta.env.BASE_URL}brand/rm-roost-banner-640.png`} alt="RM Roost" className="h-11 w-auto" />
       </div>
 
       <div className="w-px h-8 bg-white/10 shrink-0" />

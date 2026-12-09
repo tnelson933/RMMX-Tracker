@@ -710,7 +710,7 @@ function ExerciseCard({ ex, color }: { ex: WorkoutExercise; color: string }) {
   const muscles = Array.isArray(ex.muscleGroups) ? ex.muscleGroups : [];
   return (
     <div className="rounded-xl border border-[#3A3A3A] bg-[#242424] overflow-hidden" style={{ borderLeft: `3px solid ${color}` }}>
-      {ex.imageUrl && !imgError && <img src={ex.imageUrl} alt="" className="w-full aspect-video object-cover" onError={() => setImgError(true)} />}
+      {ex.imageUrl && !imgError && <img src={ex.imageUrl} loading="lazy" decoding="async" alt="" className="w-full aspect-video object-cover" onError={() => setImgError(true)} />}
       <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} className="w-full flex items-center gap-3 p-3.5 pb-2.5 text-left">
         <span className="w-10 h-10 shrink-0 rounded-[10px] flex items-center justify-center" style={{ backgroundColor: `${color}33` }}><Dumbbell size={18} className="text-white" /></span>
         <span className="flex-1 min-w-0">

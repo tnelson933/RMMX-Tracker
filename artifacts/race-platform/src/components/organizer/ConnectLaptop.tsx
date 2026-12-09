@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { Laptop, Loader2, KeyRound, Trash2, RefreshCw, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -77,7 +78,7 @@ export function ConnectLaptop() {
   };
 
   const remove = async (laptop: LaptopRow) => {
-    if (!window.confirm(`Disconnect "${laptop.name}"? Its readers stop sending reads until the laptop is connected again with a new code.`)) return;
+    if (!(await confirmAction({ title: `Disconnect "${laptop.name}"?`, description: "Its readers stop sending reads until the laptop is connected again with a new code.", confirmLabel: "Disconnect", destructive: true }))) return;
     const res = await fetch(`/api/readers/laptops/${laptop.id}`, { method: "DELETE", credentials: "include" });
     if (res.ok) loadLaptops();
     else toast({ title: "Couldn't disconnect the laptop", description: (await res.json().catch(() => ({}))).error, variant: "destructive" });

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetClubSettings, usePutClubSettings } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -262,9 +263,9 @@ export default function TeamPage() {
     if (!track) return;
     const used = track.eventCount ?? 0;
     const warning = used > 0
-      ? `Remove ${track.name}? ${used} event${used === 1 ? " uses" : "s use"} it. ${used === 1 ? "It keeps its" : "They keep their"} course map, but won't get later changes to this track.`
-      : `Remove ${track.name} from your Track Library?`;
-    if (!window.confirm(warning)) return;
+      ? `${used} event${used === 1 ? " uses" : "s use"} it. ${used === 1 ? "It keeps its" : "They keep their"} course map, but won't get later changes to this track.`
+      : "It comes off your Track Library.";
+    if (!(await confirmAction({ title: `Remove ${track.name}?`, description: warning, confirmLabel: "Remove", destructive: true }))) return;
     try {
       const res = await fetch(`/api/tracks/${id}`, { method: "DELETE", credentials: "include" });
       if (!res.ok && res.status !== 404) throw await responseError(res);
@@ -332,9 +333,9 @@ export default function TeamPage() {
   };
 
   // Remove liability waiver PDF
-  const removeLiabilityWaiverPdf = () => {
+  const removeLiabilityWaiverPdf = async () => {
     if (!clubId) return;
-    if (!window.confirm("Remove the liability waiver PDF and its signing fields? Waivers riders already signed are kept.")) return;
+    if (!(await confirmAction({ title: "Remove the liability waiver PDF?", description: "Its signing fields go too. Waivers riders already signed are kept.", confirmLabel: "Remove", destructive: true }))) return;
     setLiabilityWaiverPdfUrl(null);
     setLiabilityWaiverFields([]);
     putSettings.mutate(
@@ -416,9 +417,9 @@ export default function TeamPage() {
   };
 
   // Remove waiver PDF
-  const removeWaiverPdf = () => {
+  const removeWaiverPdf = async () => {
     if (!clubId) return;
-    if (!window.confirm("Remove the acknowledgement PDF? Riders won't see it at registration.")) return;
+    if (!(await confirmAction({ title: "Remove the acknowledgement PDF?", description: "Riders won't see it at registration.", confirmLabel: "Remove", destructive: true }))) return;
     setWaiverPdfUrl(null);
     putSettings.mutate(
       { clubId, data: { waiverPdfUrl: null } as any },

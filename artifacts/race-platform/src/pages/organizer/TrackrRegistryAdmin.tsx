@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { parsePackingList } from "@workspace/race-day-engine/trackr-registry";
 import { useAuth } from "@/contexts/AuthContext";
@@ -416,7 +417,7 @@ function TransponderList({ onChange }: { onChange: () => void }) {
                       {r.clubId != null ? (
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => getJson(`/api/admin/trackr-registry/rental-pool/${r.id}`, { method: "DELETE" }), `${r.transponderNumber} taken out of ${r.clubName}'s pool`)}>Remove from pool</Button>
                       ) : (
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (window.confirm(`Delete ${r.transponderNumber} from the registry? Use this only for a number added by mistake.`)) void run(() => getJson(`/api/admin/trackr-registry/transponders/${r.id}`, { method: "DELETE" }), `${r.transponderNumber} deleted`); }}>Delete</Button>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={async () => { if (await confirmAction({ title: `Delete ${r.transponderNumber} from the registry?`, description: "Use this only for a number added by mistake.", confirmLabel: "Delete", destructive: true })) void run(() => getJson(`/api/admin/trackr-registry/transponders/${r.id}`, { method: "DELETE" }), `${r.transponderNumber} deleted`); }}>Delete</Button>
                       )}
                     </td>
                   </tr>
@@ -506,7 +507,7 @@ function Readers({ onChange }: { onChange: () => void }) {
                       <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => getJson(`/api/admin/trackr-registry/readers/${r.id}`, { method: "PATCH", body: JSON.stringify({ status: r.status === "active" ? "retired" : "active" }) }), r.status === "active" ? `${r.machineId} retired` : `${r.machineId} active again`)}>
                         {r.status === "active" ? "Retire" : "Make active"}
                       </Button>
-                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (window.confirm(`Delete reader ${r.machineId}? Its reads won't be timed.`)) void run(() => getJson(`/api/admin/trackr-registry/readers/${r.id}`, { method: "DELETE" }), `${r.machineId} deleted`); }}>Delete</Button>
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={async () => { if (await confirmAction({ title: `Delete reader ${r.machineId}?`, description: "Its reads won't be timed.", confirmLabel: "Delete", destructive: true })) void run(() => getJson(`/api/admin/trackr-registry/readers/${r.id}`, { method: "DELETE" }), `${r.machineId} deleted`); }}>Delete</Button>
                     </td>
                   </tr>
                 ))}

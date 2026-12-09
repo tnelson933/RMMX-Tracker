@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -149,8 +150,8 @@ export function SellItemsManager() {
                   {item.kind === "custom" && (
                     <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
                       aria-label={`Remove ${item.name}`} title="Remove item (events that offer it keep it)"
-                      onClick={() => {
-                        if (window.confirm(`Remove ${item.name}? Events that already offer it keep it.`)) {
+                      onClick={async () => {
+                        if (await confirmAction({ title: `Remove ${item.name}?`, description: "Events that already offer it keep it.", confirmLabel: "Remove", destructive: true })) {
                           void run(item.id, () => send("DELETE", `/api/sell-items/${item.id}`), "Couldn't remove the item");
                         }
                       }}>

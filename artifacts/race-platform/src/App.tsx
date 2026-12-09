@@ -3,6 +3,7 @@ import { useRouteTitle } from "@/hooks/useDocumentTitle";
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
+import { ConfirmHost } from "@/components/ConfirmHost";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { RiderAuthProvider, useRiderAuth } from "@/contexts/RiderAuthContext";
@@ -529,6 +530,7 @@ function App() {
                 <Router />
               </WouterRouter>
               <Toaster />
+              <ConfirmHost />
               {isDesktopApp() && (
                 <OptionalLazy>
                   <DesktopSyncModal />

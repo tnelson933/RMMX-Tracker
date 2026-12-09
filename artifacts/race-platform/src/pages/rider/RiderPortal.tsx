@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import {
@@ -224,7 +225,7 @@ function GarageRow({ profile, open, onToggle }: { profile: RiderProfile; open: b
                   {b.isDefault && <span className="text-[12px] text-[#A8A8A8]">Main bike</span>}
                 </button>
                 <button type="button" disabled={change.isPending} aria-label={`Remove ${bs}`}
-                  onClick={() => { if (window.confirm(`Remove this bike?\n${bs}`)) change.mutate({ kind: "delete", bikeId: b.id }); }}
+                  onClick={async () => { if (await confirmAction({ title: "Remove this bike?", description: bs, confirmLabel: "Remove", destructive: true })) change.mutate({ kind: "delete", bikeId: b.id }); }}
                   className="mr-1 flex h-10 w-10 items-center justify-center rounded-lg text-[#A8A8A8] hover:bg-[#2E2E2E] hover:text-white">
                   <Trash2 size={16} />
                 </button>

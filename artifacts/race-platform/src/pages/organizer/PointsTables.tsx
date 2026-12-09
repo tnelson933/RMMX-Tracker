@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { AMA_POINTS } from "@workspace/race-day-engine/overall-order";
 import { useQueryClient } from "@tanstack/react-query";
@@ -1295,7 +1296,7 @@ export default function PointsTables() {
   }
 
   async function handleDelete(table: PointsTable) {
-    if (!confirm(`Delete "${table.name}"? This cannot be undone.`)) return;
+    if (!(await confirmAction({ title: `Delete "${table.name}"?`, description: "This can't be undone.", confirmLabel: "Delete", destructive: true }))) return;
     try {
       await deleteMutation.mutateAsync({ tableId: table.id });
       toast({ title: "Points table deleted" });

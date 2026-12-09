@@ -169,7 +169,7 @@ export default function RiderLogin() {
       <div aria-hidden className="pointer-events-none absolute -top-24 -left-1/4 w-[150%] h-[260px] -rotate-[8deg] bg-[linear-gradient(180deg,transparent_0,transparent_40%,rgba(179,0,0,0.55)_40%,rgba(179,0,0,0.55)_46%,transparent_46%,transparent_58%,rgba(255,255,255,0.08)_58%,rgba(255,255,255,0.08)_60%,transparent_60%)]" />
 
       <main className="relative flex-1 w-full max-w-[460px] mx-auto px-5 pt-8 pb-16 flex flex-col items-center">
-        <img src="/brand/rm-roost-hero.png" alt="RM Roost" className="w-full max-w-[400px] h-auto" />
+        <img width={1600} height={501} src="/brand/rm-roost-hero.png" alt="RM Roost" className="w-full max-w-[400px] h-auto" />
 
         <h1 className="mt-5 text-center font-heading font-extrabold uppercase text-[32px] sm:text-[36px] leading-[1.05] tracking-[1px] text-white">
           Race day starts here

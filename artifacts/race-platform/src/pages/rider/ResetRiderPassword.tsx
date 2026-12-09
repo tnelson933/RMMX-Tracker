@@ -21,7 +21,7 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="rider-theme min-h-screen flex flex-col relative overflow-hidden">
       <div aria-hidden className="pointer-events-none absolute -top-24 -left-1/4 w-[150%] h-[260px] -rotate-[8deg] bg-[linear-gradient(180deg,transparent_0,transparent_40%,rgba(179,0,0,0.55)_40%,rgba(179,0,0,0.55)_46%,transparent_46%,transparent_58%,rgba(255,255,255,0.08)_58%,rgba(255,255,255,0.08)_60%,transparent_60%)]" />
       <div className="relative flex-1 w-full max-w-[460px] mx-auto px-5 pt-8 pb-16 flex flex-col items-center">
-        <img src="/brand/rm-roost-hero.png" alt="RM Roost" className="w-full max-w-[360px] h-auto" />
+        <img width={1600} height={501} src="/brand/rm-roost-hero.png" alt="RM Roost" className="w-full max-w-[360px] h-auto" />
         <div className="mt-7 w-full rounded-2xl border border-[#3A3A3A] bg-[#242424]/95 p-5 sm:p-6 shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
           {children}
         </div>

@@ -1,4 +1,5 @@
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
+import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { isQualifyingRace } from "@workspace/race-day-engine/lineups";
@@ -2134,7 +2135,7 @@ export default function Motos() {
 
   // A finished moto or enduro test back to running (laps kept, results unofficial again).
   const handleReopen = async (moto: Moto) => {
-    if (!window.confirm(`Reopen "${moto.name}"? It goes back to running with its laps kept, so missed laps or runs can be recorded. Its results go back to unofficial; finish it again when done.`)) return;
+    if (!(await confirmAction({ title: `Reopen "${moto.name}"?`, description: "It goes back to running with its laps kept, so missed laps or runs can be recorded. Its results go back to unofficial; finish it again when done.", confirmLabel: "Reopen" }))) return;
     try {
       const res = await fetch(`/api/motos/${moto.id}/reopen`, { method: "POST", credentials: "include" });
       const body = await res.json().catch(() => ({}));

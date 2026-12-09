@@ -4,6 +4,7 @@
  * manage the profile. Riders under 18 are private unless a parent or manager
  * makes them public.
  */
+import { confirmAction } from "@/components/ConfirmHost";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -150,7 +151,7 @@ export function ProfileManagers({ riderId }: { riderId: number }) {
             </div>
             {(data.isOwner || m.isYou) && (
               <button type="button" aria-label={m.isYou ? "Stop managing this profile" : `Remove ${m.email}`}
-                onClick={() => { if (window.confirm(m.isYou ? "Stop managing this profile? You'll lose access to it." : `Remove ${m.email}? They'll lose access to this rider's profile.`)) remove.mutate(m.id); }}
+                onClick={async () => { if (await confirmAction(m.isYou ? { title: "Stop managing this profile?", description: "You'll lose access to it.", confirmLabel: "Stop managing", destructive: true } : { title: `Remove ${m.email}?`, description: "They'll lose access to this rider's profile.", confirmLabel: "Remove", destructive: true })) remove.mutate(m.id); }}
                 className="text-[#A8A8A8] hover:text-white">
                 <XCircle size={18} />
               </button>

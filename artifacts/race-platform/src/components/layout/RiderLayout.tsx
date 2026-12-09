@@ -195,7 +195,7 @@ export function RiderLayout({
       <header className="sticky top-0 z-30 bg-[#161616]/95 backdrop-blur border-b border-[#2E2E2E]">
         <div className="mx-auto max-w-6xl px-4 h-[64px] flex items-center gap-4">
           <Link href="/rider/home" aria-label="RM Roost rider home" className="shrink-0">
-            <img src="/brand/rm-roost-hero.png" alt="RM Roost" className="h-[42px] w-auto" />
+            <img width={1600} height={501} src="/brand/rm-roost-hero.png" alt="RM Roost" className="h-[42px] w-auto" />
           </Link>
           <div className="flex-1 flex justify-center">
             {isAuthenticated && <TopTabs current={current} />}

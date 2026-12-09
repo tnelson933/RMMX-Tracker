@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import {
   Wifi, Timer, Copy, Check, Send, RefreshCw,
   CheckCircle2, XCircle, Download, Circle, ExternalLink,
@@ -751,11 +752,12 @@ export default function ReaderSetup() {
   }
 
   async function handleRotateReader(reader: { id: number; name: string }) {
-    const confirmed = window.confirm(
-      `Issue a new URL and token for "${reader.name}"?\n\n` +
-      "The current URL and token stop working immediately. Reprogram the reader " +
-      "with the new URL, and re-select the reader in RM Connect.",
-    );
+    const confirmed = await confirmAction({
+      title: `Issue a new URL and token for "${reader.name}"?`,
+      description: "The current URL and token stop working immediately. Reprogram the reader " +
+        "with the new URL, and re-select the reader in RM Connect.",
+      confirmLabel: "Issue new token",
+    });
     if (!confirmed) return;
     try {
       await rotateReaderMutation.mutateAsync({ readerId: reader.id });
@@ -1304,7 +1306,7 @@ export default function ReaderSetup() {
                           <KeyRound size={14} />
                         </button>
                         <button
-                          onClick={() => { if (window.confirm(`Remove "${reader.name}"? RM Connect stops sending its reads.`)) handleDeleteReader(reader.id); }}
+                          onClick={async () => { if (await confirmAction({ title: `Remove "${reader.name}"?`, description: "RM Connect stops sending its reads.", confirmLabel: "Remove", destructive: true })) handleDeleteReader(reader.id); }}
                           className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded"
                           title="Remove reader"
                         >

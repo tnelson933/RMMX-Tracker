@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { confirmAction } from "@/components/ConfirmHost";
 import { CheckCircle2, AlertTriangle, WifiOff, Loader2, ScanLine, MapPin } from "lucide-react";
 
 /**
@@ -347,8 +348,8 @@ function ScanScreen({ paired, onUnpair }: { paired: Paired; onUnpair: () => void
       </div>
 
       <button
-        onClick={() => {
-          if (pending > 0 && !window.confirm(`${pending} scan${pending === 1 ? " hasn't" : "s haven't"} been sent yet and will be lost. Disconnect anyway?`)) return;
+        onClick={async () => {
+          if (pending > 0 && !(await confirmAction({ title: "Disconnect anyway?", description: `${pending} scan${pending === 1 ? " hasn't" : "s haven't"} been sent yet and will be lost.`, confirmLabel: "Disconnect", destructive: true }))) return;
           try { localStorage.removeItem(QUEUE_KEY); } catch {}
           onUnpair();
         }}
