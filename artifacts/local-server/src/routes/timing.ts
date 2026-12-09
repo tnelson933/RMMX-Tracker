@@ -377,7 +377,7 @@ function rescoreRider(moto: any, riderId: number | null, tagNumber: string, cros
     `).run(moto.event_id, moto.id, riderId, moto.race_class, checkin?.bibNumber ?? null, JSON.stringify(score.lapTimes), formatLapTime(score.totalMs));
   }
 
-  const allResults = (db.prepare("SELECT id, lap_times, dnf, dns FROM race_results WHERE moto_id = ?").all(moto.id) as any[])
+  const allResults = (db.prepare("SELECT id, lap_times, dnf, dns FROM race_results WHERE moto_id = ? ORDER BY id").all(moto.id) as any[])
     .map(r => ({ id: r.id, lapTimes: parseJsonArr<unknown>(r.lap_times), dnf: r.dnf, dns: r.dns }));
   const updatePos = db.prepare("UPDATE race_results SET position = ? WHERE id = ?");
   rankResults(allResults).forEach((id, i) => updatePos.run(i + 1, id));

@@ -73,8 +73,44 @@ app.use(cors({
   credentials: true,
 }));
 
-// Standard security headers. No Content-Security-Policy: Stripe, video and
-// fonts load from other origins and a strict policy would break them.
+// Content-Security-Policy (audit S-17, owner 2026-12-09). What the website loads
+// from elsewhere: Stripe (embedded checkout) and Google Fonts. Rider photos can
+// be any https image. Live video, the announcer and timing
+// feeds are same-origin (WebSocket / EventSource / blob:). Inline styles stay
+// allowed (React style props, chart colours); inline scripts don't.
+// Violations are reported to /api/csp-report and logged.
+const CSP_BASE = [
+  "default-src 'self'",
+  "script-src 'self' https://js.stripe.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' https://api.stripe.com https://*.stripe.com https://fonts.googleapis.com https://fonts.gstatic.com",
+  "frame-src 'self' https://js.stripe.com https://*.stripe.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "report-uri /api/csp-report",
+].join("; ");
+export const CONTENT_SECURITY_POLICY = CSP_BASE;
+export const CONTENT_SECURITY_POLICY_NOT_FRAMEABLE = `${CSP_BASE}; frame-ancestors 'self'`;
+// The logo background remover runs in its own worker (race-platform
+// src/lib/backgroundRemoval.worker.ts), which gets this policy instead: it
+// downloads its model from staticimgly.com, runs it as WebAssembly through a
+// loader it builds in memory (blob:), and its image library compiles code with
+// eval. Only that worker file gets it; a worker has no page to inject into.
+export const BACKGROUND_REMOVAL_WORKER_CSP = [
+  "default-src 'none'",
+  "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
+  "connect-src 'self' blob: data: https://staticimgly.com",
+  "worker-src 'self' blob:",
+  "report-uri /api/csp-report",
+].join("; ");
+const BACKGROUND_REMOVAL_WORKER_PATH = /^\/assets\/backgroundRemoval\.worker-[\w-]+\.js$/;
+
+// Standard security headers.
 // Pages other sites (and the rider app's web build) show in a frame stay
 // frameable: the event/series widgets, Watch Live, live leaderboards, the
 // rider live/phone camera pages and the in-app PDF viewer.
@@ -85,11 +121,32 @@ app.use((req, res, next) => {
   // HTTPS only from now on for browsers that reached us over HTTPS (audit S-18).
   // No includeSubDomains or preload: other rmroost.com names aren't ours to commit.
   if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=15552000");
-  if (!FRAMEABLE_PATH.test(req.path)) {
+  if (BACKGROUND_REMOVAL_WORKER_PATH.test(req.path)) {
+    res.setHeader("Content-Security-Policy", BACKGROUND_REMOVAL_WORKER_CSP);
+  } else if (FRAMEABLE_PATH.test(req.path)) {
+    res.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+  } else {
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
-    res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");
+    res.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY_NOT_FRAMEABLE);
   }
   next();
+});
+
+// Browsers POST a report here when the policy blocks something. Log what was
+// blocked and on which page (no query strings), at most 30 a minute.
+let cspReportsThisMinute = 0;
+setInterval(() => { cspReportsThisMinute = 0; }, 60_000).unref();
+const stripQuery = (u: unknown) => typeof u === "string" ? u.split(/[?#]/)[0].slice(0, 200) : undefined;
+app.post("/api/csp-report", express.json({ type: ["application/csp-report", "application/json", "application/reports+json"], limit: "16kb" }), (req, res) => {
+  if (cspReportsThisMinute++ < 30) {
+    const r = (req.body?.["csp-report"] ?? req.body?.[0]?.body ?? req.body ?? {}) as Record<string, unknown>;
+    logger.warn({
+      directive: r["effective-directive"] ?? r["violated-directive"] ?? r["effectiveDirective"],
+      blocked: stripQuery(r["blocked-uri"] ?? r["blockedURL"]),
+      page: stripQuery(r["document-uri"] ?? r["documentURL"]),
+    }, "Content-Security-Policy blocked a resource");
+  }
+  res.status(204).end();
 });
 
 // Artifact workflow readiness probes the service root. Keep it lightweight so

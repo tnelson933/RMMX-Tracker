@@ -1,7 +1,7 @@
 import { withMotoLock } from "../services/timing/motoLock";
 import { Router } from "express";
 import { formatLapTime } from "@workspace/race-day-engine/leaderboard";
-import { sseBroadcast, rmonitorClientCount } from "../services/timing/liveFeeds";
+import { sseBroadcast } from "../services/timing/liveFeeds";
 import { buildLeaderboard } from "../services/timing/leaderboard";
 import { buildAnnouncementScript, updateSharedAnnouncer, startSharedAnnouncer, publishTimingSnapshot, resetSharedAnnouncer } from "../services/timing/announcer";
 import { rescoreRiderInMoto, completeMotoNow, completeTimedMotoIfFinished, resolveCrossingRider, EnduroCrossingRejected, publicIngestError, rescoreEnduroRider, _processCrossing, processCrossing, RiderMotoFinishedError, motoForRider } from "../services/timing/crossings";
@@ -23,7 +23,7 @@ export { handleFacilityCrossing, handlePing } from "./timing-ingest";
 //   crossings   crossing processing inside the per-moto lock (motoLock)
 export { formatLapTime };
 export { withMotoLock };
-export { sseBroadcast, rmonitorClientCount };
+export { sseBroadcast };
 export { buildLeaderboard };
 export { buildAnnouncementScript, updateSharedAnnouncer, startSharedAnnouncer, publishTimingSnapshot, resetSharedAnnouncer };
 export { rescoreRiderInMoto, completeMotoNow, completeTimedMotoIfFinished, resolveCrossingRider, EnduroCrossingRejected, publicIngestError, rescoreEnduroRider, processCrossing, RiderMotoFinishedError, motoForRider };

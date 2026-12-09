@@ -68,7 +68,7 @@ Repository responsibilities:
 - `lib/api-spec/openapi.yaml`: API contract; `orval.config.ts` is the generator config.
 - `lib/api-client-react/src/generated/`: generated typed calls, hooks, and models.
 - `lib/api-zod/src/generated/`: generated validation schemas/types.
-- `lib/integrations*`, `lib/object-storage-web`: reusable integration/client utilities.
+- `lib/integrations-*`: the Anthropic client, and OpenAI audio (announcer speech) and image helpers.
 
 Use `export-metadata/WORKSPACE_PACKAGES.json` for actual package scripts and
 `export-metadata/SOURCE_TREE.txt` for the exported file map.

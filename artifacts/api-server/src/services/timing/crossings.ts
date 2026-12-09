@@ -148,7 +148,9 @@ export async function rescoreRiderInMoto(
     });
   }
 
-  const allResults = await q.select().from(raceResultsTable).where(eq(raceResultsTable.motoId, moto.id));
+  // In row order: rankResults keeps input order on a dead heat, so the rider whose
+  // row was made first (crossed first) stays ahead, as on the desktop.
+  const allResults = await q.select().from(raceResultsTable).where(eq(raceResultsTable.motoId, moto.id)).orderBy(asc(raceResultsTable.id));
   await updateRaceResultPositions(rankResults(allResults), q);
   return result;
 }

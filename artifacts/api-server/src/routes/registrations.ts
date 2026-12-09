@@ -29,6 +29,7 @@ import { waiverPdfOf } from "../lib/waiverSettings";
 import { addRiderTransponderIfFree } from "../lib/riderTransponders";
 import { entryPriceOn, quoteRegistration, toCents } from "@workspace/pricing/quote";
 import { getStaffClubId } from "../middleware/staffClub";
+import { staffMayTakePayments, PAYMENTS_PERMISSION_ERROR } from "../middleware/staffPermissions";
 import { getAppUrl } from "../lib/appUrl";
 import { confirmRegistrationSession } from "../services/registrations/payments";
 import { RiderRow, resolveRegistrationRider, submittedRiderProfile, requestRiderAccount, fillOnlyEmptyProfileFields, keepSavedTimingNumbers } from "../services/registrations/riders";
@@ -301,19 +302,19 @@ router.post("/events/:eventId/registrations", async (req, res) => {
     );
     if ("error" in resolution) return res.status(resolution.status).json({ error: resolution.error });
     const profileFields = submittedRiderProfile(req.body, normalizedTransponderNumber);
-    if (resolution.rider) {
-      // A rider who isn't one of this club's yet (matched by email from another
-      // club) gets only the blanks filled, like public registration: one club
-      // must not rewrite another club's rider profile. The values still go on
-      // this registration.
-      const eventClubId = eventData?.clubId ?? null;
-      const clubsOwnRider = res.locals.callerIsSuperAdmin === true
-        || (eventClubId != null && await riderTiedToClub(resolution.rider.id, eventClubId));
+    const eventClubId = eventData?.clubId ?? null;
+    // Organizers only ever see their own club's riders (owner decision 2026-12-09).
+    // A profile on this email that isn't the club's yet (another club's rider) is
+    // never linked here: the entry goes on a new profile owned by this club, made
+    // from what the organizer typed, so the club sees only that. The rider's own
+    // account still sees the entry (accounts own every profile on their email).
+    // Desktop walk-ins already work this way (desktop-sync makes new profiles).
+    const clubsOwnRider = !!resolution.rider && (res.locals.callerIsSuperAdmin === true
+      || (eventClubId != null && await riderTiedToClub(resolution.rider.id, eventClubId)));
+    if (resolution.rider && clubsOwnRider) {
       // A rider may own several transponders: a new number joins their list
       // instead of replacing the saved one.
-      const fieldsToSave = clubsOwnRider
-        ? keepSavedTimingNumbers(resolution.rider, profileFields)
-        : fillOnlyEmptyProfileFields(resolution.rider, profileFields);
+      const fieldsToSave = keepSavedTimingNumbers(resolution.rider, profileFields);
       if (Object.keys(fieldsToSave).length > 0) {
         const [updated] = await db.update(ridersTable)
           .set(fieldsToSave)
@@ -323,18 +324,22 @@ router.post("/events/:eventId/registrations", async (req, res) => {
       } else {
         rider = resolution.rider;
       }
-      if (clubsOwnRider && profileFields.mylapsTransponderId) await addRiderTransponderIfFree(rider.id, profileFields.mylapsTransponderId, "trackr");
-      if (clubsOwnRider && profileFields.rfidNumber) await addRiderTransponderIfFree(rider.id, profileFields.rfidNumber, "rfid");
+      if (profileFields.mylapsTransponderId) await addRiderTransponderIfFree(rider.id, profileFields.mylapsTransponderId, "trackr");
+      if (profileFields.rfidNumber) await addRiderTransponderIfFree(rider.id, profileFields.rfidNumber, "rfid");
       resolvedRiderId = rider.id;
     } else {
       if (!firstName || !lastName) {
         return res.status(400).json({ error: "Enter the rider's first and last name." });
+      }
+      if (email == null || String(email).trim() === "") {
+        return res.status(400).json({ error: "Enter the rider's email address." });
       }
       const [created] = await db.insert(ridersTable).values({
         ...profileFields,
         firstName: String(firstName).trim(),
         lastName: String(lastName).trim(),
         email: String(email).trim(),
+        clubId: eventClubId,
       }).returning();
       rider = created;
       resolvedRiderId = created.id;
@@ -404,7 +409,8 @@ router.post("/events/:eventId/registrations", async (req, res) => {
   }).returning();
 
   if (eventData?.groupRace && teamInput && !(await teamRegistrationHasRoster(eventId, resolvedRiderId))) {
-    await saveTeamRoster(eventId, reg.id, { riderId: resolvedRiderId, firstName: rider.firstName, lastName: rider.lastName, email: rider.email ?? null }, teamInput.members);
+    // Teammates entered by the organizer link only to this club's own riders.
+    await saveTeamRoster(eventId, reg.id, { riderId: resolvedRiderId, firstName: rider.firstName, lastName: rider.lastName, email: rider.email ?? null }, teamInput.members, [], { onlyClubId: res.locals.callerIsSuperAdmin === true ? null : eventData.clubId });
   }
 
   // Only create the check-in record immediately for free events.
@@ -441,6 +447,9 @@ router.patch("/registrations/:registrationId", async (req, res) => {
     checkOneOf(req.body, "paymentStatus", ["unpaid", "paid", "refunded"]) ??
     checkMoney(req.body, ["amountPaid"]);
   if (invalid) return res.status(400).json({ error: invalid });
+  // Marking an entry paid or refunded, or changing what was paid, is Payments work.
+  const touchesMoney = [paymentStatus, amountPaid, paymentMethod, req.body.cashTendered].some(v => v !== undefined);
+  if (touchesMoney && !staffMayTakePayments(res)) return res.status(403).json({ error: PAYMENTS_PERMISSION_ERROR });
   const updates: Record<string, unknown> = {};
   if (status !== undefined) updates.status = status;
   if (paymentStatus !== undefined) {

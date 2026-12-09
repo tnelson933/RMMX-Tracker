@@ -53,6 +53,9 @@ const STAFF_RULES: RouteRule[] = [
   // gate_schedule-read rule does not accidentally match these sub-paths.
   // Comp codes can be 100% off entries: they need Discount Codes, not just Events (audit S-12).
   { pattern: /^\/events\/\d+\/comp-codes/, permissions: ["discount_codes"] },
+  // Taking money at the gate (entry fee charge, rental / RFID tag / RM TrackR
+  // sales, cash or card) needs Payments (owner decision 2026-12-09, audit S-12).
+  { pattern: /^\/events\/\d+\/registrations\/\d+\/(charge|add-transponder-rental|add-rfid-sticker|add-rm-trackr)\/?$/, permissions: ["payments"] },
   { pattern: /^\/events\/\d+\/registrations/, permissions: ["events"] },
   { pattern: /^\/events\/\d+\/checkins/, permissions: ["events"] },
   { pattern: /^\/events\/\d+\/results/, permissions: ["events"] },
@@ -61,8 +64,8 @@ const STAFF_RULES: RouteRule[] = [
   // Renter phone numbers and reminders; rental and sales money.
   { pattern: /^\/events\/\d+\/transponder-rentals/, permissions: ["events"] },
   { pattern: /^\/events\/\d+\/addon-sales/, permissions: ["events"] },
-  // Check-in card readers: list them, cancel or (test mode) simulate a charge.
-  { pattern: /^\/events\/\d+\/(card-readers|reader-payments)/, permissions: ["events"] },
+  // Check-in card readers: list them, cancel or (test mode) simulate a charge. Payments only.
+  { pattern: /^\/events\/\d+\/(card-readers|reader-payments)/, permissions: ["payments"] },
 
   // ── Events list/detail: read-only for gate_schedule; writes need events ───
   // The event list alone is also readable with notifications (to pick an audience).
@@ -172,8 +175,10 @@ export function applyStaffRules(
     return res.status(403).json({ error: "Your account isn't linked to a club yet. Ask your club's owner to add you on the Team page." });
   }
 
-  // Route handlers read res.locals.staffClubId as the club this caller is limited to.
+  // Route handlers read res.locals.staffClubId as the club this caller is limited to,
+  // and res.locals.staffPermissions for checks inside a route (staffMayTakePayments).
   res.locals.staffClubId = user.clubId;
+  res.locals.staffPermissions = staffPerms;
 
   // Express routing ignores case (/events/5/Registrations reaches the registrations
   // route), so the rules must too: match on the lower-cased path.
@@ -186,10 +191,25 @@ export function applyStaffRules(
 
     if (rule.permissions === null) return res.status(403).json({ error: "Your staff role doesn't include this. Ask your club's organizer to add it on the Staff page." });
     if (rule.permissions.length === 0) return next();
-    if (!rule.permissions.some((p) => staffPerms.includes(p))) return res.status(403).json({ error: "Your staff role doesn't include this. Ask your club's organizer to add it on the Staff page." });
+    if (!rule.permissions.some((p) => staffPerms.includes(p))) {
+      const onlyPayments = rule.permissions.length === 1 && rule.permissions[0] === "payments";
+      return res.status(403).json({ error: onlyPayments ? PAYMENTS_PERMISSION_ERROR : "Your staff role doesn't include this. Ask your club's organizer to add it on the Staff page." });
+    }
     return next();
   }
 
   // Default-deny: no rule matched → staff cannot access this route
   return res.status(403).json({ error: "Your staff role doesn't include this. Ask your club's organizer to add it on the Staff page." });
 }
+
+/**
+ * False only for a staff member without the Payments permission. Organizers and
+ * super admins never pass through applyStaffRules, so staffPermissions is unset.
+ */
+export function staffMayTakePayments(res: Response): boolean {
+  const perms = res.locals.staffPermissions as string[] | undefined;
+  return perms === undefined || perms.includes("payments");
+}
+
+export const PAYMENTS_PERMISSION_ERROR =
+  "Taking or changing payments needs the Payments permission. Ask your club's organizer to add it on the Staff page.";

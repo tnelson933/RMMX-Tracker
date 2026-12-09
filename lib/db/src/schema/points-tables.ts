@@ -1,6 +1,4 @@
 import { pgTable, serial, text, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { clubsTable } from "./clubs";
 
 export const pointsTablesTable = pgTable("points_tables", {
@@ -18,6 +16,4 @@ export const pointsTablesTable = pgTable("points_tables", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const insertPointsTableSchema = createInsertSchema(pointsTablesTable).omit({ id: true, createdAt: true });
-export type InsertPointsTable = z.infer<typeof insertPointsTableSchema>;
 export type PointsTable = typeof pointsTablesTable.$inferSelect;

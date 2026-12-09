@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { normalizeState } from "../lib/normalizeState";
 import { registrySnapshot } from "../lib/trackrRegistry";
 import { compareStandings } from "@workspace/race-day-engine/lap-scoring";
 import { asc, eq, and, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
@@ -338,7 +339,8 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
           clubId,
           name:                     e.name       != null ? String(e.name)       : "Untitled Event",
           date:                     e.date       != null ? String(e.date)       : new Date().toISOString().slice(0, 10),
-          state:                    e.state      != null ? String(e.state)      : "",
+          // Two-letter codes, as the website stores them ("Utah", "ut" -> "UT").
+          state:                    e.state      != null ? normalizeState(String(e.state)) : "",
           location:                 e.location   != null ? String(e.location)   : null,
           trackName:                e.track_name != null ? String(e.track_name) : null,
           status:                   e.status     != null ? String(e.status)     : "draft",
@@ -460,7 +462,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
       if (e.name     != null) updateSet.name      = String(e.name);
       if (e.date     != null) updateSet.date      = String(e.date).substring(0, 10);
       if (e.location != null) updateSet.location  = String(e.location);
-      if (e.state    != null) updateSet.state     = String(e.state);
+      if (e.state    != null) updateSet.state     = normalizeState(String(e.state));
       if (e.track_name != null) updateSet.trackName = String(e.track_name);
       if (e.registration_open  != null) updateSet.registrationOpen  = String(e.registration_open);
       if (e.registration_close != null) updateSet.registrationClose = String(e.registration_close);
@@ -1476,7 +1478,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
           const [reg] = await tx.select({ riderId: registrationsTable.riderId }).from(registrationsTable).where(eq(registrationsTable.id, registrationId));
           return reg?.riderId ?? null;
         }
-        return memberEmail ? await teamMemberRiderId({ firstName, lastName, email: memberEmail }) : null;
+        return memberEmail ? await teamMemberRiderId({ firstName, lastName, email: memberEmail }, clubId) : null;
       };
       if (existing) {
         // The desktop's row is a deliberate edit at check-in (rows it only pulled are never pushed).
@@ -2321,7 +2323,13 @@ router.post("/clubs/:clubId/sync-pull", async (req, res) => {
           .where(inArray(ridersTable.id, regRiderIds))
       : [];
 
-  const riders = ridersWithEmail;
+  // A staff member's Offline Mode laptop gets phone and emergency contact (race-day
+  // needs) but not date of birth or street address (owner decision 2026-12-09,
+  // audit S-9). They are sent as null rather than left out, so copies an older
+  // pull left on a staff laptop are cleared; a push never sends them back.
+  const riders = canReceivePasswordHashes(user)
+    ? ridersWithEmail
+    : ridersWithEmail.map((r) => ({ ...r, dateOfBirth: null, streetAddress: null }));
   // Every transponder these riders own (several RM TrackRs / stickers per rider),
   // so the offline server times any of them. The desktop replaces each pulled
   // rider's list with this one unless it has an unpushed edit of its own.

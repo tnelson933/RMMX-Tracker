@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { formatMoney } from "@/lib/money";
 import { TableRowsSkeleton } from "@/components/PageSkeleton";
 import { StateSelect } from "@/components/ui/StateSelect";
@@ -155,6 +156,8 @@ export default function Registrations() {
   const eventId = parseInt(params?.eventId || "0");
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  // Collecting an entry fee takes money: staff need Payments (organizers always can).
+  const canTakePayments = useAuth().hasPermission("payments");
 
   const isDesktop = typeof (window as any).electronAPI !== "undefined";
 
@@ -611,7 +614,7 @@ export default function Registrations() {
           .filter(o => data.selectedPurchaseOptions.includes(o.id))
           .reduce((sum, o) => sum + Number(o.amount), 0);
         setCashAmount((eventEntryFee + rentalTotal + stickerTotal + purchasesTotal).toFixed(2));
-        setStep("pay-prompt");
+        setStep(canTakePayments ? "pay-prompt" : "pending-done");
       } else {
         setStep("reg-done");
       }
@@ -2090,7 +2093,7 @@ export default function Registrations() {
                         })()}
                       </TableCell>
                       <TableCell className="text-right">
-                        {reg.status === 'pending' && eventEntryFee && (
+                        {reg.status === 'pending' && eventEntryFee && canTakePayments && (
                           <Button variant="ghost" size="icon" title="Collect payment" aria-label="Collect payment" onClick={() => openCollectPayment(reg)} className="text-primary hover:text-primary hover:bg-primary/10">
                             <CreditCard size={18} />
                           </Button>

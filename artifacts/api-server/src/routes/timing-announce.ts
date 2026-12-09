@@ -8,46 +8,10 @@ import {
   type AnnouncerEntry,
   type AnnouncerPositionChange,
 } from "../lib/announcerScript";
-import { ANNOUNCER_VOICE_INSTRUCTIONS, buildStartScript } from "../services/timing/announcer";
+import { ANNOUNCER_VOICE_INSTRUCTIONS } from "../services/timing/announcer";
 import { _processCrossing } from "../services/timing/crossings";
 
 const router = Router();
-
-// POST /timing/announce-moto-start — hype intro when organizer starts a moto
-router.post("/timing/announce-moto-start", announcerSpeechLimit, async (req, res) => {
-  try {
-    const { motoName, motoType, raceClass, lineup } = req.body as {
-      motoName: string;
-      motoType: string;
-      raceClass: string | null;
-      motoNumber: number | null;
-      lineup: Array<{ bibNumber: string | null; riderName: string | null }>;
-    };
-
-    const typeLabel =
-      motoType === "heat" ? "heat race" :
-      motoType === "moto" ? "moto" :
-      motoType === "main" ? "main event" :
-      motoType === "practice" ? "practice session" :
-      motoType === "lcq" ? "last chance qualifier" :
-      (motoType ?? "race");
-
-    const script = buildStartScript({
-      typeLabel,
-      raceClass: raceClass ?? null,
-      motoName: motoName ?? null,
-      riders: lineup ?? [],
-    });
-
-    const audioBuffer = await textToSpeech(script, "onyx", "mp3", ANNOUNCER_VOICE_INSTRUCTIONS);
-    res.setHeader("Content-Type", "audio/mpeg");
-    res.setHeader("Cache-Control", "no-store");
-    return res.send(audioBuffer);
-  } catch (err: any) {
-    req.log.error({ err }, "announce-moto-start TTS error");
-    return res.status(500).json({ error: "Couldn't create the announcement. Try again in a moment." });
-  }
-});
 
 // POST /timing/announce — generate AI voice announcement for current leaderboard
 router.post("/timing/announce", announcerSpeechLimit, async (req, res) => {

@@ -4,6 +4,7 @@ import { trackrFieldProblem } from "./trackrRegistry";
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { addRiderTransponderIfFree } from "./riderTransponders";
 import { MIN_RIDERS_PER_GROUP } from "./groupRaceSettings";
+import { ridersTiedToClub } from "./clubRiderAccess";
 import { normalizeActiveTransponderIdentifier } from "./riderTimingIdentity";
 
 export { normalizeRidersPerGroup, groupRaceSettingsError, MIN_RIDERS_PER_GROUP, MAX_RIDERS_PER_GROUP } from "./groupRaceSettings";
@@ -115,14 +116,18 @@ export function teamGearCounts(gear: TeamGear[]): { rentals: number; trackrs: nu
  * name, otherwise a new profile on that email (families share an email), so the
  * member's rider app and history show the team's races.
  */
-export async function teamMemberRiderId(m: TeamMemberInput): Promise<number> {
-  const [match] = await db.select({ id: ridersTable.id }).from(ridersTable).where(and(
+export async function teamMemberRiderId(m: TeamMemberInput, onlyClubId: number | null = null): Promise<number> {
+  const matches = await db.select({ id: ridersTable.id }).from(ridersTable).where(and(
     sql`lower(${ridersTable.email}) = ${m.email.toLowerCase()}`,
     sql`lower(trim(${ridersTable.firstName})) = ${m.firstName.toLowerCase()}`,
     sql`lower(trim(${ridersTable.lastName})) = ${m.lastName.toLowerCase()}`,
-  )).orderBy(asc(ridersTable.id)).limit(1);
+  )).orderBy(asc(ridersTable.id));
+  // An organizer's entry may only link a profile the club already has: another
+  // club's rider gets a new profile owned by this club (clubRiderAccess).
+  const tied = onlyClubId == null ? null : await ridersTiedToClub(matches.map(r => r.id), onlyClubId);
+  const match = matches.find(r => tied == null || tied.has(r.id));
   if (match) return match.id;
-  const [created] = await db.insert(ridersTable).values({ firstName: m.firstName, lastName: m.lastName, email: m.email }).returning({ id: ridersTable.id });
+  const [created] = await db.insert(ridersTable).values({ firstName: m.firstName, lastName: m.lastName, email: m.email, clubId: onlyClubId }).returning({ id: ridersTable.id });
   return created.id;
 }
 
@@ -133,11 +138,13 @@ export async function saveTeamRoster(
   captain: { riderId: number; firstName: string; lastName: string; email: string | null },
   members: TeamMemberInput[],
   gear: TeamGear[] = [],
+  /** Organizer entries: link teammates only to this club's riders (teamMemberRiderId). */
+  opts: { onlyClubId?: number | null } = {},
 ): Promise<void> {
   const g = (i: number) => gear[i] ?? NO_GEAR;
   const gearFields = (i: number) => ({ rfidNumber: g(i).rfidNumber, trackrNumber: g(i).trackrNumber, trackrChoice: g(i).trackrChoice, rfidPurchased: g(i).buyRfid });
   const memberRiderIds: number[] = [];
-  for (const m of members) memberRiderIds.push(await teamMemberRiderId(m));
+  for (const m of members) memberRiderIds.push(await teamMemberRiderId(m, opts.onlyClubId ?? null));
   // Numbers entered at registration go on each rider's profile too.
   await rememberMemberNumbers(captain.riderId, g(0).rfidNumber, g(0).trackrNumber);
   for (let i = 0; i < members.length; i++) await rememberMemberNumbers(memberRiderIds[i], g(i + 1).rfidNumber, g(i + 1).trackrNumber);

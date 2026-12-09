@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { removeImageBackground } from "@/lib/removeBackground";
 import { StatusPanel } from "@/components/StatusPanel";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -80,8 +81,7 @@ function ClubDashboard() {
     let processedName = file.name.replace(/\.[^.]+$/, ".png");
     if (removeBg) {
       try {
-        const { removeBackground } = await import("@imgly/background-removal");
-        const result = await removeBackground(file);
+        const result = await removeImageBackground(file);
         processedBlob = result;
         setPreviewUrl(URL.createObjectURL(result));
       } catch {

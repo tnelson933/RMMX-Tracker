@@ -1,6 +1,4 @@
 import { pgTable, serial, integer, text, jsonb, timestamp, boolean, index } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { eventsTable } from "./events";
 
 export const motosTable = pgTable("motos", {
@@ -45,6 +43,4 @@ export const motosTable = pgTable("motos", {
   index("motos_event_idx").on(table.eventId, table.motoNumber),
 ]);
 
-export const insertMotoSchema = createInsertSchema(motosTable).omit({ id: true, createdAt: true });
-export type InsertMoto = z.infer<typeof insertMotoSchema>;
 export type Moto = typeof motosTable.$inferSelect;

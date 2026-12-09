@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { formulaPoints } from "@workspace/race-day-engine/safe-formula";
 import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { AMA_POINTS } from "@workspace/race-day-engine/overall-order";
@@ -214,12 +215,8 @@ function getPoints(method: ScoringMethod, scale: number[], formula: string, posi
   if (method === "per_rider") return Math.max(0, totalRiders - position + 1);
   // Same as the server: the table's value for the position, or the position itself.
   if (method === "lowest_positions") return scale[position - 1] ?? position;
-  if (method === "formula") {
-    try {
-      // eslint-disable-next-line no-new-func
-      return Math.max(0, Math.round(new Function("position", "riders", `return ${formula}`)(position, totalRiders)));
-    } catch { return 0; }
-  }
+  // The server's own formula parser: no eval, so the page's security policy allows it.
+  if (method === "formula") return formulaPoints(formula, position, totalRiders);
   return scale[position - 1] ?? 0;
 }
 

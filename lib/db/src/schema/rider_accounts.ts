@@ -1,6 +1,4 @@
 import { pgTable, serial, text, timestamp, numeric, integer, index, primaryKey, jsonb } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 
 export const riderAccountsTable = pgTable("rider_accounts", {
   id: serial("id").primaryKey(),
@@ -65,6 +63,4 @@ export const riderStreamUsageTable = pgTable("rider_stream_usage", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.riderAccountId, t.eventId] })]);
 
-export const insertRiderAccountSchema = createInsertSchema(riderAccountsTable).omit({ id: true, createdAt: true });
-export type InsertRiderAccount = z.infer<typeof insertRiderAccountSchema>;
 export type RiderAccount = typeof riderAccountsTable.$inferSelect;

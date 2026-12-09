@@ -1,6 +1,4 @@
 import { pgTable, serial, integer, text, timestamp, unique } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
 import { eventsTable } from "./events";
 import { enduroTimeChecksTable } from "./enduro_time_checks";
 import { ridersTable } from "./riders";
@@ -19,6 +17,4 @@ export const enduroCheckpointArrivalsTable = pgTable(
   (table) => [unique("unique_rider_per_check").on(table.timeCheckId, table.riderId)],
 );
 
-export const insertEnduroCheckpointArrivalSchema = createInsertSchema(enduroCheckpointArrivalsTable).omit({ id: true, createdAt: true });
 export type EnduroCheckpointArrival = typeof enduroCheckpointArrivalsTable.$inferSelect;
-export type InsertEnduroCheckpointArrival = z.infer<typeof insertEnduroCheckpointArrivalSchema>;
