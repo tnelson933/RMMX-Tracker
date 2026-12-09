@@ -194,33 +194,42 @@ export function ProductTour({ onComplete }: ProductTourProps) {
   const hw = hasTarget ? targetRect!.width + PAD * 2 : 0;
   const hh = hasTarget ? targetRect!.height + PAD * 2 : 0;
 
-  const popoverStyle: React.CSSProperties = { position: "fixed", width: 292 };
+  // The card animates with motion, which owns `transform`, so placement is plain
+  // left/top numbers. Narrow screens get a narrower card, always kept on screen.
+  const vw = window.innerWidth;
+  const W = Math.min(292, vw - 24);
+  const popoverStyle: React.CSSProperties = { position: "fixed", width: W };
+  let clamped = false;
 
   if (!hasTarget) {
-    popoverStyle.top = "50%";
-    popoverStyle.left = "50%";
-    popoverStyle.transform = "translate(-50%, -50%)";
+    popoverStyle.top = Math.max(12, window.innerHeight / 2 - 130);
+    popoverStyle.left = (vw - W) / 2;
   } else {
     const r = targetRect!;
     const side = current.side ?? "right";
     const vCenter = Math.max(12, Math.min(r.top + r.height / 2 - 90, window.innerHeight - 280));
+    let left: number;
 
     if (side === "right") {
       popoverStyle.top = vCenter;
-      popoverStyle.left = r.right + PAD + 16;
+      left = r.right + PAD + 16;
     } else if (side === "left") {
       popoverStyle.top = vCenter;
-      popoverStyle.left = Math.max(8, r.left - 292 - PAD - 16);
+      left = r.left - W - PAD - 16;
     } else if (side === "bottom") {
       popoverStyle.top = r.bottom + PAD + 12;
-      popoverStyle.left = Math.max(8, Math.min(r.left, window.innerWidth - 300));
+      left = r.left;
     } else {
       popoverStyle.top = Math.max(8, r.top - PAD - 12 - 200);
-      popoverStyle.left = Math.max(8, Math.min(r.left, window.innerWidth - 300));
+      left = r.left;
     }
+    const fit = Math.max(12, Math.min(left, vw - W - 12));
+    clamped = fit !== left;
+    popoverStyle.left = fit;
   }
 
-  const arrowSide = current.side;
+  // A side arrow only makes sense when the card really sits beside its target.
+  const arrowSide = clamped ? undefined : current.side;
   const arrowStyle: React.CSSProperties = { position: "absolute" };
   if (hasTarget && arrowSide === "right") {
     arrowStyle.left = -7;
