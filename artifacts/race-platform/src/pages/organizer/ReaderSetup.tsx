@@ -947,7 +947,7 @@ export default function ReaderSetup() {
       const data = await res.json();
       if (res.ok && data.ok) {
         setTestResult({ ok: true, message: `Server received tag "${data.received}" — your reader is connected.` });
-        toast({ title: "✅ Connected!" });
+        toast({ title: "Reader connected" });
       } else {
         const msg = data.error ?? "Server did not accept the ping";
         setTestResult({ ok: false, message: msg });

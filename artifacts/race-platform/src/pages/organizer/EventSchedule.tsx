@@ -1710,7 +1710,7 @@ export default function EventSchedule() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) });
-          toast({ title: `✅ Riders advanced to ${raceClass} Main Event` });
+          toast({ title: `Riders advanced to ${raceClass} Main Event` });
         },
         onError: (err) => {
           toast({ title: "Couldn't advance riders", description: err.message, variant: "destructive" });
@@ -3342,7 +3342,7 @@ export default function EventSchedule() {
                       {
                         onSuccess: () => {
                           queryClient.invalidateQueries({ queryKey: getListMotosQueryKey(eventId) as any });
-                          toast({ title: `🔗 Stagger group linked — ${orderedIds.length} motos` });
+                          toast({ title: `Stagger group linked — ${orderedIds.length} motos` });
                         },
                         onError: (err) => toast({ title: "Couldn't link stagger", description: errorText(err), variant: "destructive" }),
                       }

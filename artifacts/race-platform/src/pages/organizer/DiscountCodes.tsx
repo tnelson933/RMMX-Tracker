@@ -48,7 +48,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import {
+import { AlertTriangle,
   Tag,
   Plus,
   Trash2,
@@ -494,7 +494,7 @@ function DiscountCodesTable() {
                       <span className="font-mono font-bold tracking-wider text-sm">{code.code}</span>
                       <button
                         className="text-muted-foreground hover:text-foreground transition-colors"
-                        onClick={() => { navigator.clipboard.writeText(code.code); toast({ title: "Copied!" }); }}
+                        onClick={() => { navigator.clipboard.writeText(code.code); toast({ title: "Copied" }); }}
                         title="Copy code"
                       >
                         <Copy size={12} />
@@ -833,7 +833,7 @@ function DiscountCodesTable() {
 
               {form.riderId !== null && (
                 <p className="text-xs text-amber-600 dark:text-amber-400 flex items-start gap-1 bg-amber-50 dark:bg-amber-950/30 rounded-md px-2 py-1.5">
-                  <span>⚠</span>
+                  <AlertTriangle size={13} className="mt-px shrink-0" aria-hidden />
                   <span>This code will be locked to the selected rider. Only they can use it at registration.</span>
                 </p>
               )}

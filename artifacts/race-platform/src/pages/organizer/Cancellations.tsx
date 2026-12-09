@@ -39,7 +39,7 @@ export default function Cancellations() {
   if (error) return (
     <div className="p-8 flex items-center gap-3 text-destructive">
       <AlertCircle size={20} />
-      <span>Failed to load cancellations.</span>
+      <span>Couldn't load cancellations.</span>
     </div>
   );
 

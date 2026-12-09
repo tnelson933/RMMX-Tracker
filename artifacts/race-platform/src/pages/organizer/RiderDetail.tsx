@@ -797,7 +797,7 @@ function RiderAssignedCodesSection({ riderId }: { riderId: number }) {
     navigator.clipboard.writeText(code.code);
     setCopiedId(code.id);
     setTimeout(() => setCopiedId(null), 2000);
-    toast({ title: "Code copied!" });
+    toast({ title: "Code copied" });
   };
 
   const getStatusBadge = (code: DiscountCodeType) => {

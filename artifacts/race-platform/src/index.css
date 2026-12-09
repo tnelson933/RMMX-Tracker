@@ -599,3 +599,14 @@ tr.confirm-pulse, .confirm-flash {
     }
   }
 }
+
+/* iPhone zooms the page when a field under 16px gets focus. On touch screens
+   every text field is at least 16px, even where a page asks for smaller text.
+   Unlayered on purpose, so it wins over Tailwind's text-sm / text-xs. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
