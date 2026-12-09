@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { activateOnKey } from "@/lib/activateOnKey";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -517,7 +518,7 @@ export default function RidersList() {
                   <TableRow
                     key={rider.id}
                     className="hover:bg-muted/50 cursor-pointer group"
-                    onClick={() => navigate(`/riders/${rider.id}`)}
+                    tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate(`/riders/${rider.id}`)}
                   >
                     <TableCell className="font-bold">{rider.firstName} {rider.lastName}</TableCell>
                     <TableCell className="text-center">

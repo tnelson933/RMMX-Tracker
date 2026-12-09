@@ -1,4 +1,5 @@
 import { eventToday } from "@workspace/api-zod";
+import { plural } from "@/lib/plural";
 import { DEFAULT_LINEUP_SOURCE, LineupOptions, lineupSourceBody, type LineupSourceValue } from "@/components/organizer/LineupOptions";
 import { localDateString } from "@/lib/eventDates";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
@@ -748,7 +749,7 @@ function SortableMotoCard({
               onClick={onToggleExpand}
               className="text-xs text-sidebar-foreground/50 flex items-center gap-1 hover:text-sidebar-foreground transition-colors"
             >
-              <Flag size={11} /> {riderCount} riders
+              <Flag size={11} /> {plural(riderCount, "rider")}
               <ChevronDown size={11} className={`transition-transform duration-150 ${isExpanded ? "rotate-180" : ""}`} />
             </button>
             {!isCountdownMode && !!formatRaceFormat(moto) && (
@@ -941,7 +942,7 @@ function StaticMotoCard({
               onClick={onToggleExpand}
               className="text-xs text-sidebar-foreground/50 flex items-center gap-1 hover:text-sidebar-foreground transition-colors"
             >
-              <Flag size={11} /> {riderCount} riders
+              <Flag size={11} /> {plural(riderCount, "rider")}
               <ChevronDown size={11} className={`transition-transform duration-150 ${isExpanded ? "rotate-180" : ""}`} />
             </button>
             {!isCountdownMode && !!formatRaceFormat(moto) && (
@@ -2507,7 +2508,7 @@ export default function EventSchedule() {
                       </>
                     ) : roundFilter === "practice"
                       ? `${filteredMotos.length} practice session${filteredMotos.length !== 1 ? "s" : ""}`
-                      : `${sortedMotos.length} sessions · Moto ${roundFilter} (${filteredMotos.length} sessions)`
+                      : `${plural(sortedMotos.length, "session")} · Moto ${roundFilter} (${plural(filteredMotos.length, "session")})`
                     }
                 </p>
               </div>
@@ -2616,7 +2617,7 @@ export default function EventSchedule() {
             {!isEnduro && staggerSelectMode && staggerSelected.length >= 2 && (
               <div className="flex items-center gap-3 rounded-lg bg-primary/10 border border-primary/30 px-4 py-2.5">
                 <Link2 size={15} className="text-primary shrink-0" />
-                <span className="text-sm font-medium">{staggerSelected.length} motos selected</span>
+                <span className="text-sm font-medium">{plural(staggerSelected.length, "moto")} selected</span>
                 <div className="ml-auto">
                   {groupMode === "combine" ? (
                     <Button size="sm" disabled={linkStaggerMutation.isPending} onClick={() => {
@@ -2864,7 +2865,7 @@ export default function EventSchedule() {
                             <div className="flex-1 min-w-0">
                               <div className="font-heading font-semibold text-xs uppercase tracking-wide truncate">{cls}</div>
                               <div className="text-[10px] text-muted-foreground">
-                                {completedHeats.length}/{heats.length} heats · {totalInHeats} riders
+                                {completedHeats.length}/{plural(heats.length, "heat")} · {plural(totalInHeats, "rider")}
                               </div>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
@@ -3031,7 +3032,7 @@ export default function EventSchedule() {
                     <div className="flex items-center gap-2 mb-3">
                       <h3 className="text-sm font-bold uppercase tracking-widest text-foreground">{cls}</h3>
                       <div className="flex-1 h-px bg-border" />
-                      <span className="text-xs text-muted-foreground">{motos.length} sessions</span>
+                      <span className="text-xs text-muted-foreground">{plural(motos.length, "session")}</span>
                     </div>
                     <div className="space-y-2">
                       {motos.map(moto => (
@@ -4605,7 +4606,7 @@ export default function EventSchedule() {
               onClick={handleAddMoto}
               disabled={!addForm.raceClass || createMutation.isPending}
             >
-              {createMutation.isPending ? "Adding…" : `Add Moto${addSelectedRiders.length > 0 ? ` (${addSelectedRiders.length} riders)` : ""}`}
+              {createMutation.isPending ? "Adding…" : `Add Moto${addSelectedRiders.length > 0 ? ` (${plural(addSelectedRiders.length, "rider")})` : ""}`}
             </Button>
           </DialogFooter>
         </DialogContent>

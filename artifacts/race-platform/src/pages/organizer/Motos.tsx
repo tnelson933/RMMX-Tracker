@@ -1,4 +1,6 @@
 import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
+import { activateOnKey } from "@/lib/activateOnKey";
+import { plural } from "@/lib/plural";
 import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -977,7 +979,7 @@ function LapTimesDialog({ target, onClose }: { target: LapEditTarget; onClose: (
       { eventId: target.eventId, resultId, data: { lapTimes: lapMs } },
       {
         onSuccess: () => {
-          toast({ title: "Lap times saved", description: `${lapMs.length} laps for ${target.riderName}` });
+          toast({ title: "Lap times saved", description: `${plural(lapMs.length, "lap")} for ${target.riderName}` });
           queryClient.invalidateQueries({ queryKey: getListResultsQueryKey(target.eventId) });
           onClose();
         },
@@ -1044,7 +1046,7 @@ function LapTimesDialog({ target, onClose }: { target: LapEditTarget; onClose: (
 
             {lapMs.length > 0 && (
               <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs font-mono text-muted-foreground flex justify-between">
-                <span>{lapMs.length} laps</span>
+                <span>{plural(lapMs.length, "lap")}</span>
                 <span>Total: {fmtLapMs(totalMs)}</span>
               </div>
             )}
@@ -3224,7 +3226,7 @@ export default function Motos() {
                     return (
                       <TableRow
                         key={moto.id}
-                        onClick={() => {
+                        tabIndex={0} onKeyDown={activateOnKey} onClick={() => {
                           setViewMode("grid");
                           setClassFilter(moto.raceClass ?? "schedule");
                           setExpandedMotoId(moto.id);

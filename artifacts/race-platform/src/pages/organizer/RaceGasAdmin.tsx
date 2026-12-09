@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { plural } from "@/lib/plural";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -217,7 +218,7 @@ creditId never changes for a rider and event: use it so a credit is never given 
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <button className="text-left" onClick={() => setOpenEvent(openEvent === row.eventId ? null : row.eventId)}>
                       <p className="font-semibold">{row.eventName}</p>
-                      <p className="text-xs text-muted-foreground">{row.eventDate} · {row.clubName ?? "—"} · {row.total} riders</p>
+                      <p className="text-xs text-muted-foreground">{row.eventDate} · {row.clubName ?? "—"} · {plural(row.total, "rider")}</p>
                     </button>
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       {row.sent > 0 && <span className={`rounded border px-2 py-0.5 ${STATUS.sent.tone}`}>{row.sent} sent</span>}

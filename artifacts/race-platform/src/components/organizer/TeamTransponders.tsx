@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { plural } from "@/lib/plural";
 import { formatMoney } from "@/lib/money";
 import { AlertCircle, Banknote, CreditCard, Loader2, Minus, Plus, Save } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -139,7 +140,7 @@ export function TeamTranspondersDialog({ eventId, registrationId, teamName, ride
       setMembers(json.members);
       onChanged();
       const withNumbers = (json.members as TeamMember[]).filter(m => m.rfidNumber || m.trackrNumber).length;
-      toast({ title: "Team numbers saved", description: `${withNumbers} of ${json.members.length} riders have a number.` });
+      toast({ title: "Team numbers saved", description: `${withNumbers} of ${plural(json.members.length, "rider")} have a number.` });
       onClose();
     } catch (e: any) {
       setSaveError(e.message);
@@ -189,7 +190,7 @@ export function TeamTranspondersDialog({ eventId, registrationId, teamName, ride
       <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-heading uppercase tracking-wide">Team transponder numbers</DialogTitle>
-          {teamName && <p className="text-sm text-muted-foreground">Team {teamName} · {ridersPerGroup} riders</p>}
+          {teamName && <p className="text-sm text-muted-foreground">Team {teamName} · {plural(ridersPerGroup, "rider")}</p>}
         </DialogHeader>
 
         {/* ── Buy tags for the team ── */}

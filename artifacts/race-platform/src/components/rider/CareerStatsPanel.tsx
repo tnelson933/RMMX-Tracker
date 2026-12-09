@@ -2,6 +2,7 @@
  * Stats tab on the rider website (matches the app's Career stats): how motos
  * finish, after lap 1 vs the finish, and laps led, each with a takeaway.
  */
+import { plural } from "@/lib/plural";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ChevronRight } from "lucide-react";
@@ -79,7 +80,7 @@ export function CareerStatsPanel({ riderId }: { riderId: number }) {
               { key: "led", label: "Laps led", value: (stats.lapsLed / Math.max(1, stats.totalLaps)) * 100, valueLabel: `${stats.lapsLed}/${stats.totalLaps}`, color: CHART.best },
               { key: "lap1", label: "Led lap 1", value: (stats.lap1Leads / Math.max(1, stats.starts)) * 100, valueLabel: `${stats.lap1Leads}/${stats.starts}`, color: CHART.you },
             ]}
-            ariaLabel={`Led ${stats.lapsLed} of ${stats.totalLaps} laps. Led lap 1 in ${stats.lap1Leads} of ${stats.starts} motos.`} />
+            ariaLabel={`Led ${stats.lapsLed} of ${plural(stats.totalLaps, "lap")}. Led lap 1 in ${stats.lap1Leads} of ${plural(stats.starts, "moto")}.`} />
         </ChartCard>
       </div>
       <p className="text-[12px] text-[#A8A8A8]">From lap-by-lap timing, so laps led and lap-1 positions only count races with recorded laps.</p>
