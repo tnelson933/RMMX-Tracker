@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
 import { useRiderAuth } from "@/context/AuthContext";
@@ -35,9 +36,9 @@ export function FollowingFeed({ refreshKey }: { refreshKey: number }) {
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, marginBottom: 10, gap: 8 }}>
         <Feather name="users" size={14} color={colors.mutedForeground} />
         <Text style={{ flex: 1, fontSize: 14, letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedForeground, fontFamily: "Barlow_700Bold" }}>Following</Text>
-        <Pressable onPress={() => router.push("/follow" as any)} hitSlop={8}>
+        <PressableDim onPress={() => router.push("/follow" as any)} hitSlop={8}>
           <Text style={{ fontSize: 13, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>Find riders</Text>
-        </Pressable>
+        </PressableDim>
       </View>
       {items === null ? (
         <CardListSkeleton count={2} />

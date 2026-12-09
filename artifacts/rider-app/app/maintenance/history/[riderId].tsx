@@ -1,4 +1,6 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import { BrandButton, BrandSheet, SheetActions } from "@/components/BrandSheet";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -168,7 +170,7 @@ function HistoryRow({
   function renderRightActions() {
     return (
       <View style={{ flexDirection: "row", marginBottom: 0 }}>
-        <Pressable
+        <PressableDim
           style={{
             backgroundColor: "#525252", // neutral: not an off-palette blue
             justifyContent: "center",
@@ -184,8 +186,8 @@ function HistoryRow({
         >
           <Feather name="edit-2" size={18} color="#fff" />
           <Text style={{ fontSize: 10, color: "#fff", fontFamily: "Roboto_600SemiBold", marginTop: 3 }}>Edit</Text>
-        </Pressable>
-        <Pressable
+        </PressableDim>
+        <PressableDim
           style={{
             backgroundColor: "#EF4444",
             justifyContent: "center",
@@ -201,7 +203,7 @@ function HistoryRow({
         >
           <Feather name="trash-2" size={18} color="#fff" />
           <Text style={{ fontSize: 10, color: "#fff", fontFamily: "Roboto_600SemiBold", marginTop: 3 }}>Delete</Text>
-        </Pressable>
+        </PressableDim>
       </View>
     );
   }
@@ -306,7 +308,7 @@ export default function MaintenanceHistoryScreen() {
     });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      throw new Error(body.error ?? "Failed to save");
+      throw new Error(body.error ?? "Couldn't save");
     }
     const updated: HistoryEntry = await res.json();
     setEntries(prev => prev.map(e => e.id === id ? updated : e));
@@ -382,9 +384,9 @@ export default function MaintenanceHistoryScreen() {
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
       <View style={s.header}>
-        <Pressable style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
+        <PressableScale style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
           <Feather name="arrow-left" size={18} color={colors.foreground} />
-        </Pressable>
+        </PressableScale>
         <View style={s.headerCenter}>
           <Text style={s.headerTitle}>Service History</Text>
           {nameStr ? <Text style={s.headerSub}>{nameStr}</Text> : null}
@@ -396,7 +398,7 @@ export default function MaintenanceHistoryScreen() {
           <ActivityIndicator color={colors.primaryText} />
         </View>
       ) : (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           style={s.scroll}
           contentContainerStyle={s.content}
           showsVerticalScrollIndicator={false}
@@ -407,9 +409,9 @@ export default function MaintenanceHistoryScreen() {
               <Feather name="wifi-off" size={36} color={colors.mutedForeground + "50"} />
               <Text style={s.emptyTitle}>Couldn't load your service history</Text>
               <Text style={s.emptyText}>{loadError}</Text>
-              <Pressable onPress={handleRefresh} accessibilityRole="button" hitSlop={8} style={{ marginTop: 12 }}>
+              <PressableDim onPress={handleRefresh} accessibilityRole="button" hitSlop={8} style={{ marginTop: 12 }}>
                 <Text style={{ fontSize: 14, color: colors.primaryText, fontFamily: "Roboto_700Bold" }}>Try again</Text>
-              </Pressable>
+              </PressableDim>
             </View>
           ) : entries.length === 0 ? (
             <View style={s.emptyBox}>

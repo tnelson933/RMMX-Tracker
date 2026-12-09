@@ -6,6 +6,7 @@
  * on, it fades instead of sliding.
  */
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { BlurView } from "expo-blur";
 import React, { useEffect, useState } from "react";
 import {
@@ -106,10 +107,10 @@ export function BrandSheet({ visible, onClose, title, subtitle, children, dismis
                     {subtitle ? <Text style={{ fontSize: 14, color: colors.mutedForeground, fontFamily: fonts.regular }}>{subtitle}</Text> : null}
                   </View>
                   {dismissable && (
-                    <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close"
+                    <PressableDim onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close"
                       style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
                       <Feather name="x" size={18} color={colors.foreground} />
-                    </Pressable>
+                    </PressableDim>
                   )}
                 </View>
               </View>

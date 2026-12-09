@@ -1,4 +1,6 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SessionLapChart, TrackProgressChart } from "@/components/PracticeCharts";
 import { fmtLapShort } from "@/lib/raceReport";
@@ -7,6 +9,7 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -177,14 +180,14 @@ function ChipBar({ items, selected, onSelect, colors }: {
       {items.map(item => {
         const active = item.key === selected;
         return (
-          <Pressable key={item.key} onPress={() => onSelect(item.key)} style={{
+          <PressableScale key={item.key} onPress={() => onSelect(item.key)} style={{
             paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
             backgroundColor: active ? colors.primary : colors.muted,
             borderWidth: active ? 0 : StyleSheet.hairlineWidth, borderColor: colors.border,
           }}>
             <Text style={{ fontSize: 13, fontWeight: "700", color: active ? "#fff" : colors.foreground, fontFamily: "Roboto_700Bold" }}>{item.label}</Text>
             {item.sub ? <Text style={{ fontSize: 10, color: active ? "#fff" : colors.mutedForeground, fontFamily: "Roboto_400Regular", marginTop: 1 }}>{item.sub}</Text> : null}
-          </Pressable>
+          </PressableScale>
         );
       })}
     </ScrollView>
@@ -256,7 +259,7 @@ function Leaderboard({ entries, colors }: { entries: LeaderboardEntry[]; colors:
             <Text style={{ fontVariant: ["tabular-nums"], fontSize: 12, fontWeight: "700", color: e.rank === 1 ? "#fff" : e.isMe ? colors.primaryText : colors.mutedForeground, fontFamily: "Roboto_700Bold" }}>{e.rank}</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontVariant: ["tabular-nums"], fontSize: 14, fontWeight: e.isMe ? "700" : "400", color: colors.foreground, fontFamily: e.isMe ? "Roboto_700Bold" : "Roboto_400Regular" }}>{e.riderName}{e.isMe ? "  ★" : ""}</Text>
+            <Text style={{ fontVariant: ["tabular-nums"], fontSize: 14, fontWeight: e.isMe ? "700" : "400", color: colors.foreground, fontFamily: e.isMe ? "Roboto_700Bold" : "Roboto_400Regular" }}>{e.riderName}{e.isMe ? " (you)" : ""}</Text>
             {e.bibNumber && <Text style={{ fontVariant: ["tabular-nums"], fontSize: 11, color: colors.mutedForeground, fontFamily: "Roboto_400Regular" }}>#{e.bibNumber}</Text>}
           </View>
           <View style={{ alignItems: "flex-end", gap: 1 }}>
@@ -305,7 +308,7 @@ function ExerciseCard({ ex, phaseColor, index: _index, colors }: {
         />
       ) : null}
       {/* Header row — always visible */}
-      <Pressable
+      <PressableDim
         onPress={() => setExpanded(v => !v)}
         style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, paddingBottom: 10 }}
       >
@@ -317,7 +320,7 @@ function ExerciseCard({ ex, phaseColor, index: _index, colors }: {
           <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", marginTop: 1 }}>{ex.equipment}</Text>
         </View>
         <Feather name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedForeground} />
-      </Pressable>
+      </PressableDim>
 
       {/* Metrics + MX hint row — always visible */}
       <View style={{ flexDirection: "row", paddingHorizontal: 14, paddingBottom: 12, gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -395,7 +398,7 @@ function DrillCard({ drill, phaseColor, colors }: {
   const [expanded, setExpanded] = useState(false);
   return (
     <View style={{ borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.card, overflow: "hidden", borderLeftWidth: 3, borderLeftColor: phaseColor }}>
-      <Pressable onPress={() => setExpanded(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, paddingBottom: 10 }}>
+      <PressableDim onPress={() => setExpanded(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, paddingBottom: 10 }}>
         <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: phaseColor + "20", alignItems: "center", justifyContent: "center" }}>
           <Feather name="flag" size={18} color={phaseColor} />
         </View>
@@ -404,7 +407,7 @@ function DrillCard({ drill, phaseColor, colors }: {
           <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", marginTop: 1 }}>{drill.trackSection}</Text>
         </View>
         <Feather name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedForeground} />
-      </Pressable>
+      </PressableDim>
 
       <View style={{ flexDirection: "row", paddingHorizontal: 14, paddingBottom: 12, gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, backgroundColor: phaseColor + "20" }}>
@@ -449,8 +452,8 @@ function splitTipSentences(text: string): string[] {
   return parts.length > 1 ? parts : [text];
 }
 
-function TipCard({ emoji, label, labelColor, text, colors }: {
-  emoji: string;
+function TipCard({ icon, label, labelColor, text, colors }: {
+  icon: keyof typeof Feather.glyphMap;
   label: string;
   labelColor: string;
   text: string;
@@ -460,7 +463,7 @@ function TipCard({ emoji, label, labelColor, text, colors }: {
   return (
     <View style={{ borderRadius: 12, backgroundColor: colors.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, padding: 14 }}>
       <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
-        <Text style={{ fontSize: 20 }}>{emoji}</Text>
+        <Feather name={icon} size={18} color={labelColor} style={{ marginTop: 1 }} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 13, fontWeight: "700", color: labelColor, fontFamily: "Barlow_700Bold", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 5 }}>{label}</Text>
           {bullets.length > 1 ? (
@@ -481,9 +484,9 @@ function TipCard({ emoji, label, labelColor, text, colors }: {
   );
 }
 
-const WORKOUT_TYPE_META: Record<WorkoutType, { label: string; emoji: string; icon: keyof typeof Feather.glyphMap }> = {
-  gym:  { label: "Gym Workout",  emoji: "🏋️", icon: "activity" },
-  bike: { label: "On the Bike",  emoji: "🏁",  icon: "wind" },
+const WORKOUT_TYPE_META: Record<WorkoutType, { label: string; icon: keyof typeof Feather.glyphMap }> = {
+  gym:  { label: "Gym Workout",  icon: "activity" },
+  bike: { label: "On the Bike",  icon: "wind" },
 };
 
 // ─── Coach: Plan Screen ───────────────────────────────────────────────────────
@@ -498,7 +501,7 @@ function PlanScreen({ plan, workoutType, onReset, colors, insets }: {
   const bottomSpace = useBottomSpace();
   const typeMeta = WORKOUT_TYPE_META[workoutType];
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomSpace }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomSpace }}>
       {/* Plan header */}
       <View style={{ borderRadius: 14, overflow: "hidden", borderWidth: 1.5, borderColor: colors.primary + "44" }}>
         <View style={{ padding: 16, backgroundColor: colors.primary + "12" }}>
@@ -512,7 +515,7 @@ function PlanScreen({ plan, workoutType, onReset, colors, insets }: {
           </View>
           {/* Workout type badge */}
           <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, backgroundColor: colors.primary + "22", marginBottom: 10 }}>
-            <Text style={{ fontSize: 12 }}>{typeMeta.emoji}</Text>
+            <Feather name={typeMeta.icon} size={12} color={colors.primaryText} />
             <Text style={{ fontSize: 11, fontWeight: "700", color: colors.primaryText, fontFamily: "Roboto_700Bold" }}>{typeMeta.label}</Text>
           </View>
           {/* Focus tags */}
@@ -576,18 +579,21 @@ function PlanScreen({ plan, workoutType, onReset, colors, insets }: {
 
       {/* Footer tips */}
       {plan.proTip && (
-        <TipCard emoji="🏆" label="Pro Tip" labelColor={colors.primary} text={plan.proTip} colors={colors} />
+        <TipCard icon="award" label="Pro Tip" labelColor={colors.primary} text={plan.proTip} colors={colors} />
       )}
       {plan.nutritionTip && (
-        <TipCard emoji="🥗" label="Nutrition" labelColor="#22c55e" text={plan.nutritionTip} colors={colors} />
+        <TipCard icon="battery-charging" label="Nutrition" labelColor="#22c55e" text={plan.nutritionTip} colors={colors} />
       )}
       {plan.recoveryTip && (
-        <TipCard emoji="💤" label="Recovery" labelColor="#8b5cf6" text={plan.recoveryTip} colors={colors} />
+        <TipCard icon="moon" label="Recovery" labelColor="#8b5cf6" text={plan.recoveryTip} colors={colors} />
       )}
 
       {/* New plan button */}
-      <Pressable onPress={onReset} style={({ pressed }) => ({ marginTop: 4, borderRadius: 12, borderWidth: 1.5, borderColor: colors.primary, paddingVertical: 14, alignItems: "center", opacity: pressed ? 0.7 : 1 })}>
-        <Text style={{ fontSize: 15, fontWeight: "700", color: colors.primaryText, fontFamily: "Roboto_700Bold" }}>Generate New Plan</Text>
+      <Pressable onPress={() => Alert.alert("Start a new plan?", "This plan will be replaced.", [
+        { text: "Keep this plan", style: "cancel" },
+        { text: "New plan", style: "destructive", onPress: onReset },
+      ])} style={({ pressed }) => ({ marginTop: 4, borderRadius: 12, borderWidth: 1.5, borderColor: colors.primary, paddingVertical: 14, alignItems: "center", opacity: pressed ? 0.7 : 1 })}>
+        <Text style={{ fontSize: 15, fontWeight: "700", color: colors.primaryText, fontFamily: "Roboto_700Bold" }}>New plan</Text>
       </Pressable>
     </ScrollView>
   );
@@ -633,9 +639,9 @@ function LoadingScreen({ colors, insets }: { colors: ReturnType<typeof useColors
 
 // ─── Coach: Input Screen ──────────────────────────────────────────────────────
 
-const WORKOUT_TYPES: { key: WorkoutType; emoji: string; label: string }[] = [
-  { key: "gym",  emoji: "🏋️", label: "Gym Workout" },
-  { key: "bike", emoji: "🏁",  label: "On the Bike" },
+const WORKOUT_TYPES: { key: WorkoutType; icon: keyof typeof Feather.glyphMap; label: string }[] = [
+  { key: "gym",  icon: "activity", label: "Gym Workout" },
+  { key: "bike", icon: "wind", label: "On the Bike" },
 ];
 
 const DURATION_LABEL: Record<WorkoutType, string> = {
@@ -702,7 +708,7 @@ function InputScreen({ onGenerate, colors, insets }: {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: bottomSpace }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: bottomSpace }}>
         {/* Hero */}
         <View style={{ alignItems: "center", gap: 8, paddingTop: 8 }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primary + "20", alignItems: "center", justifyContent: "center" }}>
@@ -770,7 +776,7 @@ function InputScreen({ onGenerate, colors, insets }: {
                     alignItems: "center", gap: 4, opacity: pressed ? 0.75 : 1,
                   })}
                 >
-                  <Text style={{ fontSize: 18 }}>{wt.emoji}</Text>
+                  <Feather name={wt.icon} size={18} color={active ? "#fff" : colors.foreground} />
                   <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#fff" : colors.foreground, fontFamily: "Roboto_700Bold", textAlign: "center", lineHeight: 14 }}>{wt.label}</Text>
                 </Pressable>
               );
@@ -859,7 +865,7 @@ export default function TrainScreen() {
 
   // ── Track data ───────────────────────────────────────────────────────────────
   const [tracks, setTracks]             = useState<TrackItem[]>([]);
-  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackLoading, setTrackLoading] = useState(() => activeProfiles.length > 0);
   const [refreshing, setRefreshing]     = useState(false);
   const [trackError, setTrackError]     = useState<string | null>(null);
   const [selectedTrack, setSelectedTrack]     = useState<string | null>(null);
@@ -1085,7 +1091,9 @@ export default function TrainScreen() {
   }, [loadData]);
 
   // ── Coach generation ──────────────────────────────────────────────────────────
+  const lastRequest = useRef<{ goal: string; duration: number; workoutType: WorkoutType } | null>(null);
   const handleGenerate = useCallback(async (goal: string, duration: number, workoutType: WorkoutType) => {
+    lastRequest.current = { goal, duration, workoutType };
     setCoachState("loading");
     setCoachError(null);
     try {
@@ -1096,7 +1104,7 @@ export default function TrainScreen() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).error ?? "Failed to generate plan");
+        throw new Error((err as any).error ?? "Couldn't create a plan");
       }
       const data: WorkoutPlan = await res.json();
       if (!usablePlan(data)) throw new Error("The plan didn't come through properly. Try again.");
@@ -1107,7 +1115,7 @@ export default function TrainScreen() {
         AsyncStorage.setItem(planStorageKey, JSON.stringify({ plan: data, workoutType })).catch(() => {});
       }
     } catch (e: any) {
-      setCoachError(e instanceof TypeError ? NETWORK_ERROR_MESSAGE : (e?.message ?? "Something went wrong. Please try again."));
+      setCoachError(e instanceof TypeError ? NETWORK_ERROR_MESSAGE : (e?.message ?? "Couldn't create your plan. Try again in a moment."));
       setCoachState("error");
     }
   }, [riderFetch, planStorageKey]);
@@ -1267,9 +1275,9 @@ export default function TrainScreen() {
         <Feather name="activity" size={48} color={colors.mutedForeground} />
         <Text style={{ fontSize: 18, fontWeight: "700", color: colors.foreground, fontFamily: "Roboto_700Bold", textAlign: "center" }}>Your training lives here</Text>
         <Text style={{ fontSize: 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", textAlign: "center", lineHeight: 20 }}>Sign in to see your practice sessions and lap times.</Text>
-        <Pressable style={{ marginTop: 12, backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 }} onPress={() => router.push("/(tabs)/profile")}>
+        <PressableScale style={{ marginTop: 12, backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 }} onPress={() => router.push("/(tabs)/profile")}>
           <Text style={{ color: "#fff", fontSize: 15, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Sign In</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     );
   }
@@ -1290,14 +1298,14 @@ export default function TrainScreen() {
           {(["track", "coach"] as TabMode[]).map(mode => {
             const active = tabMode === mode;
             return (
-              <Pressable key={mode} onPress={() => setTabMode(mode)} accessibilityRole="tab" accessibilityState={{ selected: active }} style={[styles.segBtn, { backgroundColor: active ? colors.primary : "transparent" }]}>
+              <PressableScale key={mode} onPress={() => setTabMode(mode)} accessibilityRole="tab" accessibilityState={{ selected: active }} style={[styles.segBtn, { backgroundColor: active ? colors.primary : "transparent" }]}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                   <Feather name={mode === "track" ? "activity" : "cpu"} size={13} color={active ? "#fff" : colors.mutedForeground} />
                   <Text style={{ fontSize: 13, fontWeight: "700", color: active ? "#fff" : colors.mutedForeground, fontFamily: "Roboto_700Bold" }}>
                     {mode === "track" ? "Laps" : "Workouts"}
                   </Text>
                 </View>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </View>
@@ -1315,7 +1323,7 @@ export default function TrainScreen() {
       {/* ── Track mode ── */}
       {tabMode === "track" && (
         <>
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 0, gap: 16, paddingBottom: bottomSpace }}
           >
@@ -1346,6 +1354,9 @@ export default function TrainScreen() {
               <View style={{ padding: 32, alignItems: "center", gap: 8 }}>
                 <Feather name="alert-circle" size={32} color={colors.mutedForeground} />
                 <Text style={{ fontSize: 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", textAlign: "center" }}>{trackError}</Text>
+                <PressableDim onPress={() => void loadData()} hitSlop={10} style={{ paddingVertical: 6, paddingHorizontal: 12 }}>
+                  <Text style={{ fontSize: 14, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>Try again</Text>
+                </PressableDim>
               </View>
             ) : tracks.length === 0 ? (
               <EmptyState
@@ -1405,7 +1416,7 @@ export default function TrainScreen() {
                                 transform: [{ scale: pbAnim.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1.08, 1] }) }],
                               }}>
                                 <Feather name="zap" size={11} color="#713f12" />
-                                <Text style={{ fontSize: 11, fontWeight: "800", color: "#713f12", fontFamily: "Roboto_700Bold" }}>Personal Best!</Text>
+                                <Text style={{ fontSize: 11, fontWeight: "800", color: "#713f12", fontFamily: "Roboto_700Bold" }}>Personal best!</Text>
                               </Animated.View>
                             )}
                           </View>
@@ -1457,11 +1468,14 @@ export default function TrainScreen() {
           {coachState === "error" && (
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 40, gap: 16 }}>
               <Feather name="alert-circle" size={40} color={colors.destructive} />
-              <Text style={{ fontSize: 17, fontWeight: "700", color: colors.foreground, fontFamily: "Roboto_700Bold", textAlign: "center" }}>Couldn't Generate Plan</Text>
+              <Text style={{ fontSize: 17, fontWeight: "700", color: colors.foreground, fontFamily: "Roboto_700Bold", textAlign: "center" }}>Couldn't create your plan</Text>
               <Text style={{ fontSize: 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", textAlign: "center", lineHeight: 20 }}>{coachError}</Text>
-              <Pressable onPress={() => setCoachState("input")} style={{ backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 }}>
-                <Text style={{ color: "#fff", fontSize: 15, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Try Again</Text>
-              </Pressable>
+              <PressableScale onPress={() => { const r = lastRequest.current; if (r) void handleGenerate(r.goal, r.duration, r.workoutType); else setCoachState("input"); }} style={{ backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 }}>
+                <Text style={{ color: "#fff", fontSize: 15, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Try again</Text>
+              </PressableScale>
+              <PressableDim onPress={() => setCoachState("input")} hitSlop={10}>
+                <Text style={{ color: colors.primaryText, fontSize: 14, fontFamily: "Roboto_600SemiBold" }}>Change my goal</Text>
+              </PressableDim>
             </View>
           )}
         </>

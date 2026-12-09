@@ -411,7 +411,7 @@ export default function RacerScreen() {
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={s.winTitle} numberOfLines={1}>{w.eventName}</Text>
                       <Text style={s.muted} numberOfLines={1}>{[w.raceClass, w.eventDate ? shortDate(w.eventDate) : null].filter(Boolean).join("  ·  ")}</Text>
-                      <Text style={s.muted}>Won against {w.fieldSize - 1} riders</Text>
+                      <Text style={s.muted}>Won against {w.fieldSize - 1} {w.fieldSize - 1 === 1 ? "rider" : "riders"}</Text>
                     </View>
                     <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
                   </Pressable>

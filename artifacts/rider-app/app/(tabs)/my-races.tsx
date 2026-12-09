@@ -1,4 +1,7 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { fmtStartTime } from "@/lib/clock";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
+import { PressableScale } from "@/components/PressableScale";
 import { localDateString } from "@/lib/format";
 import { toStateCode } from "@/lib/usStates";
 import { Feather } from "@expo/vector-icons";
@@ -12,8 +15,7 @@ import {
   StyleSheet,
   Text,
   View,
-  Pressable,
-} from "react-native";
+  } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
@@ -49,16 +51,6 @@ function ordinal(n: number): string {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-function fmtStartTime(t: string | null | undefined): string {
-  if (!t) return "";
-  const [hStr, mStr] = t.split(":");
-  const h = parseInt(hStr, 10);
-  const m = parseInt(mStr ?? "0", 10);
-  if (isNaN(h)) return t;
-  const ampm = h < 12 ? "AM" : "PM";
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
-}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -134,7 +126,7 @@ function chipFor(status: string): { label: string; color: string } {
     completed:   { label: "DONE",     color: "#22c55e" },
     scheduled:   { label: "UPCOMING", color: "#6b7280" },
   };
-  return map[status] ?? { label: status.toUpperCase(), color: "#6b7280" };
+  return map[status] ?? { label: status.replace(/_/g, " ").toUpperCase(), color: "#6b7280" };
 }
 
 // ─── Schedule moto card ───────────────────────────────────────────────────────
@@ -204,7 +196,7 @@ function ScheduleMotoCard({
         )}
         {mine && isEnduro && (
           <Text style={{ fontSize: 12, fontFamily: "Roboto_600SemiBold", color: live ? colors.primaryText : colors.primaryText, marginTop: 2 }}>
-            ★ Your test
+            Your test
           </Text>
         )}
         {isPrac && mine && (myBestLap != null || myRank != null) && (
@@ -222,7 +214,7 @@ function ScheduleMotoCard({
           </View>
         )}
         {moto.scheduledTime && moto.status === "scheduled" && (
-          <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", marginTop: 2 }}>{moto.scheduledTime}</Text>
+          <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", marginTop: 2 }}>{fmtStartTime(moto.scheduledTime)}</Text>
         )}
       </View>
       <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20, backgroundColor: live ? colors.primary : chip.color + "22" }}>
@@ -427,7 +419,8 @@ export default function MyRacesScreen() {
   const [schedule, setSchedule]             = useState<{ familyRiderIds: number[]; events: ScheduleEvent[] } | null>(null);
   const [publicEvents, setPublicEvents]     = useState<PublicEvent[]>([]);
   const [history, setHistory]               = useState<EventHistory[]>([]);
-  const [loading, setLoading]               = useState(false);
+  // A rider to load for: the first frame is the skeleton, never "No racing today".
+  const [loading, setLoading]               = useState(() => activeProfiles.length > 0);
   const [refreshing, setRefreshing]         = useState(false);
   const [error, setError]                   = useState<string | null>(null);
   const [nearMeState, setNearMeState]       = useState<string | null>(null);
@@ -440,6 +433,7 @@ export default function MyRacesScreen() {
 
   const pushView = useCallback((v: ViewState) => setViewStack(prev => [...prev, v]), []);
   const popView  = useCallback(() => setViewStack(prev => prev.slice(0, -1)), []);
+  useAndroidBack(viewStack.length > 0, popView);
 
   const primaryProfile = activeProfiles[0] ?? null;
   const isMultiProfile = activeProfiles.length > 1;
@@ -505,6 +499,7 @@ export default function MyRacesScreen() {
       if (seq !== loadSeq.current) return;
       if (sched) setSchedule(sched);
       if (pub) setPublicEvents(pub);
+      else if (!sched) setError("Check your connection, then try again.");
 
       const allHistory: EventHistory[] = [];
       for (let i = 0; i < histResponses.length; i++) {
@@ -630,9 +625,9 @@ export default function MyRacesScreen() {
         <Text style={{ fontSize: 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", textAlign: "center", lineHeight: 20 }}>
           Sign in to see your race schedule, practice laps, and results.
         </Text>
-        <Pressable style={{ marginTop: 12, backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 }} onPress={() => router.push("/(tabs)/profile")}>
+        <PressableScale style={{ marginTop: 12, backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 }} onPress={() => router.push("/(tabs)/profile")}>
           <Text style={{ color: "#fff", fontSize: 15, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Sign In</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     );
   }
@@ -790,7 +785,7 @@ export default function MyRacesScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 16, marginTop: 20, marginBottom: 8 }}>
               <Feather name="map-pin" size={13} color={colors.primaryText} />
               <Text style={{ fontSize: 13, fontWeight: "700", color: colors.primaryText, fontFamily: "Barlow_700Bold", textTransform: "uppercase", letterSpacing: 1 }}>
-                {showAllOpen ? "All open races" : nearMeState ? `Open in ${nearMeState}` : "Open Near You"}
+                {!showAllOpen && nearMeState ? `Open in ${nearMeState}` : "All open races"}
               </Text>
             </View>
             {nearMeEvents.map(e => <UpcomingCard key={e.eventId} event={e} colors={colors} isRegistered={registeredEventIds.has(e.eventId)} />)}
@@ -798,7 +793,7 @@ export default function MyRacesScreen() {
         ) : (
           <EmptyState
             icon="map-pin"
-            title={nearMeState ? `No open races in ${nearMeState}` : "No open races nearby"}
+            title={nearMeState ? `No open races in ${nearMeState}` : "No open races right now"}
             message="Nothing's open for registration around you right now. Browse every race, or check back soon."
             primary={allOpenEvents.length > 0
               ? { label: "Show all open races", icon: "flag", onPress: () => setShowAllOpen(true) }
@@ -892,7 +887,7 @@ export default function MyRacesScreen() {
         {FILTER_TABS.map(tab => {
           const active = activeFilter === tab.key;
           return (
-            <Pressable
+            <PressableScale
               key={tab.key}
               style={{ flex: 1, flexDirection: "column", alignItems: "center", justifyContent: "center", paddingVertical: 7, borderRadius: 8, borderWidth: 1, backgroundColor: active ? colors.primary : colors.muted, borderColor: active ? colors.primary : colors.border }}
               onPress={() => { if (tab.key !== activeFilter) haptics.light(); setActiveFilter(tab.key); }}
@@ -903,7 +898,7 @@ export default function MyRacesScreen() {
               <Text style={{ fontSize: 10, fontWeight: "700", fontFamily: "Roboto_700Bold", color: active ? "#fff" : colors.mutedForeground, lineHeight: 14, marginTop: 2, textAlign: "center" }}>
                 {tab.label}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

@@ -47,6 +47,8 @@ export const PressableScale = forwardRef<React.ComponentRef<typeof View>, Pressa
       // Reanimated types the ref as the component, RN 0.88 as the element; same object at runtime.
       ref={ref as React.ComponentProps<typeof AnimatedPressable>["ref"]}
       {...rest}
+      // Screen readers announce it as a button unless the caller says otherwise.
+      accessibilityRole={rest.accessibilityRole ?? "button"}
       disabled={disabled}
       pressRetentionOffset={pressRetentionOffset ?? 16}
       onPressIn={(e: GestureResponderEvent) => {

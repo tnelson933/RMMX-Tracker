@@ -354,7 +354,7 @@ export function RockyChatProvider({ children }: { children: React.ReactNode }) {
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error((err as any).error ?? `Server error ${res.status}`);
+          throw new Error((err as any).error ?? `Rocky couldn't answer just now (error ${res.status}).`);
         }
 
         const data = await res.json();
@@ -391,7 +391,13 @@ export function RockyChatProvider({ children }: { children: React.ReactNode }) {
           })
           .catch(() => {});
       } catch (e: any) {
-        setError(e instanceof TypeError ? NETWORK_ERROR_MESSAGE : (e.message ?? "Something went wrong. Try again."));
+        // Rocky didn't answer: take the question back out of the chat and put it
+        // back in the box, so sending again is one tap and nothing is retyped.
+        messagesRef.current = messagesRef.current.filter(m => m.id !== userMsg.id);
+        setMessages(messagesRef.current);
+        setInputText(trimmed);
+        const why = e instanceof TypeError ? NETWORK_ERROR_MESSAGE : (e.message ?? "Rocky couldn't answer just now.");
+        setError(`${why} Your question is back in the box. Send it again.`);
       } finally {
         setIsTyping(false);
       }

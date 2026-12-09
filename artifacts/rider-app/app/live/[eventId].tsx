@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -247,12 +248,12 @@ export default function LiveEventScreen() {
             {[clubName, where(event)].filter(Boolean).join("  ·  ")}
           </Text>
           {refreshFailed && (
-            <Pressable onPress={onRefresh} accessibilityRole="button" accessibilityLabel="Couldn't refresh. Try again."
+            <PressableDim onPress={onRefresh} accessibilityRole="button" accessibilityLabel="Couldn't refresh. Try again."
               style={{ marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 10, backgroundColor: colors.warningTint }}>
               <Feather name="alert-circle" size={15} color={colors.foreground} />
               <Text style={{ flex: 1, fontSize: 13, color: colors.foreground, fontFamily: fonts.regular }}>Couldn't refresh. Showing the last update.</Text>
               <Text style={{ fontSize: 13, color: colors.foreground, fontFamily: fonts.bold }}>Try again</Text>
-            </Pressable>
+            </PressableDim>
           )}
           {stream && (
             <PressableScale

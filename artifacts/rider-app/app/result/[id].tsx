@@ -1,4 +1,7 @@
 import { TeamLaps, type TeamBreakdown } from "@/components/TeamLaps";
+import { PressableDim } from "@/components/PressableDim";
+import { Skeleton, SkeletonGroup } from "@/components/Skeleton";
+import { PressableScale } from "@/components/PressableScale";
 import { useBottomSpace } from "@/hooks/useBottomSpace";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -128,7 +131,7 @@ export default function ResultDetailScreen() {
       }
       setResults(all);
     } catch (e: any) {
-      setError(e instanceof TypeError ? NETWORK_ERROR_MESSAGE : (e.message ?? "Failed to load results"));
+      setError(e instanceof TypeError ? NETWORK_ERROR_MESSAGE : (e.message ?? "Couldn't load results"));
     } finally {
       setLoading(false);
     }
@@ -140,8 +143,26 @@ export default function ResultDetailScreen() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={colors.primaryText} size="large" />
+      // Same header as the loaded screen (Back works at once); the body is shaped like the report.
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <PressableDim onPress={() => goBack(router)} hitSlop={12} accessibilityLabel="Back"
+            style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginBottom: 10 }}>
+            <Feather name="arrow-left" size={18} color={colors.primaryText} />
+            <Text style={{ fontSize: 15, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>Back</Text>
+          </PressableDim>
+          <Text style={{ fontSize: 22, color: colors.foreground, fontFamily: "Barlow_800ExtraBold", textTransform: "uppercase", letterSpacing: 0.5 }}>
+            Race Report
+          </Text>
+        </View>
+        <SkeletonGroup style={{ padding: 16, gap: 12 }}>
+          <Skeleton height={230} radius={16} />
+          <Skeleton width={150} height={40} radius={999} />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {[0, 1, 2].map(i => <Skeleton key={i} width={84} height={32} radius={999} />)}
+          </View>
+          <Skeleton height={180} radius={16} />
+        </SkeletonGroup>
       </View>
     );
   }
@@ -157,23 +178,23 @@ export default function ResultDetailScreen() {
           {error ?? "Results for this event haven't been posted yet."}
         </Text>
         {error ? (
-          <Pressable
+          <PressableScale
             onPress={() => { if (profilesStatus === "failed") void refreshProfiles(); void load(); }}
             accessibilityRole="button"
             style={{ marginTop: 8, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.primary }}
           >
             <Text style={{ color: "#fff", fontFamily: "Roboto_600SemiBold", fontSize: 14 }}>Try again</Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
-        <Pressable
+        <PressableScale
           onPress={() => goBack(router)}
           accessibilityRole="button"
           style={error
             ? { paddingHorizontal: 20, paddingVertical: 10 }
             : { marginTop: 8, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.primary }}
         >
-          <Text style={{ color: error ? colors.primaryText : "#fff", fontFamily: "Roboto_600SemiBold", fontSize: 14 }}>Go Back</Text>
-        </Pressable>
+          <Text style={{ color: error ? colors.primaryText : "#fff", fontFamily: "Roboto_600SemiBold", fontSize: 14 }}>Go back</Text>
+        </PressableScale>
       </View>
     );
   }
@@ -275,7 +296,7 @@ export default function ResultDetailScreen() {
                         ) : null}
                         {moto.official != null && moto.motoType !== "practice" ? (
                           <Text style={{ fontVariant: ["tabular-nums"], fontSize: 12, fontFamily: "Barlow_700Bold", textTransform: "uppercase", letterSpacing: 0.6, color: moto.official ? "#15803d" : "#b45309" }}>
-                            {moto.official ? "✓ Official results" : "Unofficial results"}
+                            {moto.official ? "Official results" : "Unofficial results"}
                           </Text>
                         ) : null}
                       </View>

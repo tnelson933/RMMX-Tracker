@@ -104,7 +104,7 @@ export function ResultCard({
           </View>
           {official != null ? (
             <Text style={{ fontSize: 12, fontFamily: "Barlow_700Bold", letterSpacing: 0.6, textTransform: "uppercase", color: official ? "#15803d" : "#b45309" }}>
-              {official ? "✓ Official results" : "Unofficial results"}
+              {official ? "Official results" : "Unofficial results"}
             </Text>
           ) : null}
           {motos && motos.length > 1 && (
@@ -179,8 +179,9 @@ export function EventCard({
             </View>
           )}
           {registered && (
-            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.primary }}>
-              <Text style={{ fontSize: 9, color: "#fff", fontFamily: "Roboto_700Bold", letterSpacing: 0.8 }}>✓ REGISTERED</Text>
+            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.primary, flexDirection: "row", alignItems: "center", gap: 3 }}>
+              <Feather name="check" size={9} color="#fff" />
+              <Text style={{ fontSize: 9, color: "#fff", fontFamily: "Roboto_700Bold", letterSpacing: 0.8 }}>REGISTERED</Text>
             </View>
           )}
         </View>

@@ -3,6 +3,7 @@
  * screen. Moved here from the career stats screen.
  */
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from "react-native";
@@ -54,7 +55,7 @@ export function ProfileManagers({
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((j as { error?: string }).error ?? `Error ${r.status}`);
+      if (!r.ok) throw new Error((j as { error?: string }).error ?? `Couldn't send the invite (error ${r.status}).`);
       setInviteEmail("");
       await load();
       Alert.alert("Manager added", `${email} can manage this profile after signing in to RM Roost with that email.`);
@@ -74,7 +75,7 @@ export function ProfileManagers({
             const r = await riderFetch(`/api/rider/profiles/${riderId}/managers/${m.id}`, { method: "DELETE" });
             if (!r.ok) {
               const j = await r.json().catch(() => ({}));
-              Alert.alert("Couldn't remove", (j as { error?: string }).error ?? `Error ${r.status}`);
+              Alert.alert("Couldn't remove", (j as { error?: string }).error ?? `Try again (error ${r.status}).`);
               return;
             }
             if (m.isYou) {
@@ -96,9 +97,9 @@ export function ProfileManagers({
       <View style={{ backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 10, marginBottom: 16 }}>
         <Text style={{ fontSize: 18, color: colors.foreground, fontFamily: fonts.displayItalic, textTransform: "uppercase" }}>Who can manage this profile</Text>
         <Text style={{ fontSize: 13, color: colors.mutedForeground, fontFamily: fonts.regular, lineHeight: 18 }}>Couldn't load this list. Check your signal.</Text>
-        <Pressable onPress={() => void load()} accessibilityRole="button" hitSlop={8}>
+        <PressableDim onPress={() => void load()} accessibilityRole="button" hitSlop={8}>
           <Text style={{ fontSize: 14, color: colors.primaryText, fontFamily: fonts.semibold }}>Try again</Text>
-        </Pressable>
+        </PressableDim>
       </View>
     );
   }
@@ -122,15 +123,15 @@ export function ProfileManagers({
             </Text>
           </View>
           {(isOwner || m.isYou) && (
-            <Pressable onPress={() => remove(m)} hitSlop={8} accessibilityRole="button" accessibilityLabel={m.isYou ? "Stop managing this profile" : `Remove ${m.email}`}>
+            <PressableDim onPress={() => remove(m)} hitSlop={8} accessibilityRole="button" accessibilityLabel={m.isYou ? "Stop managing this profile" : `Remove ${m.email}`}>
               <Feather name="x-circle" size={18} color={colors.mutedForeground} />
-            </Pressable>
+            </PressableDim>
           )}
         </View>
       ))}
       {isOwner && (
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <TextInput
+          <TextInput autoComplete="off"
             value={inviteEmail} onChangeText={setInviteEmail} placeholder="Their email address"
             placeholderTextColor={colors.mutedForeground} autoCapitalize="none" keyboardType="email-address"
             autoCorrect={false} onSubmitEditing={invite} returnKeyType="send" accessibilityLabel="Manager's email address"

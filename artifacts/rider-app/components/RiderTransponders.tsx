@@ -6,6 +6,8 @@
  * single numbers from the profile are shown read-only, as before.
  */
 import { Feather } from "@expo/vector-icons";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from "react-native";
 
@@ -65,7 +67,7 @@ export function RiderTransponders({
         body: JSON.stringify({ number: value, kind, label: label.trim() || null }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((j as { error?: string }).error ?? `Error ${r.status}`);
+      if (!r.ok) throw new Error((j as { error?: string }).error ?? `Couldn't add the transponder (error ${r.status}).`);
       setList(j as RiderTransponder[]);
       setNumber("");
       setLabel("");
@@ -83,7 +85,7 @@ export function RiderTransponders({
         try {
           const r = await riderFetch(`/api/rider/profiles/${riderId}/transponders/${t.id}`, { method: "DELETE" });
           const j = await r.json().catch(() => ({}));
-          if (!r.ok) { Alert.alert("Couldn't delete it", (j as { error?: string }).error ?? `Error ${r.status}`); return; }
+          if (!r.ok) { Alert.alert("Couldn't delete it", (j as { error?: string }).error ?? `Try again (error ${r.status}).`); return; }
           setList(j as RiderTransponder[]);
         } catch {
           Alert.alert("Couldn't delete it", NETWORK_ERROR_MESSAGE);
@@ -115,9 +117,9 @@ export function RiderTransponders({
       <Text style={muted}>Your RM TrackRs and RFID stickers, e.g. one per bike. Any of them times you at races and practice. Delete one you no longer have so someone else can add it.</Text>
       {list == null && !loadFailed && <ActivityIndicator color={colors.mutedForeground} />}
       {loadFailed && (
-        <Pressable onPress={() => void load()} accessibilityRole="button" hitSlop={8}>
+        <PressableDim onPress={() => void load()} accessibilityRole="button" hitSlop={8}>
           <Text style={muted}>Couldn't load your transponders. Check your signal. <Text style={{ color: colors.primaryText, fontFamily: fonts.semibold }}>Try again</Text></Text>
-        </Pressable>
+        </PressableDim>
       )}
       {list?.length === 0 && <Text style={muted}>None on file yet. Add the number printed on your RM TrackR.</Text>}
       {list?.map(t => (
@@ -129,19 +131,19 @@ export function RiderTransponders({
               {t.kindName}{t.label ? ` · ${t.label}` : ""}
             </Text>
           </View>
-          <Pressable onPress={() => remove(t)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${t.kindName} ${t.number}`}>
+          <PressableDim onPress={() => remove(t)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${t.kindName} ${t.number}`}>
             <Feather name="trash-2" size={18} color={colors.mutedForeground} />
-          </Pressable>
+          </PressableDim>
         </View>
       ))}
       {list != null && (
         <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
           <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup">
             {(["trackr", "rfid"] as const).map(k => (
-              <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: kind === k }}
+              <PressableScale key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: kind === k }}
                 style={{ borderRadius: 999, borderWidth: 2, borderColor: kind === k ? colors.primary : colors.border, backgroundColor: kind === k ? colors.primary : "transparent", paddingHorizontal: 14, paddingVertical: 6 }}>
                 <Text style={{ color: kind === k ? "#FFFFFF" : colors.foreground, fontFamily: fonts.semibold, fontSize: 13 }}>{KIND_NAMES[k]}</Text>
-              </Pressable>
+              </PressableScale>
             ))}
           </View>
           <TextInput

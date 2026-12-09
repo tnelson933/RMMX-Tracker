@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import {
@@ -88,7 +89,7 @@ function MessageBubble({ msg, colors }: { msg: ChatMessage; colors: ReturnType<t
             styles.bubbleText,
             { color: isUser ? "#fff" : colors.foreground, fontFamily: "Roboto_400Regular" },
           ]}
-          linkColor={isUser ? "#ffd0d6" : colors.primary}
+          linkColor={isUser ? "#ffd0d6" : colors.primaryText}
         />
       </View>
     </View>
@@ -166,7 +167,7 @@ function MemoryPanel({
               No memory yet — Rocky will learn from your conversations over time.
             </Text>
           ) : (
-            <ScrollView
+            <ScrollView keyboardShouldPersistTaps="handled"
               style={{ maxHeight: 180 }}
               showsVerticalScrollIndicator={false}
               nestedScrollEnabled
@@ -396,7 +397,7 @@ export default function MechanicScreen() {
       <MemoryPanel colors={colors} memory={memory} onClear={clearMemory} />
 
       {/* Messages */}
-      <FlatList
+      <FlatList keyboardShouldPersistTaps="handled"
         ref={listRef}
         data={messages}
         keyExtractor={item => item.id}
@@ -436,9 +437,9 @@ export default function MechanicScreen() {
         <View style={{ marginHorizontal: 12, marginBottom: 6, padding: 10, borderRadius: 8, backgroundColor: colors.dangerTint, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Feather name="alert-circle" size={14} color={colors.destructive} />
           <Text style={{ flex: 1, fontSize: 12, color: colors.destructive, fontFamily: "Roboto_400Regular" }}>{error}</Text>
-          <Pressable onPress={() => setError(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
+          <PressableDim onPress={() => setError(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
             <Feather name="x" size={14} color={colors.destructive} />
-          </Pressable>
+          </PressableDim>
         </View>
       )}
 
@@ -498,7 +499,7 @@ export default function MechanicScreen() {
             returnKeyType="send"
             onSubmitEditing={handleSend}
             blurOnSubmit={false}
-            editable={!isTyping}
+            editable
           />
           <Pressable
             onPress={handleSend}

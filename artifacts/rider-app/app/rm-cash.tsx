@@ -1,4 +1,6 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -82,7 +84,7 @@ export default function RmCashScreen() {
       fontFamily: "Roboto_700Bold", letterSpacing: 1, textTransform: "uppercase", marginBottom: 6,
     },
     balanceAmount: {
-      fontSize: 52, fontWeight: "800", color: "#16a34a",
+      fontSize: 52, fontWeight: "800", color: colors.success,
       fontFamily: "Roboto_700Bold", letterSpacing: -1,
     },
     sectionRow: {
@@ -123,10 +125,10 @@ export default function RmCashScreen() {
   return (
     <View style={s.container}>
       <View style={s.topBar}>
-        <Pressable style={s.backBtn} onPress={() => goBack(router)}>
+        <PressableScale style={s.backBtn} onPress={() => goBack(router)}>
           <Feather name="chevron-left" size={20} color={colors.primaryText} />
           <Text style={s.backText}>Back</Text>
-        </Pressable>
+        </PressableScale>
       </View>
 
       <ScrollView style={s.content} contentContainerStyle={{ paddingBottom: 16 }}>
@@ -142,23 +144,23 @@ export default function RmCashScreen() {
             {loading || balance == null ? "—" : `$${balance.toFixed(2)}`}
           </Text>
           {!loading && balance == null && isAuthenticated ? (
-            <Pressable onPress={() => setAttempt(a => a + 1)} accessibilityRole="button" hitSlop={8} style={{ marginTop: 8 }}>
+            <PressableDim onPress={() => setAttempt(a => a + 1)} accessibilityRole="button" hitSlop={8} style={{ marginTop: 8 }}>
               <Text style={{ fontSize: 13, color: colors.primaryText, fontFamily: "Roboto_600SemiBold", textAlign: "center" }}>
                 Couldn't load your balance. Tap to try again.
               </Text>
-            </Pressable>
+            </PressableDim>
           ) : null}
         </View>
 
         <View style={s.sectionRow}>
           <Feather name="clock" size={13} color={colors.mutedForeground} />
-          <Text style={s.sectionTitle}>Transaction History</Text>
+          <Text style={s.sectionTitle}>History</Text>
         </View>
 
         <View style={s.emptyCard}>
           <Feather name="inbox" size={32} color={colors.mutedForeground} style={{ opacity: 0.4 }} />
           <Text style={s.emptyText}>
-            Your RM Cash history will appear here once you've earned credits
+            Each credit you earn or spend will be listed here.
           </Text>
         </View>
       </ScrollView>

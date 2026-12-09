@@ -39,7 +39,7 @@ export function RmCashWidget({ onPress }: { onPress?: () => void } = {}) {
         { backgroundColor: colors.muted, borderColor: colors.border },
       ]}
     >
-      <Feather name="zap" size={10} color="#16a34a" />
+      <Feather name="zap" size={10} color={colors.success} />
       <View>
         <Text style={[styles.label, { color: colors.mutedForeground }]}>
           RM CASH

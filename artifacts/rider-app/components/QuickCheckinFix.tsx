@@ -1,6 +1,8 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
 import { PdfViewer } from "@/components/PdfViewer";
 import { useRiderAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -49,11 +51,11 @@ export function QuickCheckinFix({ registrationId, reason, onFixed }: Props) {
   };
 
   const button = (label: string, onPress: () => void, primary = true) => (
-    <Pressable disabled={busy} onPress={onPress}
+    <PressableScale disabled={busy} onPress={onPress}
       style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, alignItems: "center", backgroundColor: primary ? colors.primary : "transparent", borderWidth: primary ? 0 : 1, borderColor: colors.border }}>
       {busy ? <ActivityIndicator color={primary ? "#fff" : colors.foreground} size="small" />
         : <Text style={{ color: primary ? "#fff" : colors.foreground, fontWeight: "700", fontFamily: "Roboto_700Bold", fontSize: 13 }}>{label}</Text>}
-    </Pressable>
+    </PressableScale>
   );
 
   const input = (placeholder: string) => (
@@ -135,25 +137,25 @@ export function QuickCheckinFix({ registrationId, reason, onFixed }: Props) {
         ) : null}
         {waiver.text ? (
           // The whole form, scrollable: it used to be cut off after 14 lines.
-          <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 220 }} nestedScrollEnabled>
             <Text style={{ fontSize: 12, color: colors.foreground, fontFamily: "Roboto_400Regular", lineHeight: 17 }}>{waiver.text}</Text>
           </ScrollView>
         ) : null}
         {waiver.pdfUrl ? (
-          <Pressable onPress={() => setPdfOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <PressableDim onPress={() => setPdfOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Feather name="file-text" size={14} color={colors.primaryText} />
             <Text style={{ color: colors.primaryText, fontFamily: "Roboto_600SemiBold", textDecorationLine: "underline" }}>Read the full waiver</Text>
-          </Pressable>
+          </PressableDim>
         ) : null}
         {input("Type your full name to sign")}
-        <Pressable onPress={() => setAsGuardian(g => !g)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <PressableDim onPress={() => setAsGuardian(g => !g)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Feather name={asGuardian ? "check-square" : "square"} size={16} color={colors.foreground} />
           <Text style={{ flex: 1, fontSize: 12, color: colors.foreground, fontFamily: "Roboto_400Regular" }}>I'm signing as parent/guardian for {waiver.riderName}</Text>
-        </Pressable>
-        <Pressable onPress={() => setConsent(c => !c)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        </PressableDim>
+        <PressableDim onPress={() => setConsent(c => !c)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Feather name={consent ? "check-square" : "square"} size={16} color={colors.foreground} />
           <Text style={{ flex: 1, fontSize: 12, color: colors.foreground, fontFamily: "Roboto_400Regular" }}>I have read the waiver and agree to sign it electronically</Text>
-        </Pressable>
+        </PressableDim>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <View style={{ flex: 1 }}>{button("Sign", async () => {
             const signed = await post(`/api/rider/registrations/${registrationId}/waiver`, { signerName: value, consentToEsign: consent, asGuardian }, "Couldn't sign the waiver.");

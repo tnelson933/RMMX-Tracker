@@ -1,4 +1,8 @@
 import { Feather } from "@expo/vector-icons";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { Skeleton, SkeletonGroup } from "@/components/Skeleton";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, BackHandler, KeyboardTypeOptions, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -173,7 +177,7 @@ function Card({ colors, title, children, action }: { colors: Colors; title?: str
 
 function Check({ colors, checked, onPress, label, sub, disabled }: { colors: Colors; checked: boolean; onPress: () => void; label: string; sub?: string; disabled?: boolean }) {
   return (
-    <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => ({
+    <Pressable disabled={disabled} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} style={({ pressed }) => ({
       flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, marginBottom: 8,
       borderWidth: 1.5, borderColor: checked ? colors.primary : colors.border, backgroundColor: checked ? colors.primaryTint : pressed ? colors.muted : colors.background,
       opacity: disabled ? 0.5 : 1,
@@ -189,7 +193,7 @@ function Check({ colors, checked, onPress, label, sub, disabled }: { colors: Col
 
 function Radio({ colors, selected, onPress, label, sub }: { colors: Colors; selected: boolean; onPress: () => void; label: string; sub?: string }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: selected }} style={({ pressed }) => ({
       flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, marginBottom: 8,
       borderWidth: 1.5, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryTint : pressed ? colors.muted : colors.background,
     })}>
@@ -534,7 +538,7 @@ export default function RegisterScreen() {
       // Payment only ever happens in the app's own payment sheet; never send riders out to a web page.
       setSubmitError("Card payments aren't available in the app right now. Your entry isn't held until it's paid. Contact the event organizer.");
     } catch (e: any) {
-      setSubmitError(e instanceof TypeError ? NETWORK_ERROR_MESSAGE : (e?.message ?? "Something went wrong with the payment."));
+      setSubmitError(e instanceof TypeError ? NETWORK_ERROR_MESSAGE : (e?.message ?? "Couldn't finish the payment. Check My Races before trying again, so you're not charged twice."));
     } finally {
       setSubmitting(false);
     }
@@ -666,7 +670,27 @@ export default function RegisterScreen() {
 
   // ── Loading / errors / closed / done ──
   if (loading) {
-    return <View style={[s.root, { alignItems: "center", justifyContent: "center" }]}><ActivityIndicator color={colors.primaryText} size="large" /></View>;
+    // The header is real (Close works while loading); the rest is shaped like the rider picker.
+    return (
+      <View style={s.root}>
+        <View style={s.header}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <PressableScale style={s.backBtn} onPress={() => goBack(router)} hitSlop={8} accessibilityLabel="Close">
+              <Feather name="x" size={18} color={colors.foreground} />
+            </PressableScale>
+            <SkeletonGroup style={{ flex: 1, gap: 6 }}>
+              <Skeleton width="70%" height={18} />
+              <Skeleton width="35%" height={12} />
+            </SkeletonGroup>
+          </View>
+        </View>
+        <SkeletonGroup style={{ padding: 16, gap: 10 }}>
+          <Skeleton width="90%" height={12} />
+          <Skeleton width="60%" height={12} style={{ marginBottom: 6 }} />
+          {[0, 1, 2].map(i => <Skeleton key={i} height={58} radius={12} />)}
+        </SkeletonGroup>
+      </View>
+    );
   }
   const centered = (icon: keyof typeof Feather.glyphMap, title: string, message: string, extra?: React.ReactNode) => (
     <View style={[s.root, { alignItems: "center", justifyContent: "center", padding: 32, gap: 10 }]}>
@@ -674,12 +698,12 @@ export default function RegisterScreen() {
       <Text style={{ fontSize: 20, color: colors.foreground, fontFamily: "Barlow_800ExtraBold", textTransform: "uppercase", textAlign: "center" }}>{title}</Text>
       <Text style={[s.note, { textAlign: "center" }]}>{message}</Text>
       {extra}
-      <Pressable onPress={() => goBack(router)} style={{ marginTop: 10 }}><Text style={s.link}>Go back</Text></Pressable>
+      <PressableDim onPress={() => goBack(router)} style={{ marginTop: 10 }}><Text style={s.link}>Go back</Text></PressableDim>
     </View>
   );
-  if (!isAuthenticated) return centered("user", "Sign in to register", "Sign in or create a free rider account first.", <Pressable onPress={() => router.push("/login" as any)}><Text style={s.link}>Sign in</Text></Pressable>);
+  if (!isAuthenticated) return centered("user", "Sign in to register", "Sign in or create a free rider account first.", <PressableDim onPress={() => router.push("/login" as any)}><Text style={s.link}>Sign in</Text></PressableDim>);
   if (!info) return centered("alert-circle", "Couldn't load registration", loadError ?? "Try again in a minute.",
-    <Pressable onPress={() => { setLoading(true); setLoadError(null); setReloadKey(k => k + 1); }}><Text style={s.link}>Try again</Text></Pressable>);
+    <PressableDim onPress={() => { setLoading(true); setLoadError(null); setReloadKey(k => k + 1); }}><Text style={s.link}>Try again</Text></PressableDim>);
   if (!registrationIsOpen(info) && !done) return centered("clock", "Registration isn't open", "Entries for this race aren't being taken right now.");
 
   if (done) {
@@ -702,12 +726,12 @@ export default function RegisterScreen() {
           {done.payAtGate ? <Row colors={colors} label="Fees" value="Pay at the gate" /> : null}
         </Card>
         <Text style={[s.note, { textAlign: "center", marginBottom: 20 }]}>A confirmation email is on its way. Your race shows up in My Races.</Text>
-        <Pressable style={s.primaryBtn} onPress={() => (router.canGoBack() ? router.back() : router.replace(`/event/${eventId}` as any))}>
+        <PressableScale style={s.primaryBtn} onPress={() => (router.canGoBack() ? router.back() : router.replace(`/event/${eventId}` as any))}>
           <Text style={s.btnText}>Back to event</Text>
-        </Pressable>
-        <Pressable style={{ alignItems: "center", marginTop: 16 }} onPress={() => router.replace("/(tabs)/my-races" as any)}>
+        </PressableScale>
+        <PressableDim style={{ alignItems: "center", marginTop: 16 }} onPress={() => router.replace("/(tabs)/my-races" as any)}>
           <Text style={s.link}>Go to My Races</Text>
-        </Pressable>
+        </PressableDim>
       </View>
     );
   }
@@ -719,16 +743,16 @@ export default function RegisterScreen() {
       <View style={s.root}>
         <View style={s.header}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Pressable style={s.backBtn} onPress={() => (f.firstName ? setPicking(false) : goBack(router))} hitSlop={8} accessibilityLabel="Back">
+            <PressableScale style={s.backBtn} onPress={() => (f.firstName ? setPicking(false) : goBack(router))} hitSlop={8} accessibilityLabel="Back">
               <Feather name="x" size={18} color={colors.foreground} />
-            </Pressable>
+            </PressableScale>
             <View style={{ flex: 1 }}>
               <Text style={s.title} numberOfLines={1}>{info.name}</Text>
               <Text style={s.sub} numberOfLines={1}>Who's racing?</Text>
             </View>
           </View>
         </View>
-        <KeyboardAwareScrollViewCompat style={{ flex: 1 }} contentContainerStyle={s.body}>
+        <KeyboardAwareScrollViewCompat keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={s.body}>
           <Text style={[s.note, { marginBottom: 12 }]}>Pick a rider. Their details, numbers and usual classes are filled in for you.</Text>
           {(choices ?? []).map(c => {
             const all = (info.raceClasses ?? []).length > 0 && (info.raceClasses ?? []).every(cls => c.registeredClasses.includes(cls));
@@ -749,7 +773,7 @@ export default function RegisterScreen() {
       </View>
     );
   }
-  const switchRider = canSwitchRider ? <Pressable onPress={() => { dropPending(); setPicking(true); }} hitSlop={10}><Text style={s.link}>Change rider</Text></Pressable> : null;
+  const switchRider = canSwitchRider ? <PressableDim onPress={() => { dropPending(); setPicking(true); }} hitSlop={10}><Text style={s.link}>Change rider</Text></PressableDim> : null;
 
   const fee = entryFeeToday(info);
   const tOpt = trackrOption(info);
@@ -780,7 +804,7 @@ export default function RegisterScreen() {
           <Card colors={colors} title={f.firstName ? `${f.firstName}'s info` : "Your info"} action={
             <View style={{ flexDirection: "row", gap: 16 }}>
               {switchRider}
-              <Pressable onPress={() => setEditInfo(true)} hitSlop={10}><Text style={s.link}>Edit</Text></Pressable>
+              <PressableDim onPress={() => setEditInfo(true)} hitSlop={10}><Text style={s.link}>Edit</Text></PressableDim>
             </View>
           }>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
@@ -791,10 +815,10 @@ export default function RegisterScreen() {
             {(() => {
               const missing = [!f.phone && "phone", !f.emergencyContact && "emergency contact", !f.dateOfBirth && "birth date"].filter(Boolean) as string[];
               return missing.length ? (
-                <Pressable onPress={() => setEditInfo(true)} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
+                <PressableDim onPress={() => setEditInfo(true)} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
                   <Feather name="plus-circle" size={14} color={colors.primaryText} />
                   <Text style={[s.link, { fontSize: 13, flex: 1 }]}>Add your {missing.join(", ").replace(/, ([^,]*)$/, " and $1")} (saved for next time)</Text>
-                </Pressable>
+                </PressableDim>
               ) : null;
             })()}
             {needClubId ? <View style={{ marginTop: 12 }}>{field("clubIdNumber", "Club ID #", { required: true, autoCapitalize: "characters" })}</View> : null}
@@ -914,10 +938,10 @@ export default function RegisterScreen() {
                   {ownTransponders.map(n => {
                     const on = f.transponder.trim().toUpperCase() === n;
                     return (
-                      <Pressable key={n} onPress={() => set("transponder", n)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                      <PressableScale key={n} onPress={() => set("transponder", n)} accessibilityRole="button" accessibilityState={{ selected: on }}
                         style={{ borderRadius: 999, borderWidth: 2, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : "transparent", paddingHorizontal: 14, paddingVertical: 6 }}>
                         <Text style={{ color: on ? "#FFFFFF" : colors.foreground, fontVariant: ["tabular-nums"], fontSize: 14 }}>{n}</Text>
-                      </Pressable>
+                      </PressableScale>
                     );
                   })}
                 </View>
@@ -964,9 +988,9 @@ export default function RegisterScreen() {
         {BIKE_BRANDS.map(b => {
           const on = f.bikeBrand.toLowerCase() === b.toLowerCase();
           return (
-            <Pressable key={b} onPress={() => set("bikeBrand", on ? "" : b)} style={[s.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryTint : colors.background }]}>
+            <PressableScale key={b} onPress={() => set("bikeBrand", on ? "" : b)} style={[s.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryTint : colors.background }]}>
               <Text style={{ fontSize: 14, color: on ? colors.primaryText : colors.foreground, fontFamily: "Roboto_600SemiBold" }}>{b}</Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>
@@ -988,10 +1012,10 @@ export default function RegisterScreen() {
         <Card colors={colors} title="Rider acknowledgement">
           {info.waiverText ? <Text style={[s.note, { color: colors.foreground, marginBottom: 10 }]}>{info.waiverText}</Text> : null}
           {info.waiverPdfUrl ? (
-            <Pressable onPress={() => setPdf({ url: info.waiverPdfUrl!, title: "Rider acknowledgement" })} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
+            <PressableDim onPress={() => setPdf({ url: info.waiverPdfUrl!, title: "Rider acknowledgement" })} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
               <Feather name="file-text" size={16} color={colors.primaryText} />
               <Text style={[s.link, { textDecorationLine: "underline" }]}>Read the full form</Text>
-            </Pressable>
+            </PressableDim>
           ) : null}
           <Check colors={colors} checked={ackAccepted} onPress={() => { setAckAccepted(!ackAccepted); setAckAt(ackAccepted ? null : new Date().toISOString()); setStepError(null); }} label="I have read and accept this form" />
         </Card>
@@ -1007,10 +1031,10 @@ export default function RegisterScreen() {
             <>
               {info.liabilityWaiverText ? <Text style={[s.note, { color: colors.foreground, marginBottom: 10 }]}>{info.liabilityWaiverText}</Text> : null}
               {info.liabilityWaiverPdfUrl ? (
-                <Pressable onPress={() => setPdf({ url: info.liabilityWaiverPdfUrl!, title: "Liability waiver" })} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
+                <PressableDim onPress={() => setPdf({ url: info.liabilityWaiverPdfUrl!, title: "Liability waiver" })} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
                   <Feather name="file-text" size={16} color={colors.primaryText} />
                   <Text style={[s.link, { textDecorationLine: "underline" }]}>Read the full waiver</Text>
-                </Pressable>
+                </PressableDim>
               ) : null}
               <Check colors={colors} checked={asGuardian || minorNow} disabled={minorNow} onPress={() => { setAsGuardian(!asGuardian); setStepError(null); }}
                 label={`I'm signing as parent or guardian of ${`${f.firstName} ${f.lastName}`.trim() || "this rider"}`}
@@ -1036,7 +1060,7 @@ export default function RegisterScreen() {
       <Card colors={colors} title="Rider" action={
         <View style={{ flexDirection: "row", gap: 16 }}>
           {switchRider}
-          <Pressable onPress={() => { setEditInfo(true); goTo(steps.indexOf("rider")); }} hitSlop={10}><Text style={s.link}>Edit</Text></Pressable>
+          <PressableDim onPress={() => { setEditInfo(true); goTo(steps.indexOf("rider")); }} hitSlop={10}><Text style={s.link}>Edit</Text></PressableDim>
         </View>
       }>
         <Row colors={colors} label="Name" value={`${f.firstName} ${f.lastName}`} />
@@ -1050,22 +1074,22 @@ export default function RegisterScreen() {
         <Row colors={colors} label="Emergency" value={[f.emergencyContact, f.emergencyPhone].filter(Boolean).join(" · ")} />
       </Card>
       {info.groupRace ? (
-        <Card colors={colors} title="Team" action={<Pressable onPress={() => goTo(steps.indexOf("team"))} hitSlop={10}><Text style={s.link}>Edit</Text></Pressable>}>
+        <Card colors={colors} title="Team" action={<PressableDim onPress={() => goTo(steps.indexOf("team"))} hitSlop={10}><Text style={s.link}>Edit</Text></PressableDim>}>
           <Row colors={colors} label="Team" value={f.teamName} />
           {f.members.map((m, i) => <Row key={i} colors={colors} label={`Rider ${i + 2}`} value={`${m.firstName} ${m.lastName}`} />)}
         </Card>
       ) : null}
-      <Card colors={colors} title={f.classes.length > 1 ? "Classes" : "Class"} action={<Pressable onPress={() => goTo(steps.indexOf("classes"))} hitSlop={10}><Text style={s.link}>Edit</Text></Pressable>}>
+      <Card colors={colors} title={f.classes.length > 1 ? "Classes" : "Class"} action={<PressableDim onPress={() => goTo(steps.indexOf("classes"))} hitSlop={10}><Text style={s.link}>Edit</Text></PressableDim>}>
         <Text style={{ fontSize: 15, color: colors.foreground, fontFamily: "Roboto_600SemiBold" }}>{f.classes.join(", ")}</Text>
       </Card>
       {!info.groupRace && showsTransponder(info) ? (
-        <Card colors={colors} title="Transponder" action={<Pressable onPress={() => goTo(steps.indexOf("gear"))} hitSlop={10}><Text style={s.link}>Edit</Text></Pressable>}>
+        <Card colors={colors} title="Transponder" action={<PressableDim onPress={() => goTo(steps.indexOf("gear"))} hitSlop={10}><Text style={s.link}>Edit</Text></PressableDim>}>
           <Text style={{ fontSize: 15, color: colors.foreground, fontFamily: "Roboto_500Medium" }}>
             {f.trackrChoice === "own" ? `My RM TrackR ${f.transponder.toUpperCase()}` : f.trackrChoice === "rent" ? "Renting one" : f.trackrChoice === "buy" ? `Buying an ${tOpt?.name ?? "RM TrackR"}` : "None"}
           </Text>
         </Card>
       ) : null}
-      <Card colors={colors} title="Bike" action={<Pressable onPress={() => goTo(steps.indexOf("bike"))} hitSlop={10}><Text style={s.link}>Edit</Text></Pressable>}>
+      <Card colors={colors} title="Bike" action={<PressableDim onPress={() => goTo(steps.indexOf("bike"))} hitSlop={10}><Text style={s.link}>Edit</Text></PressableDim>}>
         <Row colors={colors} label="Bike" value={[f.bikeYear, f.bikeBrand, f.bikeModel].filter(Boolean).join(" ")} />
         {f.sponsors ? <Row colors={colors} label="Sponsors" value={f.sponsors} /> : null}
       </Card>
@@ -1074,16 +1098,16 @@ export default function RegisterScreen() {
           {comp ? (
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={{ fontSize: 15, color: colors.success, fontFamily: "Roboto_700Bold" }}>{comp.code} applied</Text>
-              <Pressable onPress={() => { setComp(null); setCompInput(""); dropPending(); }} hitSlop={10}><Text style={s.link}>Remove</Text></Pressable>
+              <PressableDim onPress={() => { setComp(null); setCompInput(""); dropPending(); }} hitSlop={10}><Text style={s.link}>Remove</Text></PressableDim>
             </View>
           ) : (
             <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
               <View style={{ flex: 1 }}>
                 <Field colors={colors} label="Code" value={compInput} onChange={v => { setCompInput(v); setCompError(null); }} autoCapitalize="characters" error={compError} />
               </View>
-              <Pressable onPress={applyComp} disabled={compBusy || !compInput.trim()} style={{ marginTop: 22, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.muted, opacity: compInput.trim() ? 1 : 0.5 }}>
+              <PressableDim onPress={applyComp} disabled={compBusy || !compInput.trim()} style={{ marginTop: 22, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.muted, opacity: compInput.trim() ? 1 : 0.5 }}>
                 {compBusy ? <ActivityIndicator size="small" color={colors.foreground} /> : <Text style={{ color: colors.foreground, fontFamily: "Roboto_700Bold" }}>Apply</Text>}
-              </Pressable>
+              </PressableDim>
             </View>
           )}
         </Card>
@@ -1096,10 +1120,10 @@ export default function RegisterScreen() {
           </View>
         ))}
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
-          <Text style={{ fontSize: 15, color: colors.foreground, fontFamily: "Barlow_800ExtraBold", textTransform: "uppercase" }}>{q?.payOnline ? "Due now" : "Due today"}</Text>
-          <Text style={{ fontSize: 26, color: colors.foreground, fontFamily: "Barlow_800ExtraBold_Italic" }}>{dollars(q?.payOnline ? q.totalCents : 0)}</Text>
+          {/* Paying at the gate: say so here, rather than "Due today $0.00" above a note. */}
+          <Text style={{ fontSize: 15, color: colors.foreground, fontFamily: "Barlow_800ExtraBold", textTransform: "uppercase" }}>{q?.payOnline ? "Due now" : (q && q.totalCents > 0 && !info.paymentEnabled) ? "Due at the gate" : "Due today"}</Text>
+          <Text style={{ fontSize: 26, color: colors.foreground, fontFamily: "Barlow_800ExtraBold_Italic" }}>{dollars(q?.payOnline || (q && q.totalCents > 0 && !info.paymentEnabled) ? q!.totalCents : 0)}</Text>
         </View>
-        {q && q.totalCents > 0 && !info.paymentEnabled ? <Text style={[s.note, { marginTop: 8 }]}>You'll pay {dollars(q.totalCents)} at the gate.</Text> : null}
         {q?.payOnline ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
             <Feather name="lock" size={13} color={colors.mutedForeground} />
@@ -1118,9 +1142,9 @@ export default function RegisterScreen() {
     <View style={s.root}>
       <View style={s.header}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Pressable style={s.backBtn} onPress={confirmLeave} hitSlop={8} accessibilityLabel="Back">
+          <PressableScale style={s.backBtn} onPress={confirmLeave} hitSlop={8} accessibilityLabel="Back">
             <Feather name={stepIdx === 0 ? "x" : "arrow-left"} size={18} color={colors.foreground} />
-          </Pressable>
+          </PressableScale>
           <View style={{ flex: 1 }}>
             <Text style={s.title} numberOfLines={1}>{info.name}</Text>
             <Text style={s.sub} numberOfLines={1}>Step {stepIdx + 1} of {steps.length} · {STEP_LABELS[step]}</Text>
@@ -1128,19 +1152,21 @@ export default function RegisterScreen() {
         </View>
         <View style={{ flexDirection: "row", gap: 4, marginTop: 12 }}>
           {steps.map((id, i) => (
-            <Pressable key={id} disabled={i >= stepIdx || submitting} onPress={() => goTo(i)} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < stepIdx ? colors.foreground : i === stepIdx ? colors.primary : colors.muted }} accessibilityLabel={STEP_LABELS[id]} />
+            <Pressable key={id} disabled={i >= stepIdx || submitting} onPress={() => goTo(i)} hitSlop={{ top: 14, bottom: 14 }} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < stepIdx ? colors.foreground : i === stepIdx ? colors.primary : colors.muted }} accessibilityLabel={STEP_LABELS[id]} />
           ))}
         </View>
       </View>
 
-      <KeyboardAwareScrollViewCompat key={step} style={{ flex: 1 }} contentContainerStyle={s.body} bottomOffset={20}>
+      <KeyboardAwareScrollViewCompat keyboardShouldPersistTaps="handled" key={step} style={{ flex: 1 }} contentContainerStyle={s.body} bottomOffset={110}>
         {bodies[step]()}
-        {stepError ? <Text style={[s.err, { marginTop: 4 }]}>{stepError}</Text> : null}
       </KeyboardAwareScrollViewCompat>
 
       <PdfViewer url={pdf?.url ?? null} title={pdf?.title ?? ""} onClose={() => setPdf(null)} />
 
+      {/* Rides up with the keyboard, so Next / Pay is never hidden while typing. */}
+      <KeyboardStickyView offset={{ opened: insets.bottom }}>
       <View style={s.footer}>
+        {stepError ? <Text style={s.err} accessibilityLiveRegion="polite">{stepError}</Text> : null}
         {submitError ? <Text style={s.err}>{submitError}</Text> : null}
         <Pressable
           style={({ pressed }) => [s.primaryBtn, { opacity: submitting ? 0.7 : pressed ? 0.85 : 1 }]}
@@ -1156,6 +1182,7 @@ export default function RegisterScreen() {
           )}
         </Pressable>
       </View>
+      </KeyboardStickyView>
     </View>
   );
 }

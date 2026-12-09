@@ -1,4 +1,6 @@
 import { API_BASE_URL } from "@/lib/apiBase";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as LocalAuthentication from "expo-local-authentication";
@@ -8,11 +10,11 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  BackHandler,
   Easing,
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -46,6 +48,15 @@ export default function LoginScreen() {
   const { login, register, logout, loginWithBiometric, biometricEnabled, account, needsVerification, verifyEmail, resendVerification } = useRiderAuth();
 
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+  // Android's back button leaves "Forgot password" for Sign In, like a page would.
+  useEffect(() => {
+    if (mode !== "forgot") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setMode("login"); setForgotSent(false); setError(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [mode]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -93,6 +104,7 @@ export default function LoginScreen() {
   }
 
   async function handleSubmit() {
+    if (loading) return; // the keyboard's Done key can fire while a request is running
     if (mode === "forgot") {
       if (!email.trim()) return;
       setLoading(true);
@@ -252,7 +264,7 @@ export default function LoginScreen() {
     },
     forgotLink: { alignSelf: "flex-end", marginTop: -2, marginBottom: 8 },
     forgotText: { fontSize: 13, color: text, fontFamily: "Roboto_500Medium", textDecorationLine: "underline" },
-    backLink: { marginTop: 16, alignItems: "center" },
+    backLink: { marginTop: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, alignSelf: "center", paddingVertical: 6, paddingHorizontal: 10 },
     backText: { fontSize: 14, color: text, fontFamily: "Roboto_500Medium" },
     footerText: { fontSize: 12, color: muted, fontFamily: "Roboto_400Regular", textAlign: "center", lineHeight: 18, marginTop: 18 },
     poweredBy: { fontSize: 11, color: "#71717A", fontFamily: "Roboto_500Medium", textAlign: "center", marginTop: 14, letterSpacing: 1, textTransform: "uppercase" },
@@ -260,6 +272,7 @@ export default function LoginScreen() {
 
   // Hero slides in on first paint
   const heroAnim = useRef(new Animated.Value(0)).current;
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   useEffect(() => {
     Animated.timing(heroAnim, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [heroAnim]);
@@ -292,6 +305,8 @@ export default function LoginScreen() {
     <Animated.View style={[s.hero, heroStyle]}>
       <Image
         source={require("../assets/images/brand-banner-hero.png")}
+        accessibilityRole="image"
+        accessibilityLabel="RM Roost"
         style={{ width: compact ? bannerWidth * 0.8 : bannerWidth, height: (compact ? bannerWidth * 0.8 : bannerWidth) * 501 / 1600 }}
         resizeMode="contain"
       />
@@ -394,7 +409,7 @@ export default function LoginScreen() {
           />
         </View>
 
-        <Pressable
+        <PressableScale
           style={[s.btn, (loading || code.length !== 6) && s.btnDisabled]}
           onPress={handleVerify}
           disabled={loading || code.length !== 6}
@@ -408,19 +423,19 @@ export default function LoginScreen() {
               </>
             )
           }
-        </Pressable>
+        </PressableScale>
 
         <Text style={s.footerText}>Didn't get it? Check your spam folder, or ask for a new code.</Text>
-        <Pressable style={s.backLink} onPress={handleResend} disabled={resending} accessibilityRole="button">
+        <PressableDim style={s.backLink} onPress={handleResend} disabled={resending} accessibilityRole="button">
           {resending ? <ActivityIndicator color={text} /> : <Text style={[s.backText, { textDecorationLine: "underline" }]}>Resend code</Text>}
-        </Pressable>
-        <Pressable
+        </PressableDim>
+        <PressableDim
           style={s.backLink}
           onPress={async () => { await logout(); setMode("login"); setCode(""); setError(null); setCodeNotice(null); }}
           accessibilityRole="button"
         >
           <Text style={s.backText}>Wrong email? Sign out</Text>
-        </Pressable>
+        </PressableDim>
       </>,
       true,
     );
@@ -440,15 +455,16 @@ export default function LoginScreen() {
             <Text style={s.success}>
               If an account exists for {email}, you'll receive a reset link shortly. Check your inbox and follow the link to set a new password.
             </Text>
-            <Pressable style={s.backLink} onPress={() => { setMode("login"); setForgotSent(false); setEmail(""); }}>
-              <Text style={s.backText}>← Back to Sign In</Text>
-            </Pressable>
+            <PressableDim style={s.backLink} onPress={() => { setMode("login"); setForgotSent(false); setEmail(""); }}>
+              <Feather name="arrow-left" size={15} color={text} />
+              <Text style={s.backText}>Back to Sign In</Text>
+            </PressableDim>
           </>
         ) : (
           <>
             <View style={s.inputWrapper}>
               <Feather name="mail" size={16} color={muted} style={{ marginRight: 10 }} />
-              <TextInput
+              <TextInput autoComplete="email" textContentType="username"
                 style={s.input}
                 placeholder="Email address"
                 placeholderTextColor={muted}
@@ -463,7 +479,7 @@ export default function LoginScreen() {
               />
             </View>
 
-            <Pressable
+            <PressableScale
               style={[s.btn, (loading || !email.trim()) && s.btnDisabled]}
               onPress={handleSubmit}
               disabled={loading || !email.trim()}
@@ -472,11 +488,12 @@ export default function LoginScreen() {
                 ? <ActivityIndicator color="#fff" />
                 : <Text style={s.btnText}>Send Reset Link</Text>
               }
-            </Pressable>
+            </PressableScale>
 
-            <Pressable style={s.backLink} onPress={() => { setMode("login"); setError(null); }}>
-              <Text style={s.backText}>← Back to Sign In</Text>
-            </Pressable>
+            <PressableDim style={s.backLink} onPress={() => { setMode("login"); setError(null); }}>
+              <Feather name="arrow-left" size={15} color={text} />
+              <Text style={s.backText}>Back to Sign In</Text>
+            </PressableDim>
           </>
         )}
       </>,
@@ -490,7 +507,7 @@ export default function LoginScreen() {
       {/* Biometric quick-sign-in (login mode only, if enabled) */}
       {showBiometric && (
         <>
-          <Pressable
+          <PressableScale
             style={[s.biometricBtn, loading && s.btnDisabled]}
             onPress={handleBiometric}
             disabled={loading}
@@ -499,7 +516,7 @@ export default function LoginScreen() {
             <Text style={s.biometricText}>
               {biometricType === "face" ? "Sign in with Face ID" : "Sign in with Fingerprint"}
             </Text>
-          </Pressable>
+          </PressableScale>
           <View style={s.orRow}>
             <View style={s.orLine} />
             <Text style={s.orText}>or use password</Text>
@@ -510,12 +527,12 @@ export default function LoginScreen() {
 
       {/* Login / Register tab toggle */}
       <View style={s.tabRow}>
-        <Pressable style={[s.tab, mode === "login" && s.tabActive]} onPress={() => { setMode("login"); setError(null); }}>
+        <PressableScale style={[s.tab, mode === "login" && s.tabActive]} onPress={() => { setMode("login"); setError(null); }}>
           <Text style={[s.tabText, mode === "login" && s.tabTextActive]}>Sign In</Text>
-        </Pressable>
-        <Pressable style={[s.tab, mode === "register" && s.tabActive]} onPress={() => { setMode("register"); setError(null); }}>
+        </PressableScale>
+        <PressableScale style={[s.tab, mode === "register" && s.tabActive]} onPress={() => { setMode("register"); setError(null); }}>
           <Text style={[s.tabText, mode === "register" && s.tabTextActive]}>Create Account</Text>
-        </Pressable>
+        </PressableScale>
       </View>
 
       {error && <Text style={s.error}>{error}</Text>}
@@ -523,7 +540,7 @@ export default function LoginScreen() {
       {/* Email */}
       <View style={s.inputWrapper}>
         <Feather name="mail" size={16} color={muted} style={{ marginRight: 10 }} />
-        <TextInput
+        <TextInput autoComplete="email" textContentType="username"
           style={s.input}
           placeholder="Email address"
           placeholderTextColor={muted}
@@ -533,13 +550,15 @@ export default function LoginScreen() {
           keyboardType="email-address"
           autoCorrect={false}
           returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          blurOnSubmit={false}
         />
       </View>
 
       {/* Password */}
       <View style={s.inputWrapper}>
         <Feather name="lock" size={16} color={muted} style={{ marginRight: 10 }} />
-        <TextInput
+        <TextInput ref={passwordRef} autoComplete={mode === "register" ? "new-password" : "current-password"} textContentType={mode === "register" ? "newPassword" : "password"}
           style={s.input}
           placeholder="Password"
           placeholderTextColor={muted}
@@ -549,16 +568,16 @@ export default function LoginScreen() {
           returnKeyType="done"
           onSubmitEditing={handleSubmit}
         />
-        <Pressable onPress={() => setShowPassword(v => !v)} hitSlop={8} accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"}>
+        <PressableDim onPress={() => setShowPassword(v => !v)} hitSlop={8} accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"}>
           <Feather name={showPassword ? "eye-off" : "eye"} size={16} color={muted} />
-        </Pressable>
+        </PressableDim>
       </View>
 
       {/* Forgot password — login mode only */}
       {mode === "login" && (
-        <Pressable style={s.forgotLink} onPress={() => { setMode("forgot"); setError(null); setForgotSent(false); }}>
+        <PressableDim style={s.forgotLink} onPress={() => { setMode("forgot"); setError(null); setForgotSent(false); }}>
           <Text style={s.forgotText}>Forgot password?</Text>
-        </Pressable>
+        </PressableDim>
       )}
 
       {mode === "register" && (
@@ -571,7 +590,7 @@ export default function LoginScreen() {
         </Text>
       )}
 
-      <Pressable
+      <PressableScale
         style={[s.btn, (loading || !email.trim() || !password) && s.btnDisabled]}
         onPress={handleSubmit}
         disabled={loading || !email.trim() || !password}
@@ -585,7 +604,7 @@ export default function LoginScreen() {
             </>
           )
         }
-      </Pressable>
+      </PressableScale>
 
       <Text style={s.footerText}>
         {mode === "login"

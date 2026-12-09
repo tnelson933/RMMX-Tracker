@@ -1,4 +1,7 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { fmtStartTime } from "@/lib/clock";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
+import { PressableDim } from "@/components/PressableDim";
 import { localDateString } from "@/lib/format";
 import { API_BASE_URL } from "@/lib/apiBase";
 import { Feather } from "@expo/vector-icons";
@@ -161,7 +164,7 @@ function chipFor(status: string): { label: string; color: string } {
     completed:   { label: "DONE",     color: "#22c55e" },
     scheduled:   { label: "UPCOMING", color: "#6b7280" },
   };
-  return map[status] ?? { label: status.toUpperCase(), color: "#6b7280" };
+  return map[status] ?? { label: status.replace(/_/g, " ").toUpperCase(), color: "#6b7280" };
 }
 
 function fmtEventRange(date: string, endDate?: string | null): string {
@@ -423,6 +426,7 @@ function PublicMotoSheet({
 }) {
   const [detail, setDetail] = useState<PublicMotoDetail | null>(null);
   const [fetching, setFetching] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [selectedLeader, setSelectedLeader] = useState<PublicLeaderEntry | null>(null);
   const [liveView, setLiveView] = useState<LiveMotoView>("timing");
   const { top: topInset } = useSafeAreaInsets();
@@ -440,8 +444,8 @@ function PublicMotoSheet({
   const fetchDetail = useCallback(async () => {
     try {
       const res = await publicFetch(`/api/public/motos/${moto.motoId}/detail`);
-      if (res.ok) setDetail(await res.json());
-    } catch { /* silently ignore */ }
+      if (res.ok) { setDetail(await res.json()); setFailed(false); } else setFailed(true);
+    } catch { setFailed(true); }
     finally { setFetching(false); }
   }, [moto.motoId]);
 
@@ -523,9 +527,9 @@ function PublicMotoSheet({
                 {chip.label}
               </Text>
             </View>
-            <Pressable onPress={onClose} hitSlop={8} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Close">
+            <PressableDim onPress={onClose} hitSlop={8} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Close">
               <Feather name="x" size={20} color={colors.mutedForeground} />
-            </Pressable>
+            </PressableDim>
           </View>
         </View>
 
@@ -533,7 +537,7 @@ function PublicMotoSheet({
           <LiveMotoTabs activeView={liveView} onChange={changeLiveView} colors={colors} />
         )}
 
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           style={isLive ? { flex: 1 } : undefined}
           contentContainerStyle={isLive ? { paddingBottom: bottomInset + 28 } : undefined}
           showsVerticalScrollIndicator={false}
@@ -571,7 +575,15 @@ function PublicMotoSheet({
                 </Text>
               </View>
 
-              {(!detail || detail.leaderboard.length === 0) ? (
+              {!detail && failed ? (
+                <View style={{ paddingVertical: 36, alignItems: "center", gap: 10 }}>
+                  <Feather name="wifi-off" size={28} color={colors.mutedForeground} />
+                  <Text style={{ fontSize: 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular" }}>Couldn't load this race.</Text>
+                  <PressableDim onPress={() => { setFetching(true); void fetchDetail(); }} hitSlop={10} style={{ paddingVertical: 6, paddingHorizontal: 12 }}>
+                    <Text style={{ fontSize: 14, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>Try again</Text>
+                  </PressableDim>
+                </View>
+              ) : (!detail || detail.leaderboard.length === 0) ? (
                 <View style={{ paddingVertical: 36, alignItems: "center", gap: 8 }}>
                   <Feather name="clock" size={28} color={colors.mutedForeground} />
                   <Text style={{ fontVariant: ["tabular-nums"], fontSize: 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular" }}>
@@ -619,6 +631,7 @@ function EventScheduleScreen({
   const reduceMotion = useReducedMotion();
   const [detail, setDetail]         = useState<PublicEventDetail | null>(null);
   const [loading, setLoading]       = useState(true);
+  const [failed, setFailed]         = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedMoto, setSelectedMoto] = useState<PublicMoto | null>(null);
   const isLive = event.status === "race_day";
@@ -626,8 +639,8 @@ function EventScheduleScreen({
   const load = useCallback(async () => {
     try {
       const res = await publicFetch(`/api/public/events/${event.eventId}/schedule`);
-      if (res.ok) setDetail(await res.json());
-    } catch { /* silently ignore */ }
+      if (res.ok) { setDetail(await res.json()); setFailed(false); } else setFailed(true);
+    } catch { setFailed(true); }
     finally { setLoading(false); setRefreshing(false); }
   }, [event.eventId]);
 
@@ -684,7 +697,7 @@ function EventScheduleScreen({
             )}
             {!isLive && (
               <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20, backgroundColor: "#22c55e22" }}>
-                <Text style={{ fontSize: 10, fontWeight: "700", color: "#22c55e", fontFamily: "Roboto_700Bold" }}>COMPLETED</Text>
+                <Text style={{ fontSize: 10, fontWeight: "700", color: colors.success, fontFamily: "Roboto_700Bold" }}>COMPLETED</Text>
               </View>
             )}
           </View>
@@ -712,8 +725,8 @@ function EventScheduleScreen({
           )}
           {doneCount > 0 && (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#22c55e18", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 }}>
-              <Feather name="check" size={11} color="#22c55e" />
-              <Text style={{ fontSize: 11, fontWeight: "700", color: "#22c55e", fontFamily: "Roboto_700Bold" }}>{doneCount} Done</Text>
+              <Feather name="check" size={11} color={colors.success} />
+              <Text style={{ fontSize: 11, fontWeight: "700", color: colors.success, fontFamily: "Roboto_700Bold" }}>{doneCount} Done</Text>
             </View>
           )}
           {upcomingCount > 0 && (
@@ -725,11 +738,14 @@ function EventScheduleScreen({
         </View>
       )}
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         {loading ? (
           <CardListSkeleton count={6} style={{ paddingTop: 16 }} />
+        ) : !detail && failed ? (
+          <EmptyState icon="wifi-off" title="Couldn't load the schedule" message="Check your connection, then try again."
+            primary={{ label: "Try again", icon: "refresh-cw", onPress: () => { setLoading(true); void load(); } }} />
         ) : motos.length === 0 ? (
           <View style={{ paddingVertical: 60, alignItems: "center", gap: 8, paddingHorizontal: 32 }}>
             <Feather name="clock" size={32} color={colors.mutedForeground} />
@@ -794,7 +810,7 @@ function EventScheduleScreen({
                       </Text>
                     )}
                     {moto.scheduledTime && moto.status === "scheduled" && (
-                      <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", marginTop: 2 }}>{moto.scheduledTime}</Text>
+                      <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", marginTop: 2 }}>{fmtStartTime(moto.scheduledTime)}</Text>
                     )}
                   </View>
 
@@ -948,6 +964,7 @@ function SeriesStandingsScreen({
   const bottomSpace = useBottomSpace();
   const [rows, setRows] = useState<SeriesStandingRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [expandedClasses, setExpandedClasses] = useState<Set<string>>(new Set());
   const [selectedRider, setSelectedRider] = useState<SeriesStandingRow | null>(null);
@@ -958,8 +975,9 @@ function SeriesStandingsScreen({
       if (res.ok) {
         const data: SeriesStandingRow[] = await res.json();
         setRows(data);
-      }
-    } catch { /* ignore */ }
+        setFailed(false);
+      } else setFailed(true);
+    } catch { setFailed(true); }
     finally { setLoading(false); setRefreshing(false); }
   }, [series.id]);
 
@@ -1036,11 +1054,14 @@ function SeriesStandingsScreen({
         </View>
       )}
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         {loading ? (
           <CardListSkeleton count={5} style={{ paddingTop: 16 }} />
+        ) : failed && byClass.length === 0 ? (
+          <EmptyState icon="wifi-off" title="Couldn't load the standings" message="Check your connection, then try again."
+            primary={{ label: "Try again", icon: "refresh-cw", onPress: () => { setLoading(true); void load(); } }} />
         ) : byClass.length === 0 ? (
           <View style={{ paddingVertical: 80, alignItems: "center", paddingHorizontal: 32, gap: 10 }}>
             <Feather name="inbox" size={36} color={colors.mutedForeground + "60"} />
@@ -1171,9 +1192,9 @@ function SeriesStandingsScreen({
                     <RiderLookupCard riderId={selectedRider.riderId} name={selectedRider.riderName} onBeforeOpen={() => setSelectedRider(null)} />
                   </View>
                 </View>
-                <Pressable onPress={() => setSelectedRider(null)} hitSlop={8} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Close">
+                <PressableDim onPress={() => setSelectedRider(null)} hitSlop={8} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Close">
                   <Feather name="x" size={20} color={colors.mutedForeground} />
-                </Pressable>
+                </PressableDim>
               </View>
 
               {/* Column headers */}
@@ -1183,7 +1204,7 @@ function SeriesStandingsScreen({
                 <Text style={{ fontVariant: ["tabular-nums"], width: 52, fontSize: 12, fontWeight: "700", color: colors.mutedForeground, fontFamily: "Barlow_700Bold", textTransform: "uppercase", letterSpacing: 0.5, textAlign: "right" }}>Pts</Text>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 {selectedRider.events.filter(ev => ev.attended).map((ev, i) => {
                   const finishes = ev.finishPositions.filter((p): p is number => p !== null);
                   const finishLabel = finishes.length > 0
@@ -1247,7 +1268,9 @@ export default function ResultsScreen() {
 
   // ── Series state ─────────────────────────────────────────────────────────────
   const [seriesList, setSeriesList]   = useState<PublicSeries[]>([]);
-  const [seriesLoading, setSeriesLoading] = useState(false);
+  const [seriesLoading, setSeriesLoading] = useState(true);
+  const [seriesError, setSeriesError] = useState(false);
+  const [eventsError, setEventsError] = useState(false);
   const [seriesRefreshing, setSeriesRefreshing] = useState(false);
   const [seriesQuery, setSeriesQuery] = useState("");
   const [selectedSeries, setSelectedSeries] = useState<PublicSeries | null>(null);
@@ -1262,6 +1285,10 @@ export default function ResultsScreen() {
   // A follower's race start push also names the race (motoId) to open on live timing.
   const { eventId: openEventId, motoId: openMotoParam } = useLocalSearchParams<{ eventId?: string; motoId?: string }>();
   const [openMotoId, setOpenMotoId] = useState<number | null>(null);
+  // Android back steps out of an event or series view before leaving the tab.
+  useAndroidBack(selectedEvent != null || selectedSeries != null, () => {
+    if (selectedEvent) { setSelectedEvent(null); setOpenMotoId(null); } else setSelectedSeries(null);
+  });
   useEffect(() => {
     const id = Number(openEventId);
     if (!Number.isInteger(id) || id <= 0) return;
@@ -1303,9 +1330,9 @@ export default function ResultsScreen() {
       const res = await publicFetch(`/api/public/events/browse?q=${encodeURIComponent(q)}`);
       if (res.ok) {
         const rows = await res.json();
-        if (request === eventsRequest.current) setEvents(rows);
-      }
-    } catch { /* silently ignore */ }
+        if (request === eventsRequest.current) { setEvents(rows); setEventsError(false); }
+      } else if (request === eventsRequest.current) setEventsError(true);
+    } catch { if (request === eventsRequest.current) setEventsError(true); }
     finally { if (request === eventsRequest.current) { setEventsLoading(false); setEventsRefreshing(false); } }
   }, []);
 
@@ -1338,8 +1365,8 @@ export default function ResultsScreen() {
       setSeriesLoading(true);
       const url = q ? `/api/public/series?q=${encodeURIComponent(q)}` : "/api/public/series";
       const res = await publicFetch(url);
-      if (res.ok) setSeriesList(await res.json());
-    } catch { /* silently ignore */ }
+      if (res.ok) { setSeriesList(await res.json()); setSeriesError(false); } else setSeriesError(true);
+    } catch { setSeriesError(true); }
     finally { setSeriesLoading(false); setSeriesRefreshing(false); }
   }, []);
 
@@ -1424,7 +1451,7 @@ export default function ResultsScreen() {
           {(["races", "series"] as MainTab[]).map(t => {
             const active = tab === t;
             return (
-              <Pressable
+              <PressableScale
                 key={t}
                 onPress={() => { if (t !== tab) haptics.light(); setTab(t); }}
                 accessibilityRole="tab"
@@ -1453,7 +1480,7 @@ export default function ResultsScreen() {
                     {t === "races" ? "Race Events" : "Series"}
                   </Text>
                 </View>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </View>
@@ -1490,7 +1517,7 @@ export default function ResultsScreen() {
             />
           )}
           {(tab === "races" ? racesQuery : seriesQuery).length > 0 && (
-            <Pressable
+            <PressableDim
               onPress={() => {
                 // Also drop a search still waiting on its typing delay.
                 if (tab === "races") { if (racesDebounceRef.current) clearTimeout(racesDebounceRef.current); setRacesQuery(""); setRacesDebouncedQ(""); }
@@ -1501,7 +1528,7 @@ export default function ResultsScreen() {
               accessibilityLabel="Clear search"
             >
               <Feather name="x-circle" size={16} color={colors.mutedForeground} />
-            </Pressable>
+            </PressableDim>
           )}
         </View>
 
@@ -1511,7 +1538,7 @@ export default function ResultsScreen() {
             {(["live", "past"] as const).map(k => {
               const active = side === k;
               return (
-                <Pressable
+                <PressableDim
                   key={k}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
@@ -1533,7 +1560,7 @@ export default function ResultsScreen() {
                       <Text style={{ fontSize: 11, color: "#fff", fontFamily: "Roboto_700Bold" }}>{liveEvents.length}</Text>
                     </View>
                   )}
-                </Pressable>
+                </PressableDim>
               );
             })}
           </View>
@@ -1542,7 +1569,7 @@ export default function ResultsScreen() {
 
       {/* ── RACES TAB ─────────────────────────────────────────────────────────── */}
       {tab === "races" && (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={eventsRefreshing} onRefresh={async () => { haptics.selection(); setEventsRefreshing(true); await loadEvents(racesDebouncedQ); }} tintColor={colors.primary} />}
         >
           {eventsLoading ? (
@@ -1555,7 +1582,7 @@ export default function ResultsScreen() {
                     {side === "live"
                       ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary }} />
                       : <Feather name="flag" size={12} color={colors.primaryText} />}
-                    <Text style={{ fontSize: 13, fontWeight: "700", color: side === "live" ? "#D32F2F" : colors.primaryText, fontFamily: "Barlow_700Bold", textTransform: "uppercase", letterSpacing: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: colors.primaryText, fontFamily: "Barlow_700Bold", textTransform: "uppercase", letterSpacing: 1 }}>
                       {side === "live" ? "Live Now" : "Past Races"}
                     </Text>
                     <Text style={{ marginLeft: "auto", fontSize: 12, color: colors.mutedForeground, fontFamily: "Roboto_400Regular" }}>
@@ -1566,6 +1593,13 @@ export default function ResultsScreen() {
                     <EventCard key={e.eventId} event={e} colors={colors} live={side === "live"} onPress={() => setSelectedEvent(e)} />
                   ))}
                 </>
+              ) : eventsError ? (
+                <EmptyState
+                  icon="wifi-off"
+                  title="Couldn't load races"
+                  message="Check your connection, then try again."
+                  primary={{ label: "Try again", icon: "refresh-cw", onPress: () => { setEventsLoading(true); void loadEvents(racesDebouncedQ); } }}
+                />
               ) : side === "live" ? (
                 <>
                   <EmptyState
@@ -1603,11 +1637,18 @@ export default function ResultsScreen() {
 
       {/* ── SERIES TAB ────────────────────────────────────────────────────────── */}
       {tab === "series" && (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={seriesRefreshing} onRefresh={async () => { haptics.selection(); setSeriesRefreshing(true); await loadSeries(seriesDebouncedQ); }} tintColor={colors.primary} />}
         >
           {seriesLoading && seriesList.length === 0 ? (
             <CardListSkeleton kind="event" count={4} style={{ paddingTop: 20 }} />
+          ) : seriesError && seriesList.length === 0 ? (
+            <EmptyState
+              icon="wifi-off"
+              title="Couldn't load series"
+              message="Check your connection, then try again."
+              primary={{ label: "Try again", icon: "refresh-cw", onPress: () => void loadSeries(seriesDebouncedQ) }}
+            />
           ) : filteredSeries.length === 0 ? (
             <View style={{ paddingVertical: 80, alignItems: "center", paddingHorizontal: 32, gap: 8 }}>
               <Feather name="award" size={36} color={colors.mutedForeground + "60"} />
@@ -1616,7 +1657,7 @@ export default function ResultsScreen() {
               </Text>
               <Text style={{ fontSize: 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", textAlign: "center", lineHeight: 20 }}>
                 {seriesDebouncedQ
-                  ? "Try a different search — series name, club name, or state."
+                  ? "Try a series name, a club or a state."
                   : "Championship series will appear here once clubs create them."}
               </Text>
             </View>

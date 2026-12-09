@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { PressableDim } from "@/components/PressableDim";
+import { Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 
 /** Group races: the team's riders and the laps each of them rode (from the rider history API). */
@@ -18,11 +19,11 @@ export function TeamLaps({ team }: { team: TeamBreakdown }) {
   if (team.members.length === 0) return null;
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: 14, paddingVertical: 10 }}>
-      <Pressable onPress={() => setOpen(o => !o)} accessibilityRole="button" accessibilityLabel={open ? "Hide each rider's laps" : "Show each rider's laps"}>
+      <PressableDim onPress={() => setOpen(o => !o)} accessibilityRole="button" accessibilityLabel={open ? "Hide each rider's laps" : "Show each rider's laps"}>
         <Text style={{ fontVariant: ["tabular-nums"], fontSize: 12, fontWeight: "700", color: colors.primaryText, fontFamily: "Roboto_700Bold" }}>
           {open ? "Hide" : "Show"} each rider's laps{team.name ? ` · Team ${team.name}` : ""}
         </Text>
-      </Pressable>
+      </PressableDim>
       {open && team.members.map(m => (
         <View key={m.position} style={{
           marginTop: 8, padding: 10, borderRadius: 10,

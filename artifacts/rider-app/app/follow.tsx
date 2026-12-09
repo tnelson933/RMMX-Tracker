@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { RiderAvatar } from "@/components/RiderPhoto";
 import { useBottomSpace } from "@/hooks/useBottomSpace";
 import { useRouter } from "expo-router";
@@ -175,14 +176,14 @@ export default function FollowScreen() {
             accessibilityLabel="Search riders by name" />
           {searching && <ActivityIndicator size="small" color={colors.mutedForeground} />}
           {q.length > 0 && !searching && (
-            <Pressable onPress={() => setQ("")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+            <PressableDim onPress={() => setQ("")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
               <Feather name="x-circle" size={16} color={colors.mutedForeground} />
-            </Pressable>
+            </PressableDim>
           )}
           {searchFocused && (
-            <Pressable onPress={() => Keyboard.dismiss()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Hide keyboard">
+            <PressableDim onPress={() => Keyboard.dismiss()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Hide keyboard">
               <Text style={{ fontSize: 14, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>Done</Text>
-            </Pressable>
+            </PressableDim>
           )}
         </View>
         <Text style={s.muted}>Follow friends, teammates or rivals. Their results show on your home screen. You get a notification when they're about to start a race (turn it off with the bell) and when their results are official.</Text>
@@ -191,7 +192,7 @@ export default function FollowScreen() {
           <RiderRow key={r.id} title={r.name} avatarUrl={r.avatarUrl} subtitle={[r.clubName, r.lastRaced && `Last raced ${displayDate(r.lastRaced).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`].filter(Boolean).join(" · ")}
             following={r.following} onToggle={() => toggle(r.id, !r.following)} onOpen={() => router.push(`/racer/${r.id}` as any)} colors={colors} />
         ))}
-        {searchError && q.trim().length >= 2 && !searching && <Text style={[s.muted, { color: "#DC2626" }]}>{searchError}</Text>}
+        {searchError && q.trim().length >= 2 && !searching && <Text style={[s.muted, { color: colors.destructive }]}>{searchError}</Text>}
         {q.trim().length >= 2 && !searching && !searchError && results.length === 0 && <Text style={s.muted}>No riders with results match "{q.trim()}".</Text>}
 
         {q.trim().length === 0 && SUGGESTION_SECTIONS.map(section => {
@@ -213,13 +214,13 @@ export default function FollowScreen() {
 
         {(following.length > 0 || followingError) && <Text style={s.section}>Following</Text>}
         {followingError && (
-          <Pressable onPress={() => { void loadFollowing(); }}>
-            <Text style={[s.muted, { color: "#DC2626" }]}>{followingError} Tap to retry.</Text>
-          </Pressable>
+          <PressableDim onPress={() => { void loadFollowing(); }}>
+            <Text style={[s.muted, { color: colors.destructive }]}>{followingError} Tap to retry.</Text>
+          </PressableDim>
         )}
         {following.map(f => (
           // A private profile you follow gives no alerts, results or video until it's made public.
-          <RiderRow key={f.riderId} title={f.name} avatarUrl={f.avatarUrl} following onToggle={() => { void unfollow(f.riderId); }}
+          <RiderRow key={f.riderId} title={f.name} avatarUrl={f.avatarUrl} following onToggle={() => Alert.alert(`Unfollow ${f.name}?`, "You'll stop getting their race alerts.", [{ text: "Cancel", style: "cancel" }, { text: "Unfollow", style: "destructive", onPress: () => { void unfollow(f.riderId); } }])}
             subtitle={f.privateProfile ? "Private profile" : undefined}
             raceAlerts={f.raceAlerts !== false} onRaceAlerts={f.privateProfile ? undefined : on => { void setRaceAlerts(f.riderId, on); }}
             onOpen={() => router.push(`/racer/${f.riderId}` as any)} colors={colors} />
