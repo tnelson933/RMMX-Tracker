@@ -81,6 +81,7 @@ import {
   type AnnouncerEntry,
   type AnnouncerPositionChange,
 } from "../lib/announcerScript";
+import { getStaffClubId } from "../middleware/staffClub";
 
 const router = Router();
 
@@ -91,11 +92,6 @@ function ingestCrossingTime(value: unknown, source: string): Date {
 
 function ingestDirectActiveCrossingTime(value: unknown, body: Record<string, unknown>, source: string): Date {
   return directActiveCrossingTime(value, body, source);
-}
-
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
 }
 
 async function checkMotoClubAccess(motoId: number, staffCId: number | null): Promise<boolean> {

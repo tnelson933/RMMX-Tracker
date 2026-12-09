@@ -31,7 +31,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "crypto";
 import { endRiderSessions, regenerateSession } from "../lib/accountSecurity";
-import { deleteMobileToken, generateMobileToken, insertMobileToken, revokeMobileTokens, riderAccountForMobileToken } from "../lib/riderMobileTokens";
+import { deleteMobileToken, generateMobileToken, insertMobileToken, revokeMobileTokens } from "../lib/riderMobileTokens";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { formatLapTime, buildLeaderboard } from "./timing";
@@ -85,6 +85,7 @@ import { ageOn, BIO_MAX, effectiveVisibility, PLATE_COLORS } from "../lib/riderR
 import { buildRegistrationPrefill } from "../lib/registrationPrefill";
 import { teamMembersTable, riderTranspondersTable } from "@workspace/db";
 import { addRiderTransponder, listRiderTransponders, listTranspondersForRiders, parseTransponderInput, removeRiderTransponder } from "../lib/riderTransponders";
+import { requireRiderAuth } from "../middleware/riderAuth";
 
 const router = Router();
 
@@ -267,29 +268,6 @@ async function listedTransponderRows(normalizedIdentifiers: string[]) {
     .from(riderTranspondersTable)
     .innerJoin(ridersTable, eq(riderTranspondersTable.riderId, ridersTable.id))
     .where(inArray(riderTranspondersTable.transponderNumber, normalizedIdentifiers));
-}
-
-export function requireRiderAuth(req: any, res: any, next: any) {
-  // Bearer token auth (mobile app) is checked first whenever a token is presented,
-  // so a revoked token (logout, password change) stops working even if the app's
-  // cookie jar still carries a session from an earlier request.
-  const auth = req.headers.authorization as string | undefined;
-  if (!auth?.startsWith("Bearer ") && (req.session as any).riderAccountId) return next();
-
-  if (auth?.startsWith("Bearer ")) {
-    riderAccountForMobileToken(auth.slice(7))
-      .then((riderAccountId) => {
-        if (!riderAccountId) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
-        // For this request only: a non-enumerable property isn't serialized, so a
-        // Bearer request never creates or changes a cookie session (audit S-11).
-        Object.defineProperty(req.session, "riderAccountId", { value: riderAccountId, writable: true, configurable: true, enumerable: false });
-        next();
-      })
-      .catch(() => res.status(500).json({ error: "Something went wrong on our end. Please try again in a minute." }));
-    return;
-  }
-
-  return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
 }
 
 /** The mobile Bearer token presented on this request, if any. */

@@ -24,6 +24,7 @@ import { callerOwnsClub } from "../middleware/accessControl";
 import { sendRaceDayStats } from "../lib/raceDayStats";
 import { queueRaceGasCredits } from "../lib/raceGasCredits";
 import { notifyConnectors, getEventFormat, buildMainLineup, afterMotoCompleted } from "../services/motos/lifecycle";
+import { getStaffClubId } from "../middleware/staffClub";
 
 export type NormalizedMotoTiming =
   | { lapCount: number | null; timeLimitMs: number | null; plusLaps: number | null; error?: never }
@@ -57,12 +58,6 @@ export function normalizeMotoTiming(lapCount: unknown, timeLimitMs: unknown, plu
 const router = Router();
 
 const MOTO_STATUSES = new Set(["scheduled", "in_progress", "completed", "cancelled"]);
-
-/** Returns the staff user's club restriction, or null for organizer/admin. */
-function getStaffClubId(res: Response): number | null {
-  const id = res.locals.staffClubId;
-  return typeof id === "number" ? id : null;
-}
 
 /**
  * Fetches the clubId of the event that owns a moto.

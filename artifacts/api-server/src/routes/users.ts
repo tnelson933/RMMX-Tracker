@@ -5,15 +5,9 @@ import { db } from "@workspace/db";
 import { usersTable, clubsTable, passwordSetupTokensTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { sendSetupEmail } from "../lib/email";
+import { getAppUrl } from "../lib/appUrl";
 
 const router = Router();
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL;
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 async function requireSuperAdmin(req: any, res: any): Promise<boolean> {
   const sessionUserId = (req.session as any).userId;

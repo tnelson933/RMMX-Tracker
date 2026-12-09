@@ -8,13 +8,9 @@ import { normalizeActiveTransponderIdentifier } from "../lib/riderTimingIdentity
 import { fulfillRmTrackr } from "../lib/rmTrackr";
 import { addRiderTransponder, addRiderTransponderIfFree } from "../lib/riderTransponders";
 import { riderTiedToClub, RIDER_NOT_IN_CLUB_ERROR } from "../lib/clubRiderAccess";
+import { getStaffClubId } from "../middleware/staffClub";
 
 const router = Router();
-
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
-}
 
 
 router.get("/rfid", async (req, res) => {

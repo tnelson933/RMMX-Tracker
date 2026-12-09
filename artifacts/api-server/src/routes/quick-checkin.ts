@@ -12,7 +12,7 @@ import {
 } from "@workspace/db";
 import { eq, and, ne, inArray, isNull, isNotNull } from "drizzle-orm";
 import { sql } from "drizzle-orm";
-import { requireRiderAuth } from "./rider-portal";
+import { requireRiderAuth } from "../middleware/riderAuth";
 import { eventTimingTags, eventsTimingTags, splitRegistrationTag } from "../lib/eventTimingTags";
 import { hasStickerBesidesTransponder, NUMBERS_WRONG_TEXT, QUICK_CHECKIN_REASON_TEXT, quickCheckinIneligibleReason, quickCheckinRequirements } from "../lib/quickCheckinRequirements";
 import { managedRiderWhere } from "../lib/riderAccess";

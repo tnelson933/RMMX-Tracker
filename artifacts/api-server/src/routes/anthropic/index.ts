@@ -8,6 +8,7 @@ import { eventTimingTags, timingTagsLabel } from "../../lib/eventTimingTags";
 import type Anthropic from "@anthropic-ai/sdk";
 import { ROCKY_DIAGNOSTIC_TOOLS, runRockyDiagnosticTool } from "../../lib/rockyTools";
 import { CREATE_SUPPORT_TICKET_TOOL, createSupportTicket } from "../../lib/supportTickets";
+import { getAppUrl } from "../../lib/appUrl";
 
 const router = Router();
 
@@ -22,13 +23,6 @@ const TOOL_STATUS: Record<string, string> = {
   find_rider_entry: "Looking up the rider…",
   create_support_ticket: "Sending this to the RM Roost team…",
 };
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 // SYSTEM_PROMPT is loaded from SYSTEM_PROMPT.md at build time (esbuild text loader).
 // When you add a new organizer-facing feature, update SYSTEM_PROMPT.md — do NOT edit

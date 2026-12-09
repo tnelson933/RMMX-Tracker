@@ -14,6 +14,7 @@ import {
   TRANSPONDER_KIND_NAMES,
   type TransponderKind,
 } from "../lib/riderTransponders";
+import { getStaffClubId } from "../middleware/staffClub";
 
 const router = Router();
 
@@ -22,12 +23,6 @@ function capLapTimes(lapTimes: unknown, lapCount: number | null | undefined): un
   const arr = Array.isArray(lapTimes) ? lapTimes : [];
   if (lapCount != null && lapCount > 0) return arr.slice(0, lapCount);
   return arr;
-}
-
-/** The club this caller is limited to (staff and club organizers alike), or null for super admins. */
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
 }
 
 /**

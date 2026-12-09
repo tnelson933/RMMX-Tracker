@@ -32,6 +32,8 @@ import { browserAccount, chargeOnReader, embeddedAllowed, checkoutUiParams, club
 import { acknowledgementSnapshot, clubWaiverSettings, waiverPdfOf } from "../lib/waiverSettings";
 import { addRiderTransponderIfFree, riderIdForTransponder, TRANSPONDER_TAKEN_FOR_RIDER } from "../lib/riderTransponders";
 import { entryPriceOn, quoteRegistration, toCents } from "@workspace/pricing/quote";
+import { getStaffClubId } from "../middleware/staffClub";
+import { getAppUrl } from "../lib/appUrl";
 
 /** Payment-check failures: an unknown/invalid Stripe session is the caller's error (404), anything else a 500 without Stripe's internals. */
 function sendPaymentCheckError(res: any, err: any) {
@@ -67,11 +69,6 @@ async function autoLinkTransponder(riderId: number, eventId: number, transponder
       eq(checkinsTable.riderId, riderId),
       eq(checkinsTable.eventId, eventId),
     ));
-}
-
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
 }
 
 /**
@@ -358,13 +355,6 @@ router.get("/public/riders/lookup", async (req, res) => {
 
   return res.json({ found: true, count: result.length, riders: result });
 });
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL;
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 router.get("/events/:eventId/registrations", async (req, res) => {
   const eventId = Number(req.params.eventId);

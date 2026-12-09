@@ -15,6 +15,7 @@ import { withMotoLock } from "../services/timing/motoLock";
 import { sendRaceDayStats } from "../lib/raceDayStats";
 import { queueRaceGasCredits } from "../lib/raceGasCredits";
 import { loadScoringSettings, awardSeriesPoints, scoreEnduroEventPoints } from "../services/scoring/points";
+import { getStaffClubId } from "../middleware/staffClub";
 
 
 /** Slice a lapTimes array to at most lapCount entries. Handles null/undefined gracefully. */
@@ -39,11 +40,6 @@ function capLapTimes(lapTimes: unknown, lapCount: number | null | undefined): un
  */
 
 const router = Router();
-
-function getStaffClubId(res: any): number | null {
-  const v = res.locals?.staffClubId;
-  return typeof v === "number" ? v : null;
-}
 
 /**
  * AMA number and bike per rider for an event, taken from non-void registrations.

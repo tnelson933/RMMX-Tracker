@@ -11,18 +11,12 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { sendSetupEmail } from "../lib/email";
 import { resetEmailSendsByAddress, resetEmailSendsByEmail, waitText } from "../lib/emailVerification";
 import { canUseOfflineSync } from "../lib/offlineSyncAccess";
+import { getAppUrl } from "../lib/appUrl";
 
 const router = Router();
 
 const ORGANIZER_LOGIN_FAILED =
   "That email and password don't match an organizer account. Check the spelling and that Caps Lock is off, or use \"Forgot your password?\" below. Riders sign in with Rider Login.";
-
-function getAppUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL;
-  const domains = process.env.REPLIT_DOMAINS;
-  if (domains) return `https://${domains.split(",")[0]}`;
-  return "http://localhost:80";
-}
 
 router.post("/auth/login", async (req, res) => {
   const { email, password, rememberMe } = req.body;
