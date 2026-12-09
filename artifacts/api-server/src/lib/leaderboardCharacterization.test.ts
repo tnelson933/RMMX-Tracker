@@ -3,7 +3,7 @@
  * processCrossing, then buildLeaderboard) on the shared fixtures, against a
  * real Postgres. The desktop's side is
  * local-server/src/routes/leaderboardCharacterization.test.ts.
- * Needs DATABASE_URL (local or CI database; only ids 992000-992999 are used
+ * Needs DATABASE_URL (local or CI database; only ids 996000-996999 are used
  * and cleaned up). LEADERBOARD_REPORT=1 prints each race's outcome.
  */
 import test, { after } from "node:test";
@@ -13,8 +13,8 @@ import { LEADERBOARD_FIXTURES, type LeaderboardOutcome } from "@workspace/race-d
 
 const timing = await import("../routes/timing");
 
-const BASE = 992000;
-const TOP = 992999;
+const BASE = 996000;
+const TOP = 996999;
 
 async function cleanup() {
   const r = [BASE, TOP];

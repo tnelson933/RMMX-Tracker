@@ -2,7 +2,7 @@
  * Characterization: the website's series standings (lib/seriesStandings.ts
  * computeSeriesStandings) on the shared fixtures, against a real Postgres. The
  * desktop's side is local-server/src/lib/standingsCharacterization.test.ts.
- * Needs DATABASE_URL (local or CI database; ids 991000-991999 are cleaned up).
+ * Needs DATABASE_URL (local or CI database; ids 995000-995999 are cleaned up).
  */
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
@@ -12,8 +12,8 @@ import { STANDINGS_FIXTURES, type StandingsAnswer } from "@workspace/race-day-en
 
 const { computeSeriesStandings } = await import("./seriesStandings");
 
-const BASE = 991000;
-const TOP = 991999;
+const BASE = 995000;
+const TOP = 995999;
 
 async function cleanup() {
   // Only this test's own id block.
