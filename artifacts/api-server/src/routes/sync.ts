@@ -5,7 +5,6 @@ import { db } from "@workspace/db";
 import { resolveSyncUser } from "../lib/offlineSyncAccess";
 import { ridersTiedToClub } from "../lib/clubRiderAccess";
 import {
-  usersTable,
   eventsTable,
   checkinsTable,
   rfidAssignmentsTable,

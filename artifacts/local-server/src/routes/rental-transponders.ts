@@ -2,7 +2,6 @@ import { Router } from "express";
 /** Same wording as the cloud's routes/rental-transponders.ts. */
 const RENTAL_POOL_RM_ONLY =
   "Rental RM TrackR transponders are added to your pool by Rocky Mountain ATV/MC. Contact RM to add or remove units. You can still label them and mark them missing or retired.";
-import { normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
 import { getDb } from "../db";
 import { newDesktopId } from "../lib/desktop-ids";
 

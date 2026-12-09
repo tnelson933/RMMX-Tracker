@@ -12,7 +12,7 @@ import {
   rfidAssignmentsTable,
   liabilityWaiverSignaturesTable,
 } from "@workspace/db";
-import { and, eq, ilike, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { eventTimeZone, normalizeActiveTransponderIdentifier, todayInZone } from "@workspace/api-zod";
 import { requireRiderAuth, TIMING_NUMBER_LOCKED } from "./rider-portal";
 import { canManageRider } from "../lib/riderAccess";

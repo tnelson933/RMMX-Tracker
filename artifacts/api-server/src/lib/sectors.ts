@@ -15,7 +15,7 @@
  */
 import { db } from "@workspace/db";
 import { eventReaderAssignmentsTable, lapCrossingsTable, splitCrossingsTable, motosTable } from "@workspace/db/schema";
-import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, sql } from "drizzle-orm";
 
 export {
   bestSectors,
@@ -33,7 +33,7 @@ export {
   type SplitGap,
   type TimingPoint,
 } from "@workspace/race-day-engine/sectors";
-import { bestSectors, computeRiderSectors, courseFromAssignments, fieldBestSectors, riderTimingPoints, sectorNames, type Course, type CoursePoint, type LapSectors, type MotoSectors } from "@workspace/race-day-engine/sectors";
+import { bestSectors, computeRiderSectors, courseFromAssignments, fieldBestSectors, riderTimingPoints, sectorNames, type Course, type CoursePoint, type MotoSectors } from "@workspace/race-day-engine/sectors";
 
 /** The event-wide course (finish + ordered splits). Enduro test gates are not part of it. */
 export async function getCourse(eventId: number): Promise<Course> {

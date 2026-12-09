@@ -6,14 +6,13 @@ import { ENDURO_ALL_CLASSES, loadEnduroRiderClasses, rerankEnduroTest } from "./
 import { syncEventPublication } from "../lib/resultsVisibility";
 import { lapTimeToMs } from "@workspace/race-day-engine/lap-scoring";
 import { db } from "@workspace/db";
-import { raceResultsTable, motosTable, ridersTable, eventPublicationTable, registrationsTable, eventsTable, pointsTablesTable, clubsTable, seriesTable, seriesPointsTable } from "@workspace/db";
+import { raceResultsTable, motosTable, ridersTable, registrationsTable, eventsTable, pointsTablesTable, clubsTable, seriesTable, seriesPointsTable } from "@workspace/db";
 import { eq, and, inArray, ne, isNull, isNotNull, sql, desc } from "drizzle-orm";
 import { motoCounts, seriesScope } from "../lib/seriesStandings";
 import { calcPoints, loadSeriesScoring } from "../lib/scoringTables";
 import { enduroEventAwards, missingPlaceMessage, motoScoring, resultsMissingPlace, scoreMoto, scoreMotoRows, scoringSettings } from "@workspace/race-day-engine/points";
 import { isLowerBetter, olympicPenalty } from "@workspace/race-day-engine/overall-order";
 import { logger } from "../lib/logger";
-import { formulaPoints } from "@workspace/race-day-engine/safe-formula";
 import { notifyFollowersOfResults } from "../lib/riderCareer";
 import { callerOwnsClub } from "../middleware/accessControl";
 import { withMotoLock } from "./timing";

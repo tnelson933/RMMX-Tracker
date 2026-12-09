@@ -2,7 +2,7 @@ import { Router } from "express";
 import { storedSecret } from "../lib/accountSecurity";
 import crypto from "crypto";
 import { db } from "@workspace/db";
-import { clubsTable, usersTable, passwordSetupTokensTable, practiceSessionsTable, practiceCrossingsTable, discountCategoriesTable, eventsTable, seriesTable, compCodesTable, pointsTablesTable, clubSettingsTable } from "@workspace/db";
+import { clubsTable, usersTable, passwordSetupTokensTable, practiceSessionsTable, discountCategoriesTable, eventsTable, seriesTable, compCodesTable, pointsTablesTable, clubSettingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { sendSetupEmail } from "../lib/email";
 

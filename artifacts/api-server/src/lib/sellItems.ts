@@ -1,5 +1,4 @@
-import { db, clubSellItemsTable, RM_TRACKR_NAME, RM_TRACKR_OPTION_ID, RM_TRACKR_PRICE } from "@workspace/db";
-import type { PurchaseOption } from "@workspace/db";
+import { db, clubSellItemsTable, RM_TRACKR_NAME, RM_TRACKR_PRICE } from "@workspace/db";
 import { and, asc, eq } from "drizzle-orm";
 import { checkinSellPrices, eventTrackrPrice } from "@workspace/api-zod";
 import type { SellItemKind } from "@workspace/api-zod";

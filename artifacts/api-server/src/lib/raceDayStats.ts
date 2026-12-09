@@ -1,5 +1,5 @@
 import { db, eventsTable, motosTable, raceResultsTable, registrationsTable, ridersTable } from "@workspace/db";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { brandedEmailHtml, esc } from "./emailLayout";
 import { sendEmail } from "./email";
 import { logger } from "./logger";

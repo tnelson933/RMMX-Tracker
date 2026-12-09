@@ -1,7 +1,7 @@
 import { tagEquals } from "./tagMatch";
 import { db, teamMembersTable, registrationsTable, rfidAssignmentsTable, ridersTable, lapCrossingsTable } from "@workspace/db";
 import { trackrFieldProblem } from "./trackrRegistry";
-import { and, asc, eq, ilike, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { addRiderTransponderIfFree } from "./riderTransponders";
 import { MIN_RIDERS_PER_GROUP } from "./groupRaceSettings";
 import { normalizeActiveTransponderIdentifier } from "./riderTimingIdentity";

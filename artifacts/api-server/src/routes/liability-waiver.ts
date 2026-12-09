@@ -2,7 +2,7 @@ import { Router } from "express";
 import { waiverSignLimit } from "../lib/routeLimits";
 import { createHash } from "crypto";
 import { db } from "@workspace/db";
-import { eventsTable, clubSettingsTable, liabilityWaiverSignaturesTable, usersTable, ridersTable, registrationsTable } from "@workspace/db";
+import { eventsTable, liabilityWaiverSignaturesTable, usersTable, ridersTable, registrationsTable } from "@workspace/db";
 import { callerOwnsClub } from "../middleware/accessControl";
 import { eq, and, desc } from "drizzle-orm";
 import { sendLiabilityWaiverConfirmation } from "../lib/email";

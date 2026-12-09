@@ -1,6 +1,6 @@
 import { tagEquals } from "./tagMatch";
 import { db, ridersTable, riderTranspondersTable } from "@workspace/db";
-import { and, asc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { effectiveVisibility } from "./riderResume";
 import {
   normalizeTransponderNumber,

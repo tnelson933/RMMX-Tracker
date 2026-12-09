@@ -4,7 +4,7 @@ import { notifyFollowersOfResults } from "../lib/riderCareer";
 import { combineProblem, planCombinedStarts, type CombineCandidate } from "@workspace/api-zod";
 import { Router, type Response } from "express";
 import { db } from "@workspace/db";
-import { motosTable, checkinsTable, ridersTable, eventsTable, raceResultsTable, pointsTablesTable, clubsTable, usersTable, practiceSessionsTable, practiceCrossingsTable, eventPublicationTable, lapCrossingsTable, splitCrossingsTable, registrationsTable, seriesTable, seriesPointsTable, riderAccountsTable, riderPushTokensTable } from "@workspace/db";
+import { motosTable, checkinsTable, ridersTable, eventsTable, raceResultsTable, pointsTablesTable, lapCrossingsTable, splitCrossingsTable, riderPushTokensTable } from "@workspace/db";
 import { eq, and, inArray, ne, gte, asc, sql } from "drizzle-orm";
 import {
   allHeatsFinished, autoTopPerHeat, gatePickFrom, lineupEntries, mainEventLineup, minRacesBetweenFrom, planEventLineups,

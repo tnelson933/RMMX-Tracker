@@ -1,9 +1,17 @@
 import express, { Router } from "express";
 import { PHOTO_READER_TYPES, PhotoReadError, readTransponderPhoto } from "../lib/trackrPhotoReader";
 import {
-  db, clubsTable, rentalTranspondersTable, riderTranspondersTable, ridersTable,
-  trackrReadersTable, trackrReaderSightingsTable, trackrTranspondersTable, usersTable,
-  TRACKR_TRANSPONDER_STATUSES, TRACKR_READER_STATUSES, TRACKR_REGISTRY_PERMISSION,
+  db,
+  clubsTable,
+  rentalTranspondersTable,
+  riderTranspondersTable,
+  ridersTable,
+  trackrReadersTable,
+  trackrReaderSightingsTable,
+  trackrTranspondersTable,
+  usersTable,
+  TRACKR_READER_STATUSES,
+  TRACKR_REGISTRY_PERMISSION,
 } from "@workspace/db";
 import { canManageRegistry, noteUnregisteredReader } from "../lib/trackrReaderReview";
 import { readerState } from "../lib/trackrRegistry";

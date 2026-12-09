@@ -8,8 +8,9 @@
  */
 import { db } from "@workspace/db";
 import {
-  practiceCrossingsTable, practiceSplitCrossingsTable,
-  type PracticeCourse, type PracticeSession,
+  practiceCrossingsTable,
+  practiceSplitCrossingsTable,
+  type PracticeSession,
 } from "@workspace/db/schema";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { practiceSplitFor } from "@workspace/race-day-engine/sectors";

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { compareOverall, isLowerBetter, olympicPenalty, overallPositions } from "@workspace/race-day-engine/overall-order";
+import { isLowerBetter } from "@workspace/race-day-engine/overall-order";
 import { getDb } from "../db";
 import { computeSeriesStandings } from "../lib/series-standings";
 import { newDesktopId } from "../lib/desktop-ids";

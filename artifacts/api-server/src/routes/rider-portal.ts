@@ -4,8 +4,6 @@ import { clientAddress } from "../lib/clientAddress";
 import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { checkBirthDate, isEmail } from "../lib/validateInput";
 import { releaseCompCodeIfCheckoutInactive } from "./registrations";
-import { isLowerBetter } from "@workspace/race-day-engine/overall-order";
-import { loadSeriesScoring } from "../lib/scoringTables";
 import { computeSeriesStandings } from "../lib/seriesStandings";
 import { riderSeriesEntries, sortRiderSeries, type RiderSeriesEntry } from "../lib/riderSeriesCore";
 import { practiceSectors } from "../lib/practiceSplits";
@@ -50,7 +48,6 @@ import { sendEmail, sendRiderVerificationCodeEmail } from "../lib/email";
 import { brandedEmailHtml } from "../lib/emailLayout";
 import {
   riderAccountsTable,
-  usersTable,
   ridersTable,
   raceResultsTable,
   motosTable,
@@ -76,7 +73,7 @@ import {
   compCodesTable,
   riderProfileManagersTable,
 } from "@workspace/db";
-import { eq, desc, asc, or, and, ne, inArray, sql, ilike, isNull, isNotNull } from "drizzle-orm";
+import { eq, desc, asc, or, and, ne, inArray, sql, isNull, isNotNull } from "drizzle-orm";
 import { canManageRider, managedRiderIds, managedRiderWhere, ownsRider } from "../lib/riderAccess";
 import {
   checkCode, codeCheckMessage, CODE_TTL_MS, generateCode, hashCode, MAX_CODE_ATTEMPTS, normalizeCode,

@@ -1,5 +1,5 @@
 import { db, eventPublicationTable, motosTable } from "@workspace/db";
-import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 
 /**
  * Results are public as soon as a moto finishes, labelled "Unofficial

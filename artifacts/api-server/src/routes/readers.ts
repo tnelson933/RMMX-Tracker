@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { readersTable, usersTable, eventReaderAssignmentsTable, ridersTable, registrationsTable, eventsTable, type ActiveTimingConfig } from "@workspace/db/schema";
-import { eq, asc, and, inArray, ilike, or } from "drizzle-orm";
+import { eq, asc, and, inArray } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { disconnectReaderConnectors, getConnectorStatus, sendConnectorCommand, sendReaderConnectorCommand } from "../lib/connectorRelay";
 import { forgetReaderToken } from "../lib/ingestAuth";

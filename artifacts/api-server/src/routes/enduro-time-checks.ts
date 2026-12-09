@@ -7,7 +7,6 @@ import {
   ridersTable,
   enduroCheckpointArrivalsTable,
   registrationsTable,
-  eventPublicationTable,
   motosTable,
   eventReaderAssignmentsTable,
   type TimeCheckTarget,
