@@ -1,6 +1,6 @@
 import { Switch, Route, Redirect, useRoute, useLocation } from "wouter";
 import { Link } from "wouter";
-import { Component, type ReactNode } from "react";
+import { Component, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useGetEvent } from "@workspace/api-client-react";
 import { ChevronLeft, Users, CheckCircle, Flag, FileText, Settings, Activity, CalendarDays, AlertTriangle, Radio, XCircle, Route as RouteIcon, ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -70,6 +70,8 @@ export default function EventLayout() {
   const { data: event, isLoading } = useGetEvent(eventId, { query: { enabled: !!eventId } as any });
   const { data: cancellationsData } = useListEventCancellations(eventId, { query: { enabled: !!eventId } as any });
   const unverifiedCount = cancellationsData?.unverifiedCount ?? 0;
+  const tabRow = useRef<HTMLDivElement>(null);
+  const tabBar = useSlidingTabBar(tabRow, location, !!event);
 
   if (isLoading) return <PageSkeleton />;
   if (!event) return <div className="p-8">Event not found</div>;
@@ -95,7 +97,7 @@ export default function EventLayout() {
         {/* Compact so every tab fits; wraps rather than scrolling on narrow screens.
             Hick's law: everyday tabs first, in race-day order; occasional pages under More.
             Cancellations stays out front because its badge flags work to do. */}
-        <div className="flex flex-wrap gap-x-0.5 gap-y-1 mt-5">
+        <div ref={tabRow} className="relative flex flex-wrap gap-x-0.5 gap-y-1 mt-5">
           <NavLink href={`${basePath}`} exact icon={<Settings size={16} />}>Overview</NavLink>
           <NavLink href={`${basePath}/registrations`} icon={<Users size={16} />}>Registrations</NavLink>
           <NavLink href={`${basePath}/checkin`} icon={<CheckCircle size={16} />}>Check-In</NavLink>
@@ -109,6 +111,17 @@ export default function EventLayout() {
               ? [{ href: `${basePath}/transponder-rentals`, icon: <Radio size={14} />, label: "Transponder Rentals" }]
               : []),
           ]} />
+          {/* One red underline that glides to the open tab (it wraps rows on narrow screens). */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-0 top-0 h-0.5 bg-primary motion-reduce:transition-none"
+            style={{
+              width: tabBar.pos?.w ?? 0,
+              transform: `translate(${tabBar.pos?.x ?? 0}px, ${tabBar.pos?.y ?? 0}px)`,
+              opacity: tabBar.pos ? 1 : 0,
+              transition: tabBar.animate ? "transform 260ms var(--ease-in-out), width 260ms var(--ease-in-out)" : "none",
+            }}
+          />
         </div>
       </div>
       
@@ -145,6 +158,8 @@ function NavLink({ href, children, icon, exact = false, badge }: { href: string,
   return (
     <Link
       href={href}
+      data-tab-active={active ? "" : undefined}
+      aria-current={active ? "page" : undefined}
       className={`${TAB_CLASS} ${active ? TAB_ACTIVE : TAB_IDLE}`}
     >
       {icon} {children}
@@ -157,9 +172,10 @@ function NavLink({ href, children, icon, exact = false, badge }: { href: string,
   );
 }
 
-const TAB_CLASS = "relative flex items-center gap-1.5 px-2 py-2 rounded-t font-heading uppercase text-xs font-bold tracking-wide transition-colors whitespace-nowrap border-b-2 [&>svg]:w-3.5 [&>svg]:h-3.5";
-const TAB_ACTIVE = "bg-background text-foreground border-primary";
-const TAB_IDLE = "text-sidebar-foreground/60 hover:text-white hover:bg-white/10 border-transparent";
+const TAB_CLASS = "relative flex items-center gap-1.5 px-2 pt-2 pb-2.5 rounded-t font-heading uppercase text-xs font-bold tracking-wide transition-colors whitespace-nowrap [&>svg]:w-3.5 [&>svg]:h-3.5";
+// The red underline is drawn by the sliding bar (useSlidingTabBar), so the active tab's own border stays clear.
+const TAB_ACTIVE = "bg-background text-foreground";
+const TAB_IDLE = "text-sidebar-foreground/60 hover:text-white hover:bg-white/10";
 
 /** The "More" tab: occasional event pages. Shows the open page's name when one of them is open. */
 function MoreTabs({ items }: { items: { href: string; icon: React.ReactNode; label: string }[] }) {
@@ -167,7 +183,7 @@ function MoreTabs({ items }: { items: { href: string; icon: React.ReactNode; lab
   const current = items.find(i => location === i.href || location.startsWith(i.href + "/"));
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger className={`${TAB_CLASS} ${current ? TAB_ACTIVE : TAB_IDLE}`}>
+      <DropdownMenuTrigger data-tab-active={current ? "" : undefined} className={`${TAB_CLASS} ${current ? TAB_ACTIVE : TAB_IDLE}`}>
         {current ? <>{current.icon} {current.label}</> : "More"}
         <ChevronDown size={14} aria-hidden />
       </DropdownMenuTrigger>
@@ -180,4 +196,30 @@ function MoreTabs({ items }: { items: { href: string; icon: React.ReactNode; lab
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** Measures the active tab ([data-tab-active]) in the row and returns where the
+ *  underline goes. It slides only after it has been placed once. */
+function useSlidingTabBar(row: React.RefObject<HTMLDivElement | null>, location: string, ready: boolean) {
+  const [pos, setPos] = useState<{ x: number; y: number; w: number } | null>(null);
+  const placed = useRef(false);
+  const [animate, setAnimate] = useState(false);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const place = () => {
+      const t = el.querySelector<HTMLElement>("[data-tab-active]");
+      setPos(t ? { x: t.offsetLeft, y: t.offsetTop + t.offsetHeight - 2, w: t.offsetWidth } : null);
+    };
+    place();
+    let id = 0;
+    if (!placed.current) {
+      placed.current = true;
+      id = requestAnimationFrame(() => setAnimate(true));
+    }
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => { cancelAnimationFrame(id); ro.disconnect(); };
+  }, [row, location, ready]);
+  return { pos, animate };
 }

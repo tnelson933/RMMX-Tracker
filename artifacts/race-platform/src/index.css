@@ -213,6 +213,17 @@
   a {
     text-underline-offset: 3px;
   }
+  /* Typography details: balanced headlines, no lonely last words in paragraphs,
+     and timing numbers that line up in every table column. */
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* iOS Safari zooms into form fields under 16px on focus. Pinch-zoom is allowed
