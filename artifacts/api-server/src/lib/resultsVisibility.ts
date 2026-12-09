@@ -10,9 +10,6 @@ import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
  * finished moto finalized. It's kept in step here.
  */
 
-/** SQL condition: this moto's results are official. Use with a join to motosTable. */
-export const motoFinalized = isNotNull(motosTable.resultsFinalizedAt);
-
 /**
  * Sets the event's publication row ("all official") from its motos. Returns
  * true when the event just became fully official, for follower notifications.
@@ -36,11 +33,4 @@ export async function syncEventPublication(eventId: number): Promise<boolean> {
     await db.insert(eventPublicationTable).values({ eventId, published: true, publishedAt: new Date() });
   }
   return official && !existing?.published;
-}
-
-/** Finished motos of an event that still need finalizing. */
-export async function unofficialMotoIds(eventId: number): Promise<number[]> {
-  const rows = await db.select({ id: motosTable.id }).from(motosTable)
-    .where(and(eq(motosTable.eventId, eventId), eq(motosTable.status, "completed"), ne(motosTable.type, "practice"), isNull(motosTable.resultsFinalizedAt)));
-  return rows.map(r => r.id);
 }

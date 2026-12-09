@@ -65,14 +65,6 @@ const clubByEvent = new TtlCache<number, number | null>(60_000, 5_000);
 const clubByMoto = new TtlCache<number, number | null>(60_000, 5_000);
 const modeByClub = new TtlCache<number, TimingIngestAuthMode>(10_000, 2_000);
 
-/** Test hook: drop every cached lookup. */
-export function clearIngestAuthCaches(): void {
-  readerByToken.clear();
-  clubByEvent.clear();
-  clubByMoto.clear();
-  modeByClub.clear();
-}
-
 export async function findReaderByToken(token: string): Promise<Reader | null> {
   const cached = readerByToken.get(token);
   if (cached !== undefined) return cached;

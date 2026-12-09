@@ -140,9 +140,3 @@ export async function splitForReader(eventId: number, readerId: number): Promise
   const course = await getCourse(eventId);
   return course.splits.find(s => s.readerId === readerId) ?? null;
 }
-
-/** Splits recorded so far, newest last (for results exports and the rider app). */
-export async function listSplitCrossings(motoId: number) {
-  return db.select().from(splitCrossingsTable).where(eq(splitCrossingsTable.motoId, motoId))
-    .orderBy(asc(splitCrossingsTable.crossingTime), asc(splitCrossingsTable.id));
-}

@@ -77,8 +77,3 @@ export function startRaceClock(): void {
   }, TICK_MS);
   timer.unref?.();
 }
-
-export function stopRaceClock(): void {
-  if (timer) clearInterval(timer);
-  timer = null;
-}

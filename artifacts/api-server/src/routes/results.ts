@@ -29,25 +29,6 @@ function capLapTimes(lapTimes: unknown, lapCount: number | null | undefined): un
 }
 
 /**
- * Parse a totalTime string ("M:SS.cc") to milliseconds for position sorting.
- * Returns Infinity when the string is missing or unparseable so those riders
- * sort to the back of their group (DNF/DNS groups are already separated).
- */
-function parseResultTimeToMs(t: string | null | undefined): number {
-  if (!t) return Infinity;
-  try {
-    const [minPart, rest] = t.split(":");
-    const [secPart, fracPart] = rest.split(".");
-    const mins = parseInt(minPart, 10);
-    const secs = parseInt(secPart, 10);
-    const frac = fracPart ? parseInt(fracPart.padEnd(3, "0").slice(0, 3), 10) : 0;
-    return (mins * 60 + secs) * 1000 + frac;
-  } catch {
-    return Infinity;
-  }
-}
-
-/**
  * Compute points for a single finisher given the event's scoring configuration.
  *
  * scoringMethod values:
@@ -681,10 +662,6 @@ router.get("/events/:eventId/ama-export", async (req, res) => {
     return res.status(403).json({ error: "Your account doesn't have access to this. If it should, ask your club's owner to check your role on the Team page." });
   }
 
-  const motos = await db.select().from(motosTable)
-    .where(eq(motosTable.eventId, eventId))
-    .orderBy(motosTable.id);
-
   const results = await db.select({
     riderId: raceResultsTable.riderId,
     motoId: raceResultsTable.motoId,
@@ -705,9 +682,6 @@ router.get("/events/:eventId/ama-export", async (req, res) => {
 
   // Also get homeState from riders (stored as separate column)
   const riderIds = [...new Set(results.map(r => r.riderId))];
-  const riderRows = riderIds.length > 0
-    ? await db.select({ id: ridersTable.id }).from(ridersTable).where(eq(ridersTable.id, riderIds[0]))
-    : [];
 
   // Collect homeState via raw column access
   const riderHomeStateMap = new Map<number, string>();

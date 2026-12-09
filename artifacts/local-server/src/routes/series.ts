@@ -67,11 +67,6 @@ function foreignEventIds(eventIds: unknown, clubId: number): number[] {
   return ids.filter(id => !own.has(id));
 }
 
-/** A class's standings are official once all its finished races are finalized (as in the cloud). */
-function classOfficial(motos: any[], raceClass: string): boolean {
-  return motos.filter((m: any) => (m.race_class ?? "") === raceClass).every((m: any) => m.results_finalized_at != null);
-}
-
 router.get("/series", (req, res) => {
   const session = req.session as any;
   if (!session?.userId) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
