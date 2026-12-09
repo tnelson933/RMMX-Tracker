@@ -3,7 +3,7 @@ import { riderSignupLimit } from "../lib/routeLimits";
 import { clientAddress } from "../lib/clientAddress";
 import { trackrFieldProblem } from "../lib/trackrRegistry";
 import { checkBirthDate, isEmail } from "../lib/validateInput";
-import { releaseCompCodeIfCheckoutInactive } from "./registrations";
+import { releaseCompCodeIfCheckoutInactive } from "../services/registrations/entries";
 import { computeSeriesStandings } from "../lib/seriesStandings";
 import { riderSeriesEntries, sortRiderSeries, type RiderSeriesEntry } from "../lib/riderSeriesCore";
 import { practiceSectors } from "../lib/practiceSplits";
