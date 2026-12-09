@@ -115,7 +115,8 @@ export async function buildLeaderboard(motoId: number) {
     .from(raceResultsTable)
     .leftJoin(ridersTable, eq(raceResultsTable.riderId, ridersTable.id))
     .where(eq(raceResultsTable.motoId, motoId))
-    .orderBy(asc(raceResultsTable.position));
+    // A tied place keeps row order (as the desktop does), so the board doesn't reshuffle between reads.
+    .orderBy(asc(raceResultsTable.position), asc(raceResultsTable.id));
 
   // Group race: results are filed under each team's captain; show the team.
   const teamNames = await teamNamesByRider(moto.eventId);
