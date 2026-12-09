@@ -323,7 +323,6 @@ router.get("/motos/:motoId/open-runs", async (req, res) => {
     .from(raceResultsTable)
     .where(eq(raceResultsTable.motoId, motoId));
   const bibs = new Map(results.map((r) => [r.riderId, r.bibNumber]));
-  const now = Date.now();
   const open = [...byRider.entries()]
     .map(([riderId, list]) => ({ riderId, list, run: pairEnduroRuns(list) }))
     .filter((x) => x.run.open != null)

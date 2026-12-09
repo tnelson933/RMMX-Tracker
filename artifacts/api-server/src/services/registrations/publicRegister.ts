@@ -46,7 +46,7 @@ export type RegistrationPrice = ReturnType<typeof priceRegistration>;
 /** The checks before anything is saved: the request, the event, its requirements, the waiver, the registration window, the classes and (group races) the team. */
 export async function validatePublicRegistration(req: Request) {
   const eventId = Number(req.params.eventId);
-  const { firstName, lastName, email, phone, dateOfBirth, emergencyContact, emergencyPhone, hometown, homeState, streetAddress, city, zip, raceClass, bibNumber, amaNumber, clubIdNumber, statsEmailOptIn, sponsors, rentTransponder, myLapsTransponderNumber, selectedPurchaseOptions, compCode, waiverAcknowledgedAt, purchaseRfidSticker, riderId: hintedRiderId } = req.body;
+  const { firstName, lastName, email, raceClass, bibNumber, amaNumber, clubIdNumber, statsEmailOptIn, sponsors, rentTransponder, myLapsTransponderNumber, selectedPurchaseOptions, compCode, waiverAcknowledgedAt, purchaseRfidSticker, riderId: hintedRiderId } = req.body;
 
   // Accept raceClasses[] (new multi-class) or raceClass string (backward compat)
   const rawClasses = Array.isArray(req.body.raceClasses) ? (req.body.raceClasses as string[]) : null;

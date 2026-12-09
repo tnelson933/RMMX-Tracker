@@ -123,7 +123,7 @@ router.get("/events/:eventId/motos", async (req, res) => {
       groupIdToMembers.get(m.staggeredGroupId)!.push(m.id);
     }
   }
-  for (const [gid, ids] of groupIdToMembers.entries()) {
+  for (const gid of groupIdToMembers.keys()) {
     const sorted = motos
       .filter(m => m.staggeredGroupId === gid)
       .sort((a, b) => (a.staggeredOrder ?? 0) - (b.staggeredOrder ?? 0))
