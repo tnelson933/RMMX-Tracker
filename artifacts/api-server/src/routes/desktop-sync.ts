@@ -1476,7 +1476,7 @@ router.post("/clubs/:clubId/desktop-push", async (req, res) => {
           const [reg] = await tx.select({ riderId: registrationsTable.riderId }).from(registrationsTable).where(eq(registrationsTable.id, registrationId));
           return reg?.riderId ?? null;
         }
-        return memberEmail ? await teamMemberRiderId({ firstName, lastName, email: memberEmail }) : null;
+        return memberEmail ? await teamMemberRiderId({ firstName, lastName, email: memberEmail }, clubId) : null;
       };
       if (existing) {
         // The desktop's row is a deliberate edit at check-in (rows it only pulled are never pushed).
