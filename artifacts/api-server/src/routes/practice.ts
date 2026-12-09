@@ -15,14 +15,15 @@ import {
   riderAccountsTable,
 } from "@workspace/db";
 import { eq, and, desc, asc, or, inArray, ne, isNull, isNotNull, gt } from "drizzle-orm";
-import { PRACTICE_DURATION_ERROR, practiceDurationMs, practiceEndsAt, practiceTimeRemainingMs, practiceTimeUp } from "@workspace/race-day-engine/practice-clock";
+import { PRACTICE_DURATION_ERROR, practiceDurationMs, practiceEndsAt, practiceTimeUp } from "@workspace/race-day-engine/practice-clock";
 import { managedRiderIds } from "../lib/riderAccess";
 import { riderIdForTransponder } from "../lib/riderTransponders";
-import type { Response } from "express";
 import { sendConnectorCommand } from "../lib/connectorRelay";
 import { authorizeIngest, ingestCallerIsAuthenticated } from "../lib/ingestAuth";
-import { listPracticeSplits, practiceSectors } from "../lib/practiceSplits";
 import { practiceCourseFor, resolveTrackId } from "../lib/trackCourse";
+import {
+  addLiveViewer, boardFor, boardForClient, broadcastBoard, broadcastPracticeBoard, practiceSessionJson, removeLiveViewer,
+} from "../services/practice/liveBoard";
 import {
   canonicalizeCrossingTimestamp,
   isTrustedDirectActiveTimingSource,
@@ -51,15 +52,6 @@ async function getClubId(req: any): Promise<number | null> {
 
 const router = Router();
 
-const practiceSSEClients = new Map<number, Set<Response>>();
-// Rider-account viewers only receive the rows of riders they own or manage.
-const practiceClientRiderFilter = new WeakMap<Response, Set<number>>();
-
-function boardForClient(res: Response, riders: PracticeRiderRow[]): PracticeRiderRow[] {
-  const allowed = practiceClientRiderFilter.get(res);
-  return allowed ? riders.filter(r => r.riderId != null && allowed.has(r.riderId)) : riders;
-}
-
 /** Rider account behind this request (web session or mobile Bearer token), without touching the session. */
 async function requestRiderAccount(req: any): Promise<{ id: number; email: string } | null> {
   let accountId = (req.session as any)?.riderAccountId as number | undefined;
@@ -71,123 +63,6 @@ async function requestRiderAccount(req: any): Promise<{ id: number; email: strin
   const [account] = await db.select({ id: riderAccountsTable.id, email: riderAccountsTable.email })
     .from(riderAccountsTable).where(eq(riderAccountsTable.id, accountId));
   return account ?? null;
-}
-
-type PracticeRiderRow = {
-  rfidNumber: string;
-  riderId: number | null;
-  riderName: string | null;
-  bibNumber: string | null;
-  lapCount: number;
-  bestLapMs: number | null;
-  lastLapMs: number | null;
-  lastCrossingTime: string;
-  laps: { lapNumber: number; lapTimeMs: number | null; crossingTime: string }[];
-  /** Sector times per timed lap, when the practice's track has split readers. */
-  sectorLaps?: Array<{ lapNumber: number; sectorsMs: Array<number | null>; complete: boolean }>;
-  bestSectors?: Array<number | null>;
-};
-
-type BoardPayload = { session: object; riders: PracticeRiderRow[]; sectorNames: string[] };
-
-/** The live board with sector times (when the track's course has splits). */
-async function boardFor(
-  session: typeof practiceSessionsTable.$inferSelect,
-  crossings: (typeof practiceCrossingsTable.$inferSelect)[],
-): Promise<BoardPayload> {
-  const riders = buildLiveBoard(crossings);
-  const splits = session.course?.splits.length ? await listPracticeSplits(session.id) : [];
-  const sectors = practiceSectors(session.course, crossings, splits);
-  if (sectors) {
-    for (const row of riders) {
-      const mine = sectors.byTag.get(row.rfidNumber.toLowerCase());
-      if (mine) { row.sectorLaps = mine.laps; row.bestSectors = mine.best; }
-    }
-  }
-  return { session: toJson(session), riders, sectorNames: sectors?.names ?? [] };
-}
-
-/** Push the current board to everyone watching the session. */
-export async function broadcastPracticeBoard(sessionId: number): Promise<void> {
-  if (!practiceSSEClients.get(sessionId)?.size) return;
-  const [session] = await db.select().from(practiceSessionsTable).where(eq(practiceSessionsTable.id, sessionId));
-  if (!session) return;
-  const crossings = await db.select().from(practiceCrossingsTable)
-    .where(eq(practiceCrossingsTable.sessionId, sessionId))
-    .orderBy(asc(practiceCrossingsTable.crossingTime));
-  broadcast(sessionId, await boardFor(session, crossings));
-}
-
-function buildLiveBoard(crossings: (typeof practiceCrossingsTable.$inferSelect)[]): PracticeRiderRow[] {
-  const byRfid = new Map<string, typeof crossings>();
-  for (const c of crossings) {
-    if (!byRfid.has(c.rfidNumber)) byRfid.set(c.rfidNumber, []);
-    byRfid.get(c.rfidNumber)!.push(c);
-  }
-
-  const riders: PracticeRiderRow[] = [];
-  for (const [rfidNumber, riderCrossings] of byRfid) {
-    const sorted = [...riderCrossings].sort(
-      (a, b) => new Date(a.crossingTime).getTime() - new Date(b.crossingTime).getTime()
-    );
-    const withLap = sorted.filter(
-      c => c.lapNumber >= 1 && c.lapTimeMs !== null && c.lapTimeMs > 0,
-    );
-    const bestLapMs = withLap.length > 0 ? Math.min(...withLap.map(c => c.lapTimeMs!)) : null;
-    const last = sorted[sorted.length - 1];
-
-    riders.push({
-      rfidNumber,
-      riderId: last.riderId,
-      riderName: last.riderName,
-      bibNumber: last.bibNumber,
-      // The first pass only starts the clock: count timed laps.
-      lapCount: withLap.length,
-      bestLapMs,
-      lastLapMs: last.lapTimeMs,
-      lastCrossingTime: last.crossingTime.toISOString(),
-      laps: sorted.map(c => ({
-        lapNumber: c.lapNumber,
-        lapTimeMs: c.lapTimeMs,
-        crossingTime: c.crossingTime.toISOString(),
-      })),
-    });
-  }
-
-  riders.sort((a, b) => {
-    if (a.bestLapMs == null && b.bestLapMs == null) return 0;
-    if (a.bestLapMs == null) return 1;
-    if (b.bestLapMs == null) return -1;
-    return a.bestLapMs - b.bestLapMs;
-  });
-
-  return riders;
-}
-
-function toJson(s: typeof practiceSessionsTable.$inferSelect) {
-  return {
-    ...s,
-    durationMs: s.durationMs ?? null,
-    // Countdown: when it ends and how long is left right now (screens count down from these).
-    endsAt: practiceEndsAt(s.startedAt, s.durationMs)?.toISOString() ?? null,
-    timeRemainingMs: practiceTimeRemainingMs(s, Date.now()),
-    venueName: s.venueName ?? null,
-    startedAt: s.startedAt?.toISOString() ?? null,
-    endedAt: s.endedAt?.toISOString() ?? null,
-    createdAt: s.createdAt.toISOString(),
-  };
-}
-
-function broadcast(sessionId: number, payload: BoardPayload) {
-  const clients = practiceSSEClients.get(sessionId);
-  if (!clients || clients.size === 0) return;
-  const data = JSON.stringify(payload);
-  for (const res of clients) {
-    const body = practiceClientRiderFilter.has(res)
-      ? JSON.stringify({ ...payload, riders: boardForClient(res, payload.riders) })
-      : data;
-    try { res.write(`data: ${body}\n\n`); } catch { /* ignore */ }
-  }
 }
 
 // ── Practice reads from transponders not yet assigned ───────────────────────
@@ -392,7 +267,7 @@ export async function processPracticeCrossing(
   const allCrossings = await db.select().from(practiceCrossingsTable)
     .where(eq(practiceCrossingsTable.sessionId, sessionId))
     .orderBy(asc(practiceCrossingsTable.crossingTime));
-  broadcast(sessionId, await boardFor(session, allCrossings));
+  broadcastBoard(sessionId, await boardFor(session, allCrossings));
 
   return { crossing };
 }
@@ -483,7 +358,7 @@ router.get("/practice", async (req, res) => {
   const sessions = await db.select().from(practiceSessionsTable)
     .where(isSuperAdmin ? undefined : eq(practiceSessionsTable.clubId, clubId!))
     .orderBy(desc(practiceSessionsTable.createdAt));
-  return res.json(sessions.map(toJson));
+  return res.json(sessions.map(practiceSessionJson));
 });
 
 // GET /practice/:id
@@ -493,7 +368,7 @@ router.get("/practice/:id", async (req, res) => {
   if (!session) return res.status(404).json({ error: "That item couldn't be found. It may have been deleted. Refresh the page and try again." });
   const callerClubId = await getClubId(req);
   if (callerClubId !== null && session.clubId !== callerClubId) return res.status(403).json({ error: "Your account doesn't have access to this. If it should, ask your club's owner to check your role on the Team page." });
-  return res.json(toJson(session));
+  return res.json(practiceSessionJson(session));
 });
 
 // POST /practice — create session
@@ -550,7 +425,7 @@ router.post("/practice", async (req, res) => {
     eventId: null,
   });
 
-  return res.status(201).json(toJson(session));
+  return res.status(201).json(practiceSessionJson(session));
 });
 
 // PATCH /practice/:id — start / end / rename
@@ -594,7 +469,7 @@ router.patch("/practice/:id", async (req, res) => {
   }
 
   // Nothing to change: answer with the session as it is instead of an empty UPDATE.
-  if (Object.keys(updates).length === 0) return res.json(toJson(existing));
+  if (Object.keys(updates).length === 0) return res.json(practiceSessionJson(existing));
 
   // One live practice per club: reads go to the newest, so end the others.
   if (req.body.status === "active" && existing.status !== "active") {
@@ -619,7 +494,7 @@ router.patch("/practice/:id", async (req, res) => {
   const crossings = await db.select().from(practiceCrossingsTable)
     .where(eq(practiceCrossingsTable.sessionId, id))
     .orderBy(asc(practiceCrossingsTable.crossingTime));
-  broadcast(id, await boardFor(session, crossings));
+  broadcastBoard(id, await boardFor(session, crossings));
 
   // Keep RM Connect in sync with practice session lifecycle
   const effectiveClubId = session.clubId ?? existing.clubId;
@@ -639,7 +514,7 @@ router.patch("/practice/:id", async (req, res) => {
     });
   }
 
-  return res.json(toJson(session));
+  return res.json(practiceSessionJson(session));
 });
 
 /**
@@ -785,9 +660,7 @@ router.get("/practice/:id/live", async (req, res) => {
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
 
-  if (!practiceSSEClients.has(sessionId)) practiceSSEClients.set(sessionId, new Set());
-  practiceSSEClients.get(sessionId)!.add(res);
-  if (riderFilter) practiceClientRiderFilter.set(res, riderFilter);
+  addLiveViewer(sessionId, res, riderFilter);
 
   const crossings = await db.select().from(practiceCrossingsTable)
     .where(eq(practiceCrossingsTable.sessionId, sessionId))
@@ -801,8 +674,7 @@ router.get("/practice/:id/live", async (req, res) => {
 
   req.on("close", () => {
     clearInterval(heartbeat);
-    practiceSSEClients.get(sessionId)?.delete(res);
-    if (practiceSSEClients.get(sessionId)?.size === 0) practiceSSEClients.delete(sessionId);
+    removeLiveViewer(sessionId, res);
   });
 });
 
