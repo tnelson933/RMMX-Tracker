@@ -228,7 +228,7 @@ function LapTable({ laps, raceStyle }: { laps: PracticeLap[]; raceStyle?: string
   }
   const best = bestOf(valid, raceStyle);
   return (
-    <div className="rounded-xl border border-[#3A3A3A] bg-[#242424] overflow-hidden">
+    <div className="rounded-xl border border-[#3A3A3A] bg-[#242424] overflow-x-auto">
       <table className="w-full text-left">
         <thead className="bg-[#2E2E2E]/60 border-b border-[#3A3A3A]">
           <tr className="text-[12px] font-heading font-bold uppercase tracking-[0.5px] text-[#A8A8A8]">

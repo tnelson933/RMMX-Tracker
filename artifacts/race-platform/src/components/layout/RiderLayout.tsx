@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatMoney } from "@/lib/money";
 import { Link, useLocation } from "wouter";
 import { LogOut, ChevronLeft, Zap, Home, Trophy, Flag, Activity, UserCircle, Wrench } from "lucide-react";
 import { useRiderAuth } from "@/contexts/RiderAuthContext";
@@ -25,7 +26,7 @@ export function RmCashWidget({ isAuthenticated }: { isAuthenticated: boolean }) 
   });
   // No pill for an empty wallet (or before the balance loads); RM Cash stays under Profile.
   if (!isAuthenticated || !data || !(data.balance > 0)) return null;
-  const display = `$${data.balance.toFixed(2)}`;
+  const display = `${formatMoney(data.balance)}`;
   return (
     <Link
       href="/rider/rm-cash"

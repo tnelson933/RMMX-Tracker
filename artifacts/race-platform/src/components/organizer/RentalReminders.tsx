@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatMoney } from "@/lib/money";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export interface ReminderResult {
 
 /** The text riders get (matches the server's). */
 export function reminderPreview(charge: number | null): string {
-  const amount = charge != null ? ` $${charge.toFixed(2)}` : " the cost of the transponder";
+  const amount = charge != null ? ` ${formatMoney(charge)}` : " the cost of the transponder";
   return `Don't forget to return your rented transponder. Any transponders not returned within 24 hours will be charged${amount}.`;
 }
 

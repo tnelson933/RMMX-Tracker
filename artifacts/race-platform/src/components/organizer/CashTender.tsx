@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatMoney } from "@/lib/money";
 import { AlertCircle, Banknote, DollarSign, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ function quickAmounts(due: number): number[] {
   return [...out].sort((a, b) => a - b).slice(0, 5);
 }
 
-const money = (n: number) => `$${n.toFixed(2)}`;
+const money = (n: number) => `${formatMoney(n)}`;
 
 /**
  * Cash at the gate: the amount the rider hands over and the change to give back.

@@ -1,4 +1,5 @@
 import { Zap, Clock, Inbox, ExternalLink } from "lucide-react";
+import { formatMoney } from "@/lib/money";
 import { useQuery } from "@tanstack/react-query";
 import { RiderLayout } from "@/components/layout/RiderLayout";
 
@@ -31,7 +32,7 @@ export default function RmCash() {
             <Zap size={26} className="text-[#22c55e]" />
           </span>
           <p className="text-[12px] font-bold uppercase tracking-[1.5px] text-[#A8A8A8] mb-1">Available Balance</p>
-          <p className="text-5xl font-heading font-extrabold text-[#22c55e]">${balance.toFixed(2)}</p>
+          <p className="text-5xl font-heading font-extrabold text-[#22c55e]">{formatMoney(balance)}</p>
         </div>
 
         <div>

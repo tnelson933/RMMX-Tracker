@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { formatMoney } from "@/lib/money";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -193,7 +194,7 @@ function DiscountCodeCategories() {
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                      className="h-7 w-7 text-muted-foreground hover:text-foreground tap-target"
                       onClick={() => { setEditingId(cat.id); setEditingName(cat.name); }}
                     >
                       <Pencil size={13} />
@@ -201,7 +202,7 @@ function DiscountCodeCategories() {
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7 text-destructive hover:text-destructive"
+                      className="h-7 w-7 text-destructive hover:text-destructive tap-target"
                       onClick={() => setDeleteConfirmId(cat.id)}
                     >
                       <Trash2 size={13} />
@@ -503,7 +504,7 @@ function DiscountCodesTable() {
                   <TableCell className="font-semibold">
                     {code.discountType === "percentage"
                       ? <><span className="text-blue-600">{Number(code.amount).toFixed(0)}%</span> <span className="text-xs font-normal text-muted-foreground">off</span></>
-                      : <>${Number(code.amount).toFixed(2)}</>
+                      : <>{formatMoney(Number(code.amount))}</>
                     }
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
@@ -538,7 +539,7 @@ function DiscountCodesTable() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 text-muted-foreground"
+                        className="h-7 w-7 text-muted-foreground tap-target"
                         title="Edit code"
                         onClick={() => handleOpenEdit(code)}
                       >
@@ -547,7 +548,7 @@ function DiscountCodesTable() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 text-muted-foreground"
+                        className="h-7 w-7 text-muted-foreground tap-target"
                         title="View usage history"
                         onClick={() => setUsagePanelCode(code)}
                       >
@@ -556,7 +557,7 @@ function DiscountCodesTable() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 text-muted-foreground"
+                        className="h-7 w-7 text-muted-foreground tap-target"
                         title={code.isActive ? "Deactivate" : "Activate"}
                         onClick={() => handleToggleActive(code)}
                         disabled={updateMut.isPending}
@@ -566,7 +567,7 @@ function DiscountCodesTable() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 text-destructive hover:text-destructive"
+                        className="h-7 w-7 text-destructive hover:text-destructive tap-target"
                         title="Delete"
                         onClick={() => setDeleteConfirmId(code.id)}
                       >
@@ -911,9 +912,9 @@ function UsageHistoryPanel({ code }: { code: DiscountCode }) {
         <p className="text-xs text-muted-foreground">
           {code.discountType === "percentage"
             ? `${Number(code.amount).toFixed(0)}% off entry fees`
-            : `$${Number(code.amount).toFixed(2)} discount`}
+            : `${formatMoney(Number(code.amount))} discount`}
           {" "}· {code.usesCount} {code.usesCount === 1 ? "use" : "uses"} recorded
-          {entries.length > 0 && <> · ${(totalSavedCents / 100).toFixed(2)} saved in total</>}
+          {entries.length > 0 && <> · {formatMoney((totalSavedCents / 100))} saved in total</>}
         </p>
       </div>
 
@@ -937,7 +938,7 @@ function UsageHistoryPanel({ code }: { code: DiscountCode }) {
                 <span>·</span>
                 <span>{entry.raceClass}</span>
                 <span>·</span>
-                <span className="font-medium text-foreground">${Number(entry.discountAmount).toFixed(2)} off</span>
+                <span className="font-medium text-foreground">{formatMoney(Number(entry.discountAmount))} off</span>
               </div>
             </div>
           ))}

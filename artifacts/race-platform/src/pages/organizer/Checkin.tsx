@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { formatMoney } from "@/lib/money";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RENTAL_UNITS_KEY, useRentalUnits } from "@/components/organizer/RentalInventory";
 import { Link, useParams } from "wouter";
@@ -529,7 +530,7 @@ export default function Checkin() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Couldn't add sticker");
       queryClient.invalidateQueries({ queryKey: getListCheckinsQueryKey(eventId) });
-      toast({ title: "RFID tag sold", description: `$${Number(json.stickerFee).toFixed(2)} collected in cash${json.cashChange ? `, $${Number(json.cashChange).toFixed(2)} change given` : ""}. Assign the tag to finish.` });
+      toast({ title: "RFID tag sold", description: `${formatMoney(Number(json.stickerFee))} collected in cash${json.cashChange ? `, ${formatMoney(Number(json.cashChange))} change given` : ""}. Assign the tag to finish.` });
       closeStickerModal();
     } catch (e: any) {
       setStickerError(e.message);
@@ -587,7 +588,7 @@ export default function Checkin() {
       if (!res.ok) throw new Error(json.error || `Couldn't sell ${RM_TRACKR_NAME} (error ${res.status})`);
       if (paymentMethod === "cash") {
         queryClient.invalidateQueries({ queryKey: getListCheckinsQueryKey(eventId) });
-        toast({ title: `${RM_TRACKR_NAME} sold`, description: `$${Number(json.price).toFixed(2)} collected in cash${json.cashChange ? `, $${Number(json.cashChange).toFixed(2)} change given` : ""}. Assign the transponder to finish.` });
+        toast({ title: `${RM_TRACKR_NAME} sold`, description: `${formatMoney(Number(json.price))} collected in cash${json.cashChange ? `, ${formatMoney(Number(json.cashChange))} change given` : ""}. Assign the transponder to finish.` });
         closeTrackrModal();
       }
     } catch (e: any) {
@@ -614,7 +615,7 @@ export default function Checkin() {
           if (res.ok) {
             stopped = true;
             queryClient.invalidateQueries({ queryKey: getListCheckinsQueryKey(eventId) });
-            toast({ title: `${RM_TRACKR_NAME} paid`, description: `$${Number(trackrCard.price).toFixed(2)} collected by card. Assign the transponder to finish.` });
+            toast({ title: `${RM_TRACKR_NAME} paid`, description: `${formatMoney(Number(trackrCard.price))} collected by card. Assign the transponder to finish.` });
             closeTrackrModal();
           }
         } catch { /* keep polling */ }
@@ -648,7 +649,7 @@ export default function Checkin() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Couldn't add rental");
       queryClient.invalidateQueries({ queryKey: getListCheckinsQueryKey(eventId) });
-      toast({ title: "Transponder rental added", description: `$${Number(json.rentalFee).toFixed(2)} collected${json.cashChange ? `, $${Number(json.cashChange).toFixed(2)} change given` : ""}` });
+      toast({ title: "Transponder rental added", description: `${formatMoney(Number(json.rentalFee))} collected${json.cashChange ? `, ${formatMoney(Number(json.cashChange))} change given` : ""}` });
       closeRentalModal();
     } catch (e: any) {
       setRentalError(e.message);
@@ -682,7 +683,7 @@ export default function Checkin() {
           if (res.ok) {
             stopped = true;
             queryClient.invalidateQueries({ queryKey: getListCheckinsQueryKey(eventId) });
-            toast({ title: "RFID sticker paid", description: `$${Number(stickerCard.stickerFee).toFixed(2)} collected via card` });
+            toast({ title: "RFID sticker paid", description: `${formatMoney(Number(stickerCard.stickerFee))} collected via card` });
             closeStickerModal();
           }
         } catch { /* keep polling */ }
@@ -710,7 +711,7 @@ export default function Checkin() {
           if (res.ok) {
             stopped = true;
             queryClient.invalidateQueries({ queryKey: getListCheckinsQueryKey(eventId) });
-            toast({ title: "Transponder rental paid", description: `$${Number(rentalCard.rentalFee).toFixed(2)} collected via card` });
+            toast({ title: "Transponder rental paid", description: `${formatMoney(Number(rentalCard.rentalFee))} collected via card` });
             closeRentalModal();
           }
         } catch { /* keep polling */ }
@@ -1072,9 +1073,9 @@ export default function Checkin() {
                               const paidHere = ((checkin as any).addonsPaid ?? []).includes("transponder_rental");
                               const gate = !(event as any)?.paymentEnabled;
                               if (paidHere || (gate && (checkin as any).paymentStatus === "paid")) {
-                                return <span className="ml-1 text-emerald-700 font-bold">· ${Number(transponderRentalFee).toFixed(2)} paid</span>;
+                                return <span className="ml-1 text-emerald-700 font-bold">· {formatMoney(Number(transponderRentalFee))} paid</span>;
                               }
-                              return gate ? <span className="ml-1 text-amber-800 font-bold">· ${Number(transponderRentalFee).toFixed(2)} due</span> : null;
+                              return gate ? <span className="ml-1 text-amber-800 font-bold">· {formatMoney(Number(transponderRentalFee))} due</span> : null;
                             })()}
                           </button>
                         ) : null /* Not rented: "+ Add Transponder Rental" is offered with the sell options below. */}
@@ -1160,17 +1161,17 @@ export default function Checkin() {
                               <DropdownMenuContent align="start" onCloseAutoFocus={e => e.preventDefault()}>
                                 {canRent && (
                                   <DropdownMenuItem onSelect={() => setTimeout(rent, 0)}>
-                                    Transponder rental<span className="ml-auto pl-4 text-muted-foreground">${Number(transponderRentalFee).toFixed(2)}</span>
+                                    Transponder rental<span className="ml-auto pl-4 text-muted-foreground">{formatMoney(Number(transponderRentalFee))}</span>
                                   </DropdownMenuItem>
                                 )}
                                 {canSellTrackr && (
                                   <DropdownMenuItem onSelect={() => setTimeout(() => setTrackrTarget({ registrationId: regId, riderName: checkin.riderName }), 0)}>
-                                    {canRent ? `Sell ${RM_TRACKR_NAME}` : RM_TRACKR_NAME}<span className="ml-auto pl-4 text-muted-foreground">${trackrPrice!.toFixed(2)}</span>
+                                    {canRent ? `Sell ${RM_TRACKR_NAME}` : RM_TRACKR_NAME}<span className="ml-auto pl-4 text-muted-foreground">{formatMoney(trackrPrice!)}</span>
                                   </DropdownMenuItem>
                                 )}
                                 {canSellRfid && (
                                   <DropdownMenuItem onSelect={() => setTimeout(() => setStickerTarget({ registrationId: regId, riderName: checkin.riderName }), 0)}>
-                                    {canRent ? "Sell RFID Tag" : "RFID Tag"}<span className="ml-auto pl-4 text-muted-foreground">${rfidStickerFee!.toFixed(2)}</span>
+                                    {canRent ? "Sell RFID Tag" : "RFID Tag"}<span className="ml-auto pl-4 text-muted-foreground">{formatMoney(rfidStickerFee!)}</span>
                                   </DropdownMenuItem>
                                 )}
                               </DropdownMenuContent>
@@ -1226,14 +1227,14 @@ export default function Checkin() {
                           <AlertCircle size={14} className="shrink-0" />
                           {rentalUnpaid ? (
                             <span className="flex-1 min-w-[12rem]">
-                              <strong>Rented a transponder: ${Number(transponderRentalFee).toFixed(2)} not paid.</strong> Collect the rental fee, then {needsRental ? "hand them a rental unit and record its number." : "they're all set."}
+                              <strong>Rented a transponder: {formatMoney(Number(transponderRentalFee))} not paid.</strong> Collect the rental fee, then {needsRental ? "hand them a rental unit and record its number." : "they're all set."}
                             </span>
                           ) : (
                             <span className="flex-1 min-w-[12rem]"><strong>Rented a transponder.</strong> Hand them a rental unit and record its number so you know which one comes back.</span>
                           )}
                           {rentalUnpaid && !isOffline && (
                             <Button size="sm" className="h-7 text-xs bg-red-600 hover:bg-red-700" onClick={() => setRentalTarget({ registrationId: checkin.registrationId!, riderName: checkin.riderName, collect: true })}>
-                              Collect ${Number(transponderRentalFee).toFixed(2)}
+                              Collect {formatMoney(Number(transponderRentalFee))}
                             </Button>
                           )}
                           {needsRental && rentalAssignInputId !== checkin.registrationId && (
@@ -1248,14 +1249,14 @@ export default function Checkin() {
                           <AlertCircle size={14} className="shrink-0" />
                           {trackrUnpaid ? (
                             <span className="flex-1 min-w-[12rem]">
-                              <strong>Chose an {RM_TRACKR_NAME}: ${(trackrPrice ?? RM_TRACKR_PRICE).toFixed(2)} not paid.</strong> Collect payment, then {needsTrackr ? "hand them a new one and assign its number." : "they're all set."}
+                              <strong>Chose an {RM_TRACKR_NAME}: {formatMoney((trackrPrice ?? RM_TRACKR_PRICE))} not paid.</strong> Collect payment, then {needsTrackr ? "hand them a new one and assign its number." : "they're all set."}
                             </span>
                           ) : (
                             <span className="flex-1 min-w-[12rem]"><strong>Bought an {RM_TRACKR_NAME}.</strong> Hand them a new one and assign its number.</span>
                           )}
                           {trackrUnpaid && !isOffline && (
                             <Button size="sm" className="h-7 text-xs bg-red-600 hover:bg-red-700" onClick={() => setTrackrTarget({ registrationId: checkin.registrationId!, riderName: checkin.riderName, collect: true })}>
-                              Collect ${(trackrPrice ?? RM_TRACKR_PRICE).toFixed(2)}
+                              Collect {formatMoney((trackrPrice ?? RM_TRACKR_PRICE))}
                             </Button>
                           )}
                           {needsTrackr && !(tagInput?.riderId === checkin.riderId && tagInput.kind === "transponder") && (
@@ -1481,7 +1482,7 @@ export default function Checkin() {
             <div className="text-center">
               <p className="text-muted-foreground text-sm">{stickerTarget?.riderName}</p>
               <p className="text-3xl font-heading font-bold mt-1">
-                ${Number(rfidStickerFee ?? 0).toFixed(2)}
+                {formatMoney(Number(rfidStickerFee ?? 0))}
               </p>
             </div>
 
@@ -1548,7 +1549,7 @@ export default function Checkin() {
           <div className="flex flex-col gap-4">
             <div className="text-center">
               <p className="text-muted-foreground text-sm">{trackrTarget?.riderName}</p>
-              <p className="text-3xl font-heading font-bold mt-1">${(trackrPrice ?? RM_TRACKR_PRICE).toFixed(2)}</p>
+              <p className="text-3xl font-heading font-bold mt-1">{formatMoney((trackrPrice ?? RM_TRACKR_PRICE))}</p>
             </div>
 
             {trackrError && (
@@ -1602,7 +1603,7 @@ export default function Checkin() {
             <div className="text-center">
               <p className="text-muted-foreground text-sm">{rentalTarget?.riderName}</p>
               <p className="text-3xl font-heading font-bold mt-1">
-                ${Number(transponderRentalFee ?? 0).toFixed(2)}
+                {formatMoney(Number(transponderRentalFee ?? 0))}
               </p>
             </div>
 

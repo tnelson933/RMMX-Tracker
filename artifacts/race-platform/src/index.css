@@ -586,3 +586,16 @@ tr.confirm-pulse, .confirm-flash {
 ::view-transition-new(root) {
   animation-duration: 200ms;
 }
+
+/* Small icon buttons (28px) are drawn small but get a 44px touch area on
+   phones and tablets, so they're easy to hit with a thumb. */
+@utility tap-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatMoney } from "@/lib/money";
 import { StatusPanel } from "@/components/StatusPanel";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { useRoute, Link } from "wouter";
@@ -670,7 +671,7 @@ function DiscountCodeCard({ riderId, clubId }: { riderId: number; clubId: number
                 <div className="text-center">
                   <div className="text-xs font-bold text-primary uppercase tracking-widest mb-2">Active Code</div>
                   <div className="font-mono text-2xl font-bold tracking-widest text-primary">{code.code}</div>
-                  <div className="text-sm text-muted-foreground mt-1">${code.amount.toFixed(2)} discount</div>
+                  <div className="text-sm text-muted-foreground mt-1">{formatMoney(code.amount)} discount</div>
                 </div>
               </div>
               <div className="flex gap-2">
@@ -689,7 +690,7 @@ function DiscountCodeCard({ riderId, clubId }: { riderId: number; clubId: number
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground text-center">
-                Rider enters this code at event registration for ${code.amount.toFixed(2)} off.
+                Rider enters this code at event registration for {formatMoney(code.amount)} off.
               </p>
             </div>
           ) : code && isUsed ? (
@@ -698,7 +699,7 @@ function DiscountCodeCard({ riderId, clubId }: { riderId: number; clubId: number
                 <div className="text-center">
                   <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2">Code Used</div>
                   <div className="font-mono text-xl font-bold text-muted-foreground line-through tracking-widest">{code.code}</div>
-                  <div className="text-sm text-muted-foreground mt-1">${code.amount.toFixed(2)} — already redeemed</div>
+                  <div className="text-sm text-muted-foreground mt-1">{formatMoney(code.amount)} — already redeemed</div>
                 </div>
               </div>
               <Button
@@ -843,7 +844,7 @@ function RiderAssignedCodesSection({ riderId }: { riderId: number }) {
                     <span className="font-medium text-foreground">
                       {code.discountType === "percentage"
                         ? `${Number(code.amount).toFixed(0)}% off`
-                        : `$${Number(code.amount).toFixed(2)} off`}
+                        : `${formatMoney(Number(code.amount))} off`}
                     </span>
                     <span>·</span>
                     <span>Expires: {formatDate(code.expiresAt)}</span>

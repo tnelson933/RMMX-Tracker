@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
+import { formatMoney } from "@/lib/money";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { useAuth } from "@/contexts/AuthContext";
 import { RM_TRACKR_OPTION_ID, RM_TRACKR_NAME, RM_TRACKR_PRICE } from "@/lib/rmTrackr";
@@ -831,7 +832,7 @@ export default function EventsList() {
       if (!s) return null;
       try { return format(parseISO(s), pattern); } catch { return s; }
     };
-    const money = (s: string | undefined) => (s !== undefined && s !== "" ? `$${Number(s).toFixed(2)}` : null);
+    const money = (s: string | undefined) => (s !== undefined && s !== "" ? `${formatMoney(Number(s))}` : null);
     const list = (items: string[]) => (items.length > 0 ? items.join(", ") : notSet("None"));
     const paid = stripeReady && !!v.paymentEnabled;
     const raceStyleLabel = { motocross: "Motocross / Supercross", enduro: "Enduro", cross_country: "Cross Country / Desert" }[v.raceStyle];

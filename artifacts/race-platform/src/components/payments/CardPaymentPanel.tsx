@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { formatMoney } from "@/lib/money";
 import { useQuery } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,7 @@ export function CardPaymentPanel({ eventId, amount, current, start, onCancel }: 
     if (onlineReaders.length === 0) void go("embedded");
   }, [readersLoading, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const money = `$${amount.toFixed(2)}`;
+  const money = `${formatMoney(amount)}`;
   const options = (
     <div className="flex flex-wrap justify-center gap-2">
       {mode !== "embedded" && (

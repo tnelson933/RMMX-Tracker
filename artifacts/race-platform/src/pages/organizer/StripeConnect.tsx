@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { formatMoney } from "@/lib/money";
 import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -241,7 +242,7 @@ export default function StripeConnect() {
         </p>
         {registrationFeeCents > 0 && (
           <p className="text-sm text-muted-foreground mt-2">
-            Riders pay RM Roost's ${(registrationFeeCents / 100).toFixed(2)} service fee on top of each registration paid by card,
+            Riders pay RM Roost's {formatMoney((registrationFeeCents / 100))} service fee on top of each registration paid by card,
             so you get your full entry price (less Stripe's processing fee). Cash and free entries have no fee, and the
             fee isn't returned when you refund.
           </p>

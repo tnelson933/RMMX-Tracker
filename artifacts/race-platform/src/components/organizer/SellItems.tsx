@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatMoney } from "@/lib/money";
 import { confirmAction } from "@/components/ConfirmHost";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,7 +45,7 @@ async function send(method: string, url: string, body?: unknown) {
   return json;
 }
 
-const money = (n: number) => `$${n.toFixed(2)}`;
+const money = (n: number) => `${formatMoney(n)}`;
 
 /**
  * Admin → Sell Items. The RM TrackR Transponder and RFID Tag are always here:
@@ -148,7 +149,7 @@ export function SellItemsManager() {
                     {item.hidden ? <><Eye size={12} /> Show</> : <><EyeOff size={12} /> Hide</>}
                   </Button>
                   {item.kind === "custom" && (
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive tap-target"
                       aria-label={`Remove ${item.name}`} title="Remove item (events that offer it keep it)"
                       onClick={async () => {
                         if (await confirmAction({ title: `Remove ${item.name}?`, description: "Events that already offer it keep it.", confirmLabel: "Remove", destructive: true })) {

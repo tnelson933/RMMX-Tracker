@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { formatMoney } from "@/lib/money";
 import { StatusPanel } from "@/components/StatusPanel";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { AdvancedSection } from "@/components/organizer/AdvancedSection";
@@ -2328,7 +2329,7 @@ export default function EventDetail() {
                 <div className="border-t pt-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                      New — {generatedDiscountType === "percentage" ? `${generatedAmount.toFixed(0)}% off` : `$${generatedAmount.toFixed(2)}`} each
+                      New — {generatedDiscountType === "percentage" ? `${generatedAmount.toFixed(0)}% off` : `${formatMoney(generatedAmount)}`} each
                     </p>
                     <button
                       onClick={() => {
@@ -2377,7 +2378,7 @@ export default function EventDetail() {
                         </div>
                         <div className="flex items-center gap-3 text-muted-foreground">
                           <span className="font-medium">
-                            {c.discountType === "percentage" ? `${c.amount.toFixed(0)}% off` : `$${c.amount.toFixed(2)}`}
+                            {c.discountType === "percentage" ? `${c.amount.toFixed(0)}% off` : `${formatMoney(c.amount)}`}
                           </span>
                           <span className={c.usesCount >= c.maxUses ? "text-red-500 font-medium" : "text-green-600 font-medium"}>
                             {c.usesCount >= c.maxUses ? "Used" : `${c.usesCount}/${c.maxUses === 999999 ? "∞" : c.maxUses}`}

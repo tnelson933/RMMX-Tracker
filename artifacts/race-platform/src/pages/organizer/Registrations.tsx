@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { formatMoney } from "@/lib/money";
 import { TableRowsSkeleton } from "@/components/PageSkeleton";
 import { StateSelect } from "@/components/ui/StateSelect";
 import { useRoute } from "wouter";
@@ -963,7 +964,7 @@ export default function Registrations() {
                           </FormControl>
                           <div className="space-y-0.5 leading-none">
                             <label htmlFor="rent-transponder-onsite" className="text-sm font-semibold cursor-pointer">
-                              Rent an active transponder — <span className="text-primary">${Number(transponderRentalFee).toFixed(2)}</span>
+                              Rent an active transponder — <span className="text-primary">{formatMoney(Number(transponderRentalFee))}</span>
                             </label>
                             <p className="text-xs text-muted-foreground">Rider doesn't have their own transponder.</p>
                           </div>
@@ -992,7 +993,7 @@ export default function Registrations() {
                       </FormControl>
                       <div className="space-y-0.5 leading-none">
                         <label htmlFor="purchase-rfid-sticker-onsite" className="text-sm font-semibold cursor-pointer">
-                          Purchase RFID sticker — <span className="text-primary">${Number(rfidStickerFee).toFixed(2)}</span>
+                          Purchase RFID sticker — <span className="text-primary">{formatMoney(Number(rfidStickerFee))}</span>
                         </label>
                         <p className="text-xs text-muted-foreground">Required for RFID timing. Rider doesn't have one yet.</p>
                       </div>
@@ -1030,7 +1031,7 @@ export default function Registrations() {
                             </FormControl>
                             <label htmlFor={`onsite-opt-${opt.id}`} className="text-sm font-semibold cursor-pointer flex-1 flex items-center justify-between">
                               <span>{opt.name}</span>
-                              <span className="text-primary">${Number(opt.amount).toFixed(2)}</span>
+                              <span className="text-primary">{formatMoney(Number(opt.amount))}</span>
                             </label>
                           </div>
                         </FormItem>
@@ -1256,7 +1257,7 @@ export default function Registrations() {
                   )} />
                 </div>
                 {eventEntryFee && eventEntryFee > 0 && (
-                  <p className="text-xs text-muted-foreground">Entry fee: ${eventEntryFee.toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground">Entry fee: {formatMoney(eventEntryFee)}</p>
                 )}
               </div>
             )}
@@ -1400,24 +1401,24 @@ export default function Registrations() {
                 <div className="mt-2 inline-block text-left bg-muted rounded-lg px-4 py-2.5 space-y-1">
                   <div className="flex justify-between gap-8 text-sm">
                     <span className="text-muted-foreground">Entry fee</span>
-                    <span className="font-medium">${eventEntryFee.toFixed(2)}</span>
+                    <span className="font-medium">{formatMoney(eventEntryFee)}</span>
                   </div>
                   {rentalFee > 0 && (
                     <div className="flex justify-between gap-8 text-sm">
                       <span className="text-muted-foreground">Transponder rental</span>
-                      <span className="font-medium">${rentalFee.toFixed(2)}</span>
+                      <span className="font-medium">{formatMoney(rentalFee)}</span>
                     </div>
                   )}
                   {selectedOpts.map(o => (
                     <div key={o.id} className="flex justify-between gap-8 text-sm">
                       <span className="text-muted-foreground">{o.name}</span>
-                      <span className="font-medium">${Number(o.amount).toFixed(2)}</span>
+                      <span className="font-medium">{formatMoney(Number(o.amount))}</span>
                     </div>
                   ))}
                   {hasExtras && (
                     <div className="flex justify-between gap-8 text-sm border-t pt-1 mt-0.5">
                       <span className="font-bold">Total</span>
-                      <span className="font-bold text-primary">${total.toFixed(2)}</span>
+                      <span className="font-bold text-primary">{formatMoney(total)}</span>
                     </div>
                   )}
                 </div>
@@ -1486,10 +1487,10 @@ export default function Registrations() {
               const total = eventEntryFee + rentalFee + purchasesTotal;
               return (
                 <p className="text-xs text-muted-foreground">
-                  Entry fee ${eventEntryFee.toFixed(2)}
-                  {rentalFee > 0 ? ` + $${rentalFee.toFixed(2)} transponder rental` : ""}
-                  {purchasesTotal > 0 ? ` + $${purchasesTotal.toFixed(2)} add-ons` : ""}
-                  {(rentalFee > 0 || purchasesTotal > 0) ? ` = $${total.toFixed(2)} total` : ""}
+                  Entry fee {formatMoney(eventEntryFee)}
+                  {rentalFee > 0 ? ` + ${formatMoney(rentalFee)} transponder rental` : ""}
+                  {purchasesTotal > 0 ? ` + ${formatMoney(purchasesTotal)} add-ons` : ""}
+                  {(rentalFee > 0 || purchasesTotal > 0) ? ` = ${formatMoney(total)} total` : ""}
                 </p>
               );
             })()}
@@ -1522,29 +1523,29 @@ export default function Registrations() {
           <div className="bg-muted rounded-lg px-4 py-3 space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Entry Fee</span>
-              <span className="text-sm font-medium">${pendingCard.entryFee.toFixed(2)}</span>
+              <span className="text-sm font-medium">{formatMoney(pendingCard.entryFee)}</span>
             </div>
             {pendingCard.rentalFee > 0 && (
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Transponder Rental</span>
-                <span className="text-sm font-medium">${pendingCard.rentalFee.toFixed(2)}</span>
+                <span className="text-sm font-medium">{formatMoney(pendingCard.rentalFee)}</span>
               </div>
             )}
             {pendingCard.purchaseOptionsTotal > 0 && (
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Add-ons</span>
-                <span className="text-sm font-medium">${pendingCard.purchaseOptionsTotal.toFixed(2)}</span>
+                <span className="text-sm font-medium">{formatMoney(pendingCard.purchaseOptionsTotal)}</span>
               </div>
             )}
             {pendingCard.serviceFee > 0 && (
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Service fee (RM Roost)</span>
-                <span className="text-sm font-medium">${pendingCard.serviceFee.toFixed(2)}</span>
+                <span className="text-sm font-medium">{formatMoney(pendingCard.serviceFee)}</span>
               </div>
             )}
             <div className="flex items-center justify-between border-t pt-1.5 mt-1">
               <span className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Total Due</span>
-              <span className="font-heading font-bold text-lg">${(pendingCard.entryFee + pendingCard.rentalFee + pendingCard.purchaseOptionsTotal + pendingCard.serviceFee).toFixed(2)}</span>
+              <span className="font-heading font-bold text-lg">{formatMoney((pendingCard.entryFee + pendingCard.rentalFee + pendingCard.purchaseOptionsTotal + pendingCard.serviceFee))}</span>
             </div>
           </div>
 
@@ -1602,7 +1603,7 @@ export default function Registrations() {
             </div>
             <div className="flex justify-between border-t pt-3">
               <span className="text-xs text-muted-foreground font-bold uppercase tracking-widest">Paid</span>
-              <span className="font-heading font-bold text-green-600">${paymentDone.amount.toFixed(2)}</span>
+              <span className="font-heading font-bold text-green-600">{formatMoney(paymentDone.amount)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-xs text-muted-foreground font-bold uppercase tracking-widest">Method</span>
@@ -1612,11 +1613,11 @@ export default function Registrations() {
               <>
                 <div className="flex justify-between">
                   <span className="text-xs text-muted-foreground font-bold uppercase tracking-widest">Tendered</span>
-                  <span className="font-medium">${paymentDone.tendered.toFixed(2)}</span>
+                  <span className="font-medium">{formatMoney(paymentDone.tendered)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-xs text-muted-foreground font-bold uppercase tracking-widest">Change given</span>
-                  <span className="font-medium">${(paymentDone.change ?? 0).toFixed(2)}</span>
+                  <span className="font-medium">{formatMoney((paymentDone.change ?? 0))}</span>
                 </div>
               </>
             )}
@@ -1932,7 +1933,7 @@ export default function Registrations() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 text-secondary hover:text-secondary"
+                              className="h-7 w-7 text-secondary hover:text-secondary tap-target"
                               onClick={() => handleSaveClass(reg.id)}
                               disabled={classSaving || editClassValue === reg.raceClass}
                               title="Save class change"
@@ -1942,7 +1943,7 @@ export default function Registrations() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 text-muted-foreground"
+                              className="h-7 w-7 text-muted-foreground tap-target"
                               onClick={() => setEditingClassId(null)}
                               title="Cancel"
                             >
@@ -1976,10 +1977,10 @@ export default function Registrations() {
                               }}
                               className="h-7 w-20 font-mono text-sm px-2"
                             />
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-secondary hover:text-secondary" onClick={() => commitBib(reg.id)} disabled={updateMutation.isPending}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-secondary hover:text-secondary tap-target" onClick={() => commitBib(reg.id)} disabled={updateMutation.isPending}>
                               <Check size={14} />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => setEditingBibId(null)}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground tap-target" onClick={() => setEditingBibId(null)}>
                               <X size={14} />
                             </Button>
                           </div>
@@ -2164,24 +2165,24 @@ function ConfirmationCard({ reg, entryFee, rentalFee, purchaseOptionsTotal }: { 
         <div className="border-t pt-2 mt-1 space-y-1.5">
           <div className="flex justify-between">
             <span className="text-muted-foreground font-bold uppercase tracking-widest text-xs">Entry Fee</span>
-            <span className="font-heading font-bold">${entryFee.toFixed(2)}</span>
+            <span className="font-heading font-bold">{formatMoney(entryFee)}</span>
           </div>
           {hasRental && (
             <div className="flex justify-between">
               <span className="text-muted-foreground font-bold uppercase tracking-widest text-xs">Transponder Rental</span>
-              <span className="font-heading font-bold">${(rentalFee as number).toFixed(2)}</span>
+              <span className="font-heading font-bold">{formatMoney((rentalFee as number))}</span>
             </div>
           )}
           {hasPurchases && (
             <div className="flex justify-between">
               <span className="text-muted-foreground font-bold uppercase tracking-widest text-xs">Add-ons</span>
-              <span className="font-heading font-bold">${(purchaseOptionsTotal as number).toFixed(2)}</span>
+              <span className="font-heading font-bold">{formatMoney((purchaseOptionsTotal as number))}</span>
             </div>
           )}
           {hasExtras && (
             <div className="flex justify-between border-t pt-1.5">
               <span className="text-muted-foreground font-bold uppercase tracking-widest text-xs">Total Due</span>
-              <span className="font-heading font-bold text-primary">${total.toFixed(2)}</span>
+              <span className="font-heading font-bold text-primary">{formatMoney(total)}</span>
             </div>
           )}
         </div>

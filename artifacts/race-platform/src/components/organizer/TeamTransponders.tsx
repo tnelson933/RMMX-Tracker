@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formatMoney } from "@/lib/money";
 import { AlertCircle, Banknote, CreditCard, Loader2, Minus, Plus, Save } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,7 @@ const SALE: Record<SaleItem, { action: string; verify: string; label: string; am
   trackr: { action: "add-rm-trackr", verify: "verify-rm-trackr", label: RM_TRACKR_NAME, amountKey: "price" },
 };
 
-const money = (n: number) => `$${n.toFixed(2)}`;
+const money = (n: number) => `${formatMoney(n)}`;
 
 /**
  * Group race check-in: every team member's RFID tag and/or RM TrackR number,

@@ -142,7 +142,7 @@ function LapEditor({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive"
+                className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive tap-target"
                 onClick={() => handleDelete(i)}
               >
                 <Trash2 size={12} />

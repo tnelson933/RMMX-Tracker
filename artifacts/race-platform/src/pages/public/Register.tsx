@@ -1,4 +1,5 @@
 import { eventToday, normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
+import { formatMoney } from "@/lib/money";
 import { localDateString } from "@/lib/eventDates";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { StateSelect } from "@/components/ui/StateSelect";
@@ -1343,7 +1344,7 @@ export default function Register() {
               {success.amountPaid != null && success.amountPaid > 0 && (
                 <div className="flex justify-between border-t pt-3 mt-1">
                   <span className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Paid</span>
-                  <span className="font-heading font-bold text-green-600">${success.amountPaid.toFixed(2)}</span>
+                  <span className="font-heading font-bold text-green-600">{formatMoney(success.amountPaid)}</span>
                 </div>
               )}
             </CardContent>
@@ -1400,13 +1401,13 @@ export default function Register() {
               {(pendingPayment as any).rentalFee > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Transponder Rental</span>
-                  <span className="font-medium">${((pendingPayment as any).rentalFee as number).toFixed(2)}</span>
+                  <span className="font-medium">{formatMoney(((pendingPayment as any).rentalFee as number))}</span>
                 </div>
               )}
               {pendingPayment.entryFee > 0 && (
                 <div className="flex justify-between border-t pt-3 mt-1">
                   <span className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Amount Due</span>
-                  <span className="font-heading font-bold text-lg">${pendingPayment.entryFee.toFixed(2)}</span>
+                  <span className="font-heading font-bold text-lg">{formatMoney(pendingPayment.entryFee)}</span>
                 </div>
               )}
             </CardContent>
@@ -2147,9 +2148,9 @@ export default function Register() {
                                       ) : event.paymentEnabled && effectiveEntryFee ? (
                                         <span className="flex items-center gap-1.5">
                                           {earlyBirdActive && event.entryFee && (
-                                            <span className="text-muted-foreground line-through text-sm">${event.entryFee.toFixed(2)}</span>
+                                            <span className="text-muted-foreground line-through text-sm">{formatMoney(event.entryFee)}</span>
                                           )}
-                                          <span className="text-[#242424] font-bold">${effectiveEntryFee.toFixed(2)}</span>
+                                          <span className="text-[#242424] font-bold">{formatMoney(effectiveEntryFee)}</span>
                                         </span>
                                       ) : null}
                                     </label>
@@ -2190,8 +2191,8 @@ export default function Register() {
                             const showRfid = eventTimingTags(event).rfid || event.rfidStickerFee != null;
                             const choices: Array<{ id: TeamGearEntry["trackrChoice"]; label: string }> = [
                               { id: "own", label: "I have one" },
-                              ...(offersRental ? [{ id: "rent" as const, label: `Rent${event.transponderRentalFee != null ? ` $${Number(event.transponderRentalFee).toFixed(2)}` : ""}` }] : []),
-                              ...(trackrOption ? [{ id: "buy" as const, label: `Buy $${Number(trackrOption.amount).toFixed(2)}` }] : []),
+                              ...(offersRental ? [{ id: "rent" as const, label: `Rent${event.transponderRentalFee != null ? ` ${formatMoney(Number(event.transponderRentalFee))}` : ""}` }] : []),
+                              ...(trackrOption ? [{ id: "buy" as const, label: `Buy ${formatMoney(Number(trackrOption.amount))}` }] : []),
                               ...(!event.requireTransponder ? [{ id: "" as const, label: "Not now" }] : []),
                             ];
                             return (
@@ -2226,7 +2227,7 @@ export default function Register() {
                                     {event.rfidStickerFee != null && !g.rfidNumber.trim() && (
                                       <label className="flex items-center gap-2 text-sm cursor-pointer">
                                         <Checkbox checked={g.buyRfid} onCheckedChange={val => set({ buyRfid: val === true })} />
-                                        Buy an RFID tag — <span className="text-primary">${Number(event.rfidStickerFee).toFixed(2)}</span>
+                                        Buy an RFID tag — <span className="text-primary">{formatMoney(Number(event.rfidStickerFee))}</span>
                                       </label>
                                     )}
                                   </div>
@@ -2305,7 +2306,7 @@ export default function Register() {
                                   />
                                   <div className="space-y-0.5 leading-none">
                                     <label htmlFor="rent-transponder" className="text-sm font-semibold cursor-pointer">
-                                      Rent one for this event{event.transponderRentalFee != null && <> — <span className="text-primary">${Number(event.transponderRentalFee).toFixed(2)}</span></>}
+                                      Rent one for this event{event.transponderRentalFee != null && <> — <span className="text-primary">{formatMoney(Number(event.transponderRentalFee))}</span></>}
                                     </label>
                                     <p className="text-xs text-muted-foreground">
                                       Pick it up at check-in and return it after the event.
@@ -2324,7 +2325,7 @@ export default function Register() {
                                   />
                                   <div className="space-y-0.5 leading-none">
                                     <label htmlFor="buy-transponder" className="text-sm font-semibold cursor-pointer">
-                                      Buy your own {trackrOption.name} — <span className="text-primary">${Number(trackrOption.amount).toFixed(2)}</span>
+                                      Buy your own {trackrOption.name} — <span className="text-primary">{formatMoney(Number(trackrOption.amount))}</span>
                                     </label>
                                     <p className="text-xs text-muted-foreground">
                                       Yours to keep for every race. Pick it up at check-in.
@@ -2365,7 +2366,7 @@ export default function Register() {
                                   </FormControl>
                                   <div className="space-y-0.5 leading-none">
                                     <label htmlFor="purchase-rfid-sticker" className="text-sm font-semibold cursor-pointer">
-                                      I need an RFID sticker — <span className="text-primary">${Number(event.rfidStickerFee).toFixed(2)}</span>
+                                      I need an RFID sticker — <span className="text-primary">{formatMoney(Number(event.rfidStickerFee))}</span>
                                     </label>
                                     <p className="text-xs text-muted-foreground">
                                       Required to be timed during the event. Add one if you don't already have an RFID sticker from this club.
@@ -2409,7 +2410,7 @@ export default function Register() {
                                     <div className="space-y-0.5 leading-none flex-1">
                                       <label htmlFor={`opt-${opt.id}`} className="text-sm font-semibold cursor-pointer flex items-center justify-between">
                                         <span>{opt.name}</span>
-                                        <span className="text-primary">${Number(opt.amount).toFixed(2)}</span>
+                                        <span className="text-primary">{formatMoney(Number(opt.amount))}</span>
                                       </label>
                                       {opt.id === RM_TRACKR_OPTION_ID && (
                                         <p className="text-xs text-muted-foreground pt-1">
@@ -2688,7 +2689,7 @@ export default function Register() {
                         <ReviewRow
                           key={cls}
                           label={cls}
-                          value={event.paymentEnabled && effectiveEntryFee ? `$${effectiveEntryFee.toFixed(2)}` : "Entered"}
+                          value={event.paymentEnabled && effectiveEntryFee ? `${formatMoney(effectiveEntryFee)}` : "Entered"}
                         />
                       ))}
                     </ReviewSection>
@@ -2708,23 +2709,23 @@ export default function Register() {
                           <ReviewRow
                             label="Transponder"
                             value={buyingTrackr && trackrOption
-                              ? `Buying ${trackrOption.name} — $${Number(trackrOption.amount).toFixed(2)}`
+                              ? `Buying ${trackrOption.name} — ${formatMoney(Number(trackrOption.amount))}`
                               : v.rentTransponder
-                                ? `Renting one${event.transponderRentalFee != null ? ` — $${Number(event.transponderRentalFee).toFixed(2)}` : ""}`
+                                ? `Renting one${event.transponderRentalFee != null ? ` — ${formatMoney(Number(event.transponderRentalFee))}` : ""}`
                                 : v.myLapsTransponderNumber?.trim() ? `My own: ${v.myLapsTransponderNumber.trim()}` : "None"}
                           />
                         )}
                         {!event.groupRace && event.rfidStickerFee != null && (
                           <ReviewRow
                             label="RFID Sticker"
-                            value={v.purchaseRfidSticker ? `Yes — $${Number(event.rfidStickerFee).toFixed(2)}` : "No"}
+                            value={v.purchaseRfidSticker ? `Yes — ${formatMoney(Number(event.rfidStickerFee))}` : "No"}
                           />
                         )}
                         {addOnOptions.length > 0 && (
                           <ReviewRow
                             label="Extras"
                             value={addOnOptions.filter(o => v.selectedPurchaseOptions.includes(o.id))
-                              .map(o => `${o.name} — $${Number(o.amount).toFixed(2)}`).join(", ") || "None"}
+                              .map(o => `${o.name} — ${formatMoney(Number(o.amount))}`).join(", ") || "None"}
                           />
                         )}
                         {!event.paymentEnabled && (gettingTransponder || v.purchaseRfidSticker || teamRentals + teamTrackrs + teamRfidTags > 0) && (
@@ -2766,45 +2767,45 @@ export default function Register() {
                               <div className="flex justify-between gap-4">
                                 <dt>
                                   {numSelectedClasses > 1
-                                    ? `Entry fee (${numSelectedClasses} classes × $${effectiveEntryFee.toFixed(2)})`
+                                    ? `Entry fee (${numSelectedClasses} classes × ${formatMoney(effectiveEntryFee)})`
                                     : earlyBirdActive ? "Entry fee (early bird)" : "Entry fee"}
                                 </dt>
-                                <dd>${(effectiveEntryFee * Math.max(1, numSelectedClasses)).toFixed(2)}</dd>
+                                <dd>{formatMoney((effectiveEntryFee * Math.max(1, numSelectedClasses)))}</dd>
                               </div>
                             )}
                             {(event.purchaseOptions ?? []).filter(o => (watchedPurchaseOptions ?? []).includes(o.id) && !(event.groupRace && o.id === RM_TRACKR_OPTION_ID)).map(o => (
                               <div key={o.id} className="flex justify-between gap-4">
-                                <dt>{o.name}</dt><dd>${Number(o.amount).toFixed(2)}</dd>
+                                <dt>{o.name}</dt><dd>{formatMoney(Number(o.amount))}</dd>
                               </div>
                             ))}
                             {event.groupRace && trackrOption && teamTrackrs > 0 && (
                               <div className="flex justify-between gap-4">
-                                <dt>{trackrOption.name}{teamTrackrs > 1 ? ` × ${teamTrackrs}` : ""}</dt><dd>${(Number(trackrOption.amount) * teamTrackrs).toFixed(2)}</dd>
+                                <dt>{trackrOption.name}{teamTrackrs > 1 ? ` × ${teamTrackrs}` : ""}</dt><dd>{formatMoney((Number(trackrOption.amount) * teamTrackrs))}</dd>
                               </div>
                             )}
                             {rentalTotal > 0 && (
                               <div className="flex justify-between gap-4">
-                                <dt>Transponder rental{teamRentals > 1 ? ` × ${teamRentals}` : ""}</dt><dd>${rentalTotal.toFixed(2)}</dd>
+                                <dt>Transponder rental{teamRentals > 1 ? ` × ${teamRentals}` : ""}</dt><dd>{formatMoney(rentalTotal)}</dd>
                               </div>
                             )}
                             {rfidStickerTotal > 0 && (
                               <div className="flex justify-between gap-4">
-                                <dt>RFID sticker{teamRfidTags > 1 ? ` × ${teamRfidTags}` : ""}</dt><dd>${rfidStickerTotal.toFixed(2)}</dd>
+                                <dt>RFID sticker{teamRfidTags > 1 ? ` × ${teamRfidTags}` : ""}</dt><dd>{formatMoney(rfidStickerTotal)}</dd>
                               </div>
                             )}
                             {appliedComp && (
                               <div className="flex justify-between gap-4 text-green-700">
                                 <dt>Discount code ({appliedComp.code})</dt>
                                 <dd>−{appliedComp.discountType === "percentage"
-                                  ? `${appliedComp.amount.toFixed(0)}% ($${compDiscountDollars.toFixed(2)})`
-                                  : `$${compDiscountDollars.toFixed(2)}`
+                                  ? `${appliedComp.amount.toFixed(0)}% (${formatMoney(compDiscountDollars)})`
+                                  : `${formatMoney(compDiscountDollars)}`
                                 }</dd>
                               </div>
                             )}
                             {serviceFeeTotal > 0 && (
                               <div className="flex justify-between gap-4">
-                                <dt>Service fee{paidEntries > 1 ? ` (${paidEntries} × $${serviceFeePerEntry.toFixed(2)})` : ""}</dt>
-                                <dd>${serviceFeeTotal.toFixed(2)}</dd>
+                                <dt>Service fee{paidEntries > 1 ? ` (${paidEntries} × ${formatMoney(serviceFeePerEntry)})` : ""}</dt>
+                                <dd>{formatMoney(serviceFeeTotal)}</dd>
                               </div>
                             )}
                           </dl>
@@ -2819,7 +2820,7 @@ export default function Register() {
                                 <div className="flex items-center justify-between rounded bg-green-50 border border-green-200 px-3 py-2">
                                   <div className="text-sm text-green-700">
                                     <span className="font-mono font-bold tracking-widest">{appliedComp.code}</span>
-                                    <span className="ml-2">— {appliedComp.discountType === "percentage" ? `${appliedComp.amount.toFixed(0)}% off` : `$${appliedComp.amount.toFixed(2)} off`}</span>
+                                    <span className="ml-2">— {appliedComp.discountType === "percentage" ? `${appliedComp.amount.toFixed(0)}% off` : `${formatMoney(appliedComp.amount)} off`}</span>
                                   </div>
                                   <button
                                     type="button"
@@ -2854,7 +2855,7 @@ export default function Register() {
                           )}
                           <div className="flex items-baseline justify-between gap-4 border-t-2 border-[#ECECEC] pt-4">
                             <span className="font-heading font-extrabold uppercase text-lg text-[#242424]">Total Due</span>
-                            <span className="font-heading font-extrabold text-[28px] leading-none text-[#242424]">{totalDue === 0 ? "FREE" : `$${totalDue.toFixed(2)}`}</span>
+                            <span className="font-heading font-extrabold text-[28px] leading-none text-[#242424]">{totalDue === 0 ? "FREE" : `${formatMoney(totalDue)}`}</span>
                           </div>
                         </CardContent>
                       </Card>
@@ -2879,14 +2880,14 @@ export default function Register() {
                           )}
                         </span>
                         <span className="font-heading font-extrabold text-xl leading-none text-[#242424] tabular-nums">
-                          {numSelectedClasses === 0 ? "—" : totalDue === 0 ? "FREE" : `$${totalDue.toFixed(2)}`}
+                          {numSelectedClasses === 0 ? "—" : totalDue === 0 ? "FREE" : `${formatMoney(totalDue)}`}
                         </span>
                       </div>
                     ) : !event.paymentEnabled && (!!effectiveEntryFee || (quote?.totalCents ?? 0) > 0) ? (
                       <div className="flex items-baseline justify-between gap-4" aria-live="polite">
                         <span className="text-[15px] text-[#333]">Fees so far, paid at the gate</span>
                         <span className="font-heading font-extrabold text-xl leading-none text-[#242424] tabular-nums">
-                          {numSelectedClasses === 0 ? "—" : `$${((quote?.totalCents ?? 0) / 100).toFixed(2)}`}
+                          {numSelectedClasses === 0 ? "—" : `${formatMoney(((quote?.totalCents ?? 0) / 100))}`}
                         </span>
                       </div>
                     ) : null
@@ -2923,7 +2924,7 @@ export default function Register() {
                         {submitting ? (
                           <><Loader2 size={18} className="mr-2 animate-spin" /> Processing...</>
                         ) : event.paymentEnabled && totalDue > 0 ? (
-                          <><CreditCard size={18} className="mr-2" /> Pay ${totalDue.toFixed(2)}</>
+                          <><CreditCard size={18} className="mr-2" /> Pay {formatMoney(totalDue)}</>
                         ) : (
                           "Submit Registration"
                         )}

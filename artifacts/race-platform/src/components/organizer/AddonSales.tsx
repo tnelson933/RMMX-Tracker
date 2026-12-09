@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { formatMoney } from "@/lib/money";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { responseErrorMessage } from "@/lib/friendlyErrors";
@@ -26,7 +27,7 @@ export function useAddonSales(eventId: number) {
   });
 }
 
-const money = (n: number) => `$${n.toFixed(2)}`;
+const money = (n: number) => `${formatMoney(n)}`;
 const paidCell = (m: MethodTotal) => (m.count ? `${money(m.total)} (${m.count})` : "—");
 
 /**
