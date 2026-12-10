@@ -119,12 +119,13 @@ export default function EventLayout() {
           <NavLink href={`${basePath}`} exact icon={<Settings size={16} />}>Overview</NavLink>
           <NavLink href={`${basePath}/registrations`} icon={<Users size={16} />}>Registrations</NavLink>
           <NavLink href={`${basePath}/checkin`} icon={<CheckCircle size={16} />}>Check-In</NavLink>
-          {/* Schedule comes before Race Day Management: the schedule is set up before racing runs. */}
+          {/* Same order for every race type, in setup order: the course and schedule are
+              set up before racing runs on Race Day Management. */}
+          <NavLink href={`${basePath}/course`} icon={<RouteIcon size={16} />}>Course Map</NavLink>
           <NavLink href={`${basePath}/schedule`} icon={<CalendarDays size={16} />}>Schedule</NavLink>
           <NavLink href={`${basePath}/motos`} icon={<Flag size={16} />}>Race Day Management</NavLink>
           <NavLink href={`${basePath}/cancellations`} icon={<XCircle size={16} />} badge={unverifiedCount > 0 ? unverifiedCount : undefined}>Cancellations</NavLink>
           <MoreTabs items={[
-            { href: `${basePath}/course`, icon: <RouteIcon size={14} />, label: "Course Map" },
             { href: `${basePath}/report`, icon: <FileText size={14} />, label: "Report" },
             ...((event as any).transponderRentalEnabled
               ? [{ href: `${basePath}/transponder-rentals`, icon: <Radio size={14} />, label: "Transponder Rentals" }]
