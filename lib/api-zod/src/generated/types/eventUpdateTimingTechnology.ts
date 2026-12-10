@@ -6,10 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * RM TrackR transponders, RFID stickers or both. Omitted on create = the club's most recent event's choice, else active_transponder.
+ */
 export type EventUpdateTimingTechnology = typeof EventUpdateTimingTechnology[keyof typeof EventUpdateTimingTechnology];
 
 
 export const EventUpdateTimingTechnology = {
-  rfid: 'rfid',
   active_transponder: 'active_transponder',
+  rfid: 'rfid',
+  both: 'both',
 } as const;

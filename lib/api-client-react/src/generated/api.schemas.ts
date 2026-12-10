@@ -249,14 +249,15 @@ export const EventStatus = {
 } as const;
 
 /**
- * Legacy. Events no longer pick a timing technology; see timingTags.
+ * The event's timing technology, picked by the organizer. active_transponder = RM TrackR transponders, rfid = RFID stickers, both = either. Check-in shows only what it needs.
  */
 export type EventTimingTechnology = typeof EventTimingTechnology[keyof typeof EventTimingTechnology];
 
 
 export const EventTimingTechnology = {
-  rfid: 'rfid',
   active_transponder: 'active_transponder',
+  rfid: 'rfid',
+  both: 'both',
 } as const;
 
 /**
@@ -268,7 +269,7 @@ export type EventTimingTagsOffered = {
 };
 
 /**
- * Which kinds of tag the event's readers use (its course map, else its track's, else the club's readers). fromReaders is false when no readers are set up, so either kind may be used.
+ * Which kinds of tag the event's timing technology uses. fromReaders is false when either kind will do (technology "both").
  */
 export type EventTimingTags = {
   /** RM TrackR active transponder */
@@ -393,16 +394,16 @@ export interface Event {
   clubLogoUrl?: string | null;
   /** @nullable */
   imageUrl?: string | null;
-  /** Legacy. Events no longer pick a timing technology; see timingTags. */
+  /** The event's timing technology, picked by the organizer. active_transponder = RM TrackR transponders, rfid = RFID stickers, both = either. Check-in shows only what it needs. */
   timingTechnology?: EventTimingTechnology;
-  /** Which kinds of tag the event's readers use (its course map, else its track's, else the club's readers). fromReaders is false when no readers are set up, so either kind may be used. */
+  /** Which kinds of tag the event's timing technology uses. fromReaders is false when either kind will do (technology "both"). */
   timingTags?: EventTimingTags;
   transponderRentalEnabled?: boolean;
   /** @nullable */
   transponderRentalFee?: number | null;
   noDuplicateBibs?: boolean;
   requireClubId?: boolean;
-  /** When true, active-timing registrations require a personal transponder or an available rental */
+  /** Require transponder (or RFID tag */
   requireTransponder?: boolean;
   /** When true, each registration is a team whose members take turns; every member's transponder reads count toward the team */
   groupRace?: boolean;
@@ -485,12 +486,16 @@ export interface Event {
 
 export type EventInputRaceClassLimits = {[key: string]: number | null};
 
+/**
+ * RM TrackR transponders, RFID stickers or both. Omitted on create = the club's most recent event's choice, else active_transponder.
+ */
 export type EventInputTimingTechnology = typeof EventInputTimingTechnology[keyof typeof EventInputTimingTechnology];
 
 
 export const EventInputTimingTechnology = {
-  rfid: 'rfid',
   active_transponder: 'active_transponder',
+  rfid: 'rfid',
+  both: 'both',
 } as const;
 
 /**
@@ -550,12 +555,13 @@ export interface EventInput {
   earlyBirdEndsAt?: string;
   maxRiders?: number;
   imageUrl?: string;
+  /** RM TrackR transponders, RFID stickers or both. Omitted on create = the club's most recent event's choice, else active_transponder. */
   timingTechnology?: EventInputTimingTechnology;
   transponderRentalEnabled?: boolean;
   transponderRentalFee?: number;
   noDuplicateBibs?: boolean;
   requireClubId?: boolean;
-  /** When true, active-timing registrations require a personal transponder or an available rental */
+  /** Require transponder (or RFID tag */
   requireTransponder?: boolean;
   /** When true, each registration is a team whose members take turns; every member's transponder reads count toward the team */
   groupRace?: boolean;
@@ -621,12 +627,16 @@ export interface EventInput {
 
 export type EventUpdateRaceClassLimits = {[key: string]: number | null};
 
+/**
+ * RM TrackR transponders, RFID stickers or both. Omitted on create = the club's most recent event's choice, else active_transponder.
+ */
 export type EventUpdateTimingTechnology = typeof EventUpdateTimingTechnology[keyof typeof EventUpdateTimingTechnology];
 
 
 export const EventUpdateTimingTechnology = {
-  rfid: 'rfid',
   active_transponder: 'active_transponder',
+  rfid: 'rfid',
+  both: 'both',
 } as const;
 
 /**
@@ -688,12 +698,13 @@ export interface EventUpdate {
   earlyBirdEndsAt?: string;
   maxRiders?: number;
   imageUrl?: string;
+  /** RM TrackR transponders, RFID stickers or both. Omitted on create = the club's most recent event's choice, else active_transponder. */
   timingTechnology?: EventUpdateTimingTechnology;
   transponderRentalEnabled?: boolean;
   transponderRentalFee?: number;
   noDuplicateBibs?: boolean;
   requireClubId?: boolean;
-  /** When true, active-timing registrations require a personal transponder or an available rental */
+  /** Require transponder (or RFID tag */
   requireTransponder?: boolean;
   /** When true, each registration is a team whose members take turns; every member's transponder reads count toward the team */
   groupRace?: boolean;
@@ -2537,6 +2548,19 @@ export type CompleteTour200 = {
 
 export type DeleteTeamMember200 = {
   ok?: boolean;
+};
+
+export type GetClubTimingTechnologyDefault200TimingTechnology = typeof GetClubTimingTechnologyDefault200TimingTechnology[keyof typeof GetClubTimingTechnologyDefault200TimingTechnology];
+
+
+export const GetClubTimingTechnologyDefault200TimingTechnology = {
+  active_transponder: 'active_transponder',
+  rfid: 'rfid',
+  both: 'both',
+} as const;
+
+export type GetClubTimingTechnologyDefault200 = {
+  timingTechnology: GetClubTimingTechnologyDefault200TimingTechnology;
 };
 
 export type ListEventsParams = {

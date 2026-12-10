@@ -1,4 +1,5 @@
 import { parseTeamInput, saveTeamRoster, teamRegistrationId, listTeamMembers } from "../lib/group-teams";
+import { clubDefaultTimingTechnology, normalizeTimingTechnology } from "../lib/checkin-tag-requirement";
 import { trackrFieldProblem } from "../lib/trackr-registry";
 import { Router } from "express";
 import { normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
@@ -222,7 +223,7 @@ function serializeEvent(e: any, mode: "list" | "one" | "write" = "write") {
     raceClassLimits: (() => { try { return JSON.parse(e.race_class_limits || "{}"); } catch { return {}; } })(),
     purchaseOptions: (() => { try { return JSON.parse(e.purchase_options || "[]"); } catch { return []; } })(),
     imageUrl: e.image_url ?? null,
-    timingTechnology: e.timing_technology ?? "rfid",
+    timingTechnology: normalizeTimingTechnology(e.timing_technology),
     transponderRentalEnabled: e.transponder_rental_enabled === 1,
     transponderRentalFee: e.transponder_rental_fee != null ? Number(e.transponder_rental_fee) : null,
     noDuplicateBibs: e.no_duplicate_bibs === 1,
@@ -350,7 +351,10 @@ router.post("/events", (req, res) => {
   const libraryTrack = trackId != null && Number.isInteger(Number(trackId))
     ? db.prepare("SELECT id FROM tracks WHERE id = ? AND club_id = ?").get(Number(trackId), user.club_id) as { id: number } | undefined
     : undefined;
-  const timing = timingTechnology === "mylaps" || timingTechnology === "active_transponder" ? "active_transponder" : "rfid";
+  // Not sent: the club's most recent event's technology, else RM TrackR (as on the cloud).
+  const timing = timingTechnology == null || timingTechnology === ""
+    ? clubDefaultTimingTechnology(db, user.club_id)
+    : normalizeTimingTechnology(timingTechnology);
   const classDetails = raceClassDetails && typeof raceClassDetails === "object" && !Array.isArray(raceClassDetails)
     ? raceClassDetails : {};
 
@@ -538,7 +542,7 @@ router.patch("/events/:eventId", (req, res) => {
         fields.push(`${dbCol} = ?`);
         values.push(req.body[jsKey] ? 1 : 0);
       } else {
-        const raw = req.body[jsKey];
+        const raw = jsKey === "timingTechnology" ? normalizeTimingTechnology(req.body[jsKey]) : req.body[jsKey];
         fields.push(`${dbCol} = ?`);
         values.push(dateOnlyFields.has(jsKey) && typeof raw === "string" ? raw.substring(0, 10) : raw);
       }
@@ -647,7 +651,8 @@ router.post("/events/:eventId/registrations", (req, res) => {
   const eventData = db.prepare("SELECT * FROM events WHERE id = ?").get(eventId) as any;
   const pickedOptions = resolvePurchaseOptions(selectedPurchaseOptions, parseJson<unknown[]>(eventData?.purchase_options, []));
   // An event that needs an RM TrackR: the rider has one, rents one or buys one.
-  if (eventData?.require_transponder === 1
+  // Asked at registration only on RM TrackR-only events (RFID / both: at check-in).
+  if (eventData?.require_transponder === 1 && normalizeTimingTechnology(eventData.timing_technology) === "active_transponder"
     && !(normalizedTransponderNumber || (rentTransponder && eventData.transponder_rental_enabled === 1) || includesRmTrackr(pickedOptions))) {
     return res.status(400).json({
       error: "Enter the rider's active transponder number, or select a rental or an RM TrackR purchase.",
@@ -859,6 +864,20 @@ function raceday_summary_handler(req: any, res: any) {
     },
   });
 }
+
+// GET /clubs/:clubId/timing-technology-default: the club's most recent event's
+// technology, else RM TrackR (same as the cloud).
+router.get("/clubs/:clubId/timing-technology-default", (req, res) => {
+  const session = req.session as any;
+  if (!session?.userId) return res.status(401).json({ error: "You're signed out. Sign in again, then try once more." });
+  const db = getDb();
+  const user = db.prepare("SELECT club_id FROM users WHERE id = ?").get(session.userId) as { club_id: number | null } | undefined;
+  const clubId = Number(req.params.clubId);
+  if (user?.club_id != null && user.club_id !== clubId) {
+    return res.status(403).json({ error: "Your account doesn't have access to this. If it should, ask your club's owner to check your role on the Team page." });
+  }
+  return res.json({ timingTechnology: clubDefaultTimingTechnology(db, clubId) });
+});
 
 // GET /clubs/:clubId/unpublished-completed-events
 router.get("/clubs/:clubId/unpublished-completed-events", (req, res) => {

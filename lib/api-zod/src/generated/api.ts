@@ -379,6 +379,18 @@ export const DeleteClubParams = zod.object({
 
 
 /**
+ * @summary The timing technology a new event starts with (the club's most recent event's, else RM TrackR)
+ */
+export const GetClubTimingTechnologyDefaultParams = zod.object({
+  "clubId": zod.coerce.number()
+})
+
+export const GetClubTimingTechnologyDefaultResponse = zod.object({
+  "timingTechnology": zod.enum(['active_transponder', 'rfid', 'both'])
+})
+
+
+/**
  * @summary Get club settings (rider acknowledgement, default classes)
  */
 export const GetClubSettingsParams = zod.object({
@@ -453,7 +465,6 @@ export const ListEventsQueryParams = zod.object({
   "status": zod.coerce.string().optional()
 })
 
-export const listEventsResponseTimingTechnologyDefault = `rfid`;
 export const listEventsResponseRaceStyleDefault = `motocross`;
 export const listEventsResponseQuickCheckinEnabledDefault = false;
 
@@ -480,7 +491,7 @@ export const ListEventsResponseItem = zod.object({
   "clubName": zod.string().nullish(),
   "clubLogoUrl": zod.string().nullish(),
   "imageUrl": zod.string().nullish(),
-  "timingTechnology": zod.enum(['rfid', 'active_transponder']).default(listEventsResponseTimingTechnologyDefault).describe('Legacy. Events no longer pick a timing technology; see timingTags.'),
+  "timingTechnology": zod.enum(['active_transponder', 'rfid', 'both']).optional().describe('The event\'s timing technology, picked by the organizer. active_transponder = RM TrackR transponders, rfid = RFID stickers, both = either. Check-in shows only what it needs.'),
   "timingTags": zod.object({
   "transponder": zod.boolean().describe('RM TrackR active transponder'),
   "rfid": zod.boolean().describe('Passive RFID sticker'),
@@ -489,12 +500,12 @@ export const ListEventsResponseItem = zod.object({
   "transponder": zod.boolean(),
   "rfid": zod.boolean()
 }).optional().describe('Every kind any of the club\'s readers use (event, course map and club readers together). Check-in shows and sells these; transponder\/rfid above are what a rider must have.')
-}).optional().describe('Which kinds of tag the event\'s readers use (its course map, else its track\'s, else the club\'s readers). fromReaders is false when no readers are set up, so either kind may be used.'),
+}).optional().describe('Which kinds of tag the event\'s timing technology uses. fromReaders is false when either kind will do (technology \"both\").'),
   "transponderRentalEnabled": zod.boolean().optional(),
   "transponderRentalFee": zod.number().nullish(),
   "noDuplicateBibs": zod.boolean().optional(),
   "requireClubId": zod.boolean().optional(),
-  "requireTransponder": zod.boolean().optional().describe('When true, active-timing registrations require a personal transponder or an available rental'),
+  "requireTransponder": zod.boolean().optional().describe('Require transponder (or RFID tag'),
   "groupRace": zod.boolean().optional().describe('When true, each registration is a team whose members take turns; every member\'s transponder reads count toward the team'),
   "ridersPerGroup": zod.number().nullish().describe('Riders on each team in a group race (2 to 20)'),
   "requireWaiver": zod.boolean().optional().describe('When true, riders must read and accept the club waiver before completing registration'),
@@ -544,7 +555,6 @@ export const ListEventsResponse = zod.array(ListEventsResponseItem)
 /**
  * @summary Create a race event
  */
-export const createEventBodyTimingTechnologyDefault = `rfid`;
 export const createEventBodyRaceStyleDefault = `motocross`;
 export const createEventBodyQuickCheckinEnabledDefault = false;
 
@@ -566,12 +576,12 @@ export const CreateEventBody = zod.object({
   "earlyBirdEndsAt": zod.coerce.date().optional(),
   "maxRiders": zod.number().optional(),
   "imageUrl": zod.string().optional(),
-  "timingTechnology": zod.enum(['rfid', 'active_transponder']).default(createEventBodyTimingTechnologyDefault),
+  "timingTechnology": zod.enum(['active_transponder', 'rfid', 'both']).optional().describe('RM TrackR transponders, RFID stickers or both. Omitted on create = the club\'s most recent event\'s choice, else active_transponder.'),
   "transponderRentalEnabled": zod.boolean().optional(),
   "transponderRentalFee": zod.number().optional(),
   "noDuplicateBibs": zod.boolean().optional(),
   "requireClubId": zod.boolean().optional(),
-  "requireTransponder": zod.boolean().optional().describe('When true, active-timing registrations require a personal transponder or an available rental'),
+  "requireTransponder": zod.boolean().optional().describe('Require transponder (or RFID tag'),
   "groupRace": zod.boolean().optional().describe('When true, each registration is a team whose members take turns; every member\'s transponder reads count toward the team'),
   "ridersPerGroup": zod.number().nullish().describe('Riders on each team in a group race (2 to 20)'),
   "requireWaiver": zod.boolean().optional().describe('When true, riders must read and accept the club waiver before completing registration'),
@@ -615,7 +625,6 @@ export const GetEventParams = zod.object({
   "eventId": zod.coerce.number()
 })
 
-export const getEventResponseTimingTechnologyDefault = `rfid`;
 export const getEventResponseRaceStyleDefault = `motocross`;
 export const getEventResponseQuickCheckinEnabledDefault = false;
 
@@ -642,7 +651,7 @@ export const GetEventResponse = zod.object({
   "clubName": zod.string().nullish(),
   "clubLogoUrl": zod.string().nullish(),
   "imageUrl": zod.string().nullish(),
-  "timingTechnology": zod.enum(['rfid', 'active_transponder']).default(getEventResponseTimingTechnologyDefault).describe('Legacy. Events no longer pick a timing technology; see timingTags.'),
+  "timingTechnology": zod.enum(['active_transponder', 'rfid', 'both']).optional().describe('The event\'s timing technology, picked by the organizer. active_transponder = RM TrackR transponders, rfid = RFID stickers, both = either. Check-in shows only what it needs.'),
   "timingTags": zod.object({
   "transponder": zod.boolean().describe('RM TrackR active transponder'),
   "rfid": zod.boolean().describe('Passive RFID sticker'),
@@ -651,12 +660,12 @@ export const GetEventResponse = zod.object({
   "transponder": zod.boolean(),
   "rfid": zod.boolean()
 }).optional().describe('Every kind any of the club\'s readers use (event, course map and club readers together). Check-in shows and sells these; transponder\/rfid above are what a rider must have.')
-}).optional().describe('Which kinds of tag the event\'s readers use (its course map, else its track\'s, else the club\'s readers). fromReaders is false when no readers are set up, so either kind may be used.'),
+}).optional().describe('Which kinds of tag the event\'s timing technology uses. fromReaders is false when either kind will do (technology \"both\").'),
   "transponderRentalEnabled": zod.boolean().optional(),
   "transponderRentalFee": zod.number().nullish(),
   "noDuplicateBibs": zod.boolean().optional(),
   "requireClubId": zod.boolean().optional(),
-  "requireTransponder": zod.boolean().optional().describe('When true, active-timing registrations require a personal transponder or an available rental'),
+  "requireTransponder": zod.boolean().optional().describe('Require transponder (or RFID tag'),
   "groupRace": zod.boolean().optional().describe('When true, each registration is a team whose members take turns; every member\'s transponder reads count toward the team'),
   "ridersPerGroup": zod.number().nullish().describe('Riders on each team in a group race (2 to 20)'),
   "requireWaiver": zod.boolean().optional().describe('When true, riders must read and accept the club waiver before completing registration'),
@@ -709,8 +718,6 @@ export const UpdateEventParams = zod.object({
   "eventId": zod.coerce.number()
 })
 
-export const updateEventBodyTimingTechnologyDefault = `rfid`;
-
 export const UpdateEventBody = zod.object({
   "isTest": zod.boolean().optional().describe('Test event, hidden from public lists and search.'),
   "name": zod.string().optional(),
@@ -730,12 +737,12 @@ export const UpdateEventBody = zod.object({
   "earlyBirdEndsAt": zod.coerce.date().optional(),
   "maxRiders": zod.number().optional(),
   "imageUrl": zod.string().optional(),
-  "timingTechnology": zod.enum(['rfid', 'active_transponder']).default(updateEventBodyTimingTechnologyDefault),
+  "timingTechnology": zod.enum(['active_transponder', 'rfid', 'both']).optional().describe('RM TrackR transponders, RFID stickers or both. Omitted on create = the club\'s most recent event\'s choice, else active_transponder.'),
   "transponderRentalEnabled": zod.boolean().optional(),
   "transponderRentalFee": zod.number().optional(),
   "noDuplicateBibs": zod.boolean().optional(),
   "requireClubId": zod.boolean().optional(),
-  "requireTransponder": zod.boolean().optional().describe('When true, active-timing registrations require a personal transponder or an available rental'),
+  "requireTransponder": zod.boolean().optional().describe('Require transponder (or RFID tag'),
   "groupRace": zod.boolean().optional().describe('When true, each registration is a team whose members take turns; every member\'s transponder reads count toward the team'),
   "ridersPerGroup": zod.number().nullish().describe('Riders on each team in a group race (2 to 20)'),
   "requireWaiver": zod.boolean().optional().describe('When true, riders must read and accept the club waiver before completing registration'),
@@ -775,7 +782,6 @@ export const UpdateEventBody = zod.object({
   "zip": zod.string().nullish().describe('ZIP code of the track venue.')
 })
 
-export const updateEventResponseTimingTechnologyDefault = `rfid`;
 export const updateEventResponseRaceStyleDefault = `motocross`;
 export const updateEventResponseQuickCheckinEnabledDefault = false;
 
@@ -802,7 +808,7 @@ export const UpdateEventResponse = zod.object({
   "clubName": zod.string().nullish(),
   "clubLogoUrl": zod.string().nullish(),
   "imageUrl": zod.string().nullish(),
-  "timingTechnology": zod.enum(['rfid', 'active_transponder']).default(updateEventResponseTimingTechnologyDefault).describe('Legacy. Events no longer pick a timing technology; see timingTags.'),
+  "timingTechnology": zod.enum(['active_transponder', 'rfid', 'both']).optional().describe('The event\'s timing technology, picked by the organizer. active_transponder = RM TrackR transponders, rfid = RFID stickers, both = either. Check-in shows only what it needs.'),
   "timingTags": zod.object({
   "transponder": zod.boolean().describe('RM TrackR active transponder'),
   "rfid": zod.boolean().describe('Passive RFID sticker'),
@@ -811,12 +817,12 @@ export const UpdateEventResponse = zod.object({
   "transponder": zod.boolean(),
   "rfid": zod.boolean()
 }).optional().describe('Every kind any of the club\'s readers use (event, course map and club readers together). Check-in shows and sells these; transponder\/rfid above are what a rider must have.')
-}).optional().describe('Which kinds of tag the event\'s readers use (its course map, else its track\'s, else the club\'s readers). fromReaders is false when no readers are set up, so either kind may be used.'),
+}).optional().describe('Which kinds of tag the event\'s timing technology uses. fromReaders is false when either kind will do (technology \"both\").'),
   "transponderRentalEnabled": zod.boolean().optional(),
   "transponderRentalFee": zod.number().nullish(),
   "noDuplicateBibs": zod.boolean().optional(),
   "requireClubId": zod.boolean().optional(),
-  "requireTransponder": zod.boolean().optional().describe('When true, active-timing registrations require a personal transponder or an available rental'),
+  "requireTransponder": zod.boolean().optional().describe('Require transponder (or RFID tag'),
   "groupRace": zod.boolean().optional().describe('When true, each registration is a team whose members take turns; every member\'s transponder reads count toward the team'),
   "ridersPerGroup": zod.number().nullish().describe('Riders on each team in a group race (2 to 20)'),
   "requireWaiver": zod.boolean().optional().describe('When true, riders must read and accept the club waiver before completing registration'),
@@ -2672,7 +2678,6 @@ export const GetClubDashboardParams = zod.object({
   "clubId": zod.coerce.number()
 })
 
-export const getClubDashboardResponseUpcomingEventListItemTimingTechnologyDefault = `rfid`;
 export const getClubDashboardResponseUpcomingEventListItemRaceStyleDefault = `motocross`;
 export const getClubDashboardResponseUpcomingEventListItemQuickCheckinEnabledDefault = false;
 
@@ -2711,7 +2716,7 @@ export const GetClubDashboardResponse = zod.object({
   "clubName": zod.string().nullish(),
   "clubLogoUrl": zod.string().nullish(),
   "imageUrl": zod.string().nullish(),
-  "timingTechnology": zod.enum(['rfid', 'active_transponder']).default(getClubDashboardResponseUpcomingEventListItemTimingTechnologyDefault).describe('Legacy. Events no longer pick a timing technology; see timingTags.'),
+  "timingTechnology": zod.enum(['active_transponder', 'rfid', 'both']).optional().describe('The event\'s timing technology, picked by the organizer. active_transponder = RM TrackR transponders, rfid = RFID stickers, both = either. Check-in shows only what it needs.'),
   "timingTags": zod.object({
   "transponder": zod.boolean().describe('RM TrackR active transponder'),
   "rfid": zod.boolean().describe('Passive RFID sticker'),
@@ -2720,12 +2725,12 @@ export const GetClubDashboardResponse = zod.object({
   "transponder": zod.boolean(),
   "rfid": zod.boolean()
 }).optional().describe('Every kind any of the club\'s readers use (event, course map and club readers together). Check-in shows and sells these; transponder\/rfid above are what a rider must have.')
-}).optional().describe('Which kinds of tag the event\'s readers use (its course map, else its track\'s, else the club\'s readers). fromReaders is false when no readers are set up, so either kind may be used.'),
+}).optional().describe('Which kinds of tag the event\'s timing technology uses. fromReaders is false when either kind will do (technology \"both\").'),
   "transponderRentalEnabled": zod.boolean().optional(),
   "transponderRentalFee": zod.number().nullish(),
   "noDuplicateBibs": zod.boolean().optional(),
   "requireClubId": zod.boolean().optional(),
-  "requireTransponder": zod.boolean().optional().describe('When true, active-timing registrations require a personal transponder or an available rental'),
+  "requireTransponder": zod.boolean().optional().describe('Require transponder (or RFID tag'),
   "groupRace": zod.boolean().optional().describe('When true, each registration is a team whose members take turns; every member\'s transponder reads count toward the team'),
   "ridersPerGroup": zod.number().nullish().describe('Riders on each team in a group race (2 to 20)'),
   "requireWaiver": zod.boolean().optional().describe('When true, riders must read and accept the club waiver before completing registration'),

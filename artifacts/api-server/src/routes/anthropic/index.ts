@@ -219,7 +219,7 @@ router.post("/anthropic/conversations/:id/messages", async (req, res) => {
         `- **Date:** ${event.date}`,
         `- **Status:** ${event.status.replace(/_/g, " ")}`,
         `- **Race style:** ${event.raceStyle}`,
-        `- **Timing tags (from its readers):** ${timingTagsLabel(await eventTimingTags(event.id))}`,
+        `- **Timing technology:** ${timingTagsLabel(await eventTimingTags(event.id))}${(event as any).requireTransponder ? " (number required for check-in)" : ""}`,
         ...(venue ? [`- **Venue:** ${venue}`] : []),
         `- **Race classes:** ${classes.length > 0 ? classes.join(", ") : "none set"}`,
         `- **Online payments:** ${event.paymentEnabled ? "on" : "off"}`,

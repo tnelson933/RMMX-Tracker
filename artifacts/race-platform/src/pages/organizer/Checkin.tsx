@@ -21,7 +21,7 @@ import { CacheStatusBadge } from "@/components/CacheStatusBadge";
 import { normalizeActiveTransponderIdentifier } from "@workspace/api-zod";
 import { isInvalidAssignedActiveTransponderIdentifier } from "@/lib/activeTransponder";
 import { RM_TRACKR_NAME, RM_TRACKR_PRICE } from "@/lib/rmTrackr";
-import { eventTimingTags, offeredTags, splitRegistrationTag, type TimingTags } from "@/components/organizer/timingTags";
+import { eventTimingTags, missingCheckinTag, offeredTags, splitRegistrationTag, type TimingTags } from "@/components/organizer/timingTags";
 import { CashTender } from "@/components/organizer/CashTender";
 import { TeamTranspondersDialog } from "@/components/organizer/TeamTransponders";
 
@@ -56,10 +56,22 @@ function riderTags(c: any, tags: TimingTags): { transponder: string | null; rfid
   return { transponder, rfid: rfid ?? regTag.sticker };
 }
 
-/** Has the rider a tag for each kind of reader timing the event (any one when none are set up)? */
-function hasNeededTags(tags: TimingTags, held: { transponder: string | null; rfid: string | null }): boolean {
-  if (!tags.fromReaders) return !!(held.transponder || held.rfid);
-  return (!tags.transponder || !!held.transponder) && (!tags.rfid || !!held.rfid);
+/**
+ * The kinds of number a rider has for the event: on this event (registration,
+ * sticker) or on their account (every number they own times them).
+ */
+function heldKinds(c: any, held: { transponder: string | null; rfid: string | null }): { transponder: boolean; rfid: boolean } {
+  const owned: Array<{ kind: string }> = c.ownedTransponders ?? [];
+  return {
+    transponder: !!held.transponder || !!c.rmTrackrTransponder || owned.some(t => t.kind === "trackr"),
+    rfid: !!held.rfid || owned.some(t => t.kind === "rfid"),
+  };
+}
+
+/** Has the rider a tag of each kind the event uses (either one when it uses both)? */
+function hasNeededTags(tags: TimingTags, held: { transponder: boolean; rfid: boolean }): boolean {
+  if (!tags.fromReaders) return held.transponder || held.rfid;
+  return (!tags.transponder || held.transponder) && (!tags.rfid || held.rfid);
 }
 
 function RentalTransponderInput({ registrationId, eventId, onDone, currentNumber }: { registrationId: number; eventId: number; onDone: () => void; currentNumber?: string }) {
@@ -384,6 +396,8 @@ export default function Checkin() {
   const trackrPrice: number | null = sellPrices ? sellPrices.rmTrackr : RM_TRACKR_PRICE;
   const groupRace = !!(event as any)?.groupRace;
   const requireLiabilityWaiver = !!(event as any)?.requireLiabilityWaiver;
+  // "Require transponder (or RFID tag #) for check-in" (the server refuses too).
+  const requireTimingNumber = !!(event as any)?.requireTransponder;
 
   const { pendingRiderIds, pendingCount, isSyncing, syncError, queueCheckin } = useSyncQueue(eventId);
 
@@ -748,7 +762,7 @@ export default function Checkin() {
   // Group race: a team is missing tags until every rider has a number.
   const missingTags = (c: (typeof allCheckins)[number]) => groupRace
     ? !((Number((c as any).teamRiders) || 0) > 0 && (Number((c as any).teamRidersWithNumbers) || 0) >= Number((c as any).teamRiders))
-    : !hasNeededTags(tags, riderTags(c, tags));
+    : !hasNeededTags(tags, heldKinds(c, riderTags(c, tags)));
 
   const filterCounts = {
     all: allCheckins.length,
@@ -912,6 +926,12 @@ export default function Checkin() {
               const transponderInvalid = isInvalidAssignedActiveTransponderIdentifier(held.transponder);
               const rfidInvalid = isInvalidRfid(held.rfid);
               const isTagInvalid = transponderInvalid || rfidInvalid;
+              // Required number still missing (group race: every team member needs one).
+              const teamComplete = (Number((checkin as any).teamRiders) || 0) > 0
+                && (Number((checkin as any).teamRidersWithNumbers) || 0) >= Number((checkin as any).teamRiders);
+              const missingTag = checkin.checkedIn ? null
+                : groupRace ? (requireTimingNumber && !teamComplete ? "either" as const : null)
+                : missingCheckinTag(requireTimingNumber, tags, heldKinds(checkin, held));
               const toggleTagInput = (kind: TagKind) =>
                 setTagInput(tagInput?.riderId === checkin.riderId && tagInput.kind === kind ? null : { riderId: checkin.riderId, kind });
               // Rented or bought a transponder at registration: staff hand one out here.
@@ -1183,12 +1203,12 @@ export default function Checkin() {
                           );
                         })()}
                         {(groupRace ? [] : [
-                          // Also when the event asks for or rents transponders, or the rider has one.
-                          (offered.transponder || !!held.transponder || !!(event as any)?.requireTransponder || transponderRentalEnabled)
+                          // Only the kinds the event's timing technology uses (and RM TrackR rentals).
+                          (offered.transponder || transponderRentalEnabled)
                             && { kind: "transponder" as const, name: RM_TRACKR_NAME, value: held.transponder, invalid: transponderInvalid,
                             // A rental or purchase still to hand out has its own notice below.
                             hideMissing: needsRental || needsTrackr },
-                          (offered.rfid || !!held.rfid) && { kind: "rfid" as const, name: "RFID", value: held.rfid, invalid: rfidInvalid, hideMissing: false },
+                          offered.rfid && { kind: "rfid" as const, name: "RFID", value: held.rfid, invalid: rfidInvalid, hideMissing: false },
                         ].filter(Boolean) as Array<{ kind: TagKind; name: string; value: string | null; invalid: boolean; hideMissing: boolean }>).map(t => (
                           t.invalid ? (
                             <button
@@ -1224,6 +1244,26 @@ export default function Checkin() {
                           )
                         ))}
                       </div>
+
+                      {/* Required for check-in and still missing: enter it right here. */}
+                      {missingTag && (
+                        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900" data-testid={`timing-number-required-${checkin.riderId}`}>
+                          <AlertCircle size={14} className="shrink-0" />
+                          <span className="flex-1 min-w-[12rem]">
+                            <strong>{groupRace ? "Team numbers needed to check in." : missingTag === "transponder" ? `${RM_TRACKR_NAME} number needed to check in.` : missingTag === "rfid" ? "RFID tag number needed to check in." : `${RM_TRACKR_NAME} or RFID tag number needed to check in.`}</strong>
+                          </span>
+                          {!groupRace && (missingTag === "transponder" || missingTag === "either") && !(tagInput?.riderId === checkin.riderId && tagInput.kind === "transponder") && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs bg-white" onClick={() => setTagInput({ riderId: checkin.riderId, kind: "transponder" })}>
+                              Enter {RM_TRACKR_NAME} #
+                            </Button>
+                          )}
+                          {!groupRace && (missingTag === "rfid" || missingTag === "either") && !(tagInput?.riderId === checkin.riderId && tagInput.kind === "rfid") && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs bg-white" onClick={() => setTagInput({ riderId: checkin.riderId, kind: "rfid" })}>
+                              Enter RFID tag #
+                            </Button>
+                          )}
+                        </div>
+                      )}
 
                       {/* Notice: the rider rented or bought a transponder at registration and needs one handed out */}
                       {(needsRental || rentalUnpaid) && (
@@ -1310,6 +1350,17 @@ export default function Checkin() {
                             variant: "destructive",
                           });
                           setTagInput({ riderId: checkin.riderId, kind });
+                          return;
+                        }
+                        if (missingTag) {
+                          toast({
+                            title: "Number needed to check in",
+                            description: groupRace
+                              ? "This event requires a timing number for check-in. Enter every team member's number first."
+                              : `This event requires ${missingTag === "transponder" ? `an ${RM_TRACKR_NAME} number` : missingTag === "rfid" ? "an RFID tag number" : `an ${RM_TRACKR_NAME} or RFID tag number`} for check-in. Enter it on the card, then check them in.`,
+                            variant: "destructive",
+                          });
+                          if (!groupRace) setTagInput({ riderId: checkin.riderId, kind: missingTag === "rfid" ? "rfid" : "transponder" });
                           return;
                         }
                         if (requireLiabilityWaiver && !(checkin as any).waiverSigned) {

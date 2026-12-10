@@ -224,6 +224,8 @@ router.get("/rider/quick-checkin-events", requireRiderAuth, async (req, res) => 
     const checkedIn = checkedInSet.has(`${r.eventId}:${r.riderId}:${r.raceClass ?? "Unknown"}`);
 
     const requirements = quickCheckinRequirements(r.quickCheckinRequirements);
+    // "Require transponder (or RFID tag #) for check-in" applies here too.
+    if (r.requireTransponder) requirements.timing = true;
     // An old sticker number in the transponder field is a sticker (lib/eventTimingTags).
     const regTag = splitRegistrationTag(r.myLapsTransponderNumber);
     const hasRfid = hasStickerBesidesTransponder(stickersByKey.get(key), regTag.transponder) || !!regTag.sticker;
@@ -374,6 +376,8 @@ router.post("/events/:eventId/quick-checkin", requireRiderAuth, async (req, res)
   }
 
   const requirements = quickCheckinRequirements(event.quickCheckinRequirements);
+  // "Require transponder (or RFID tag #) for check-in" applies here too.
+  if (event.requireTransponder) requirements.timing = true;
 
   // The rider has to be at the track, unless the organizer turned that off.
   // (Events whose track location couldn't be found skip this; the organizer is

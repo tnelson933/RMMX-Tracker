@@ -1,10 +1,9 @@
 import { isValidActiveTransponderIdentifier } from "@workspace/api-zod";
 
 /**
- * Which kinds of tag an event's readers use (api-server lib/eventTimingTags).
- * Events don't pick a timing technology: RM TrackR loops and RFID readers can
- * time the same event. `fromReaders` is false when no readers are set up yet,
- * so either kind may be used.
+ * Which kinds of tag an event uses (api-server lib/eventTimingTags), from the
+ * timing technology the organizer picked. `fromReaders` is false when either
+ * kind will do (technology "both").
  */
 export interface TimingTags {
   transponder: boolean;
@@ -21,13 +20,53 @@ export function offeredTags(tags: TimingTags): { transponder: boolean; rfid: boo
   return tags.offered ?? { transponder: tags.transponder, rfid: tags.rfid };
 }
 
+/** An event's timing technology: RM TrackR transponders, RFID stickers or both. */
+export type TimingTechnology = "active_transponder" | "rfid" | "both";
+
+export const TIMING_TECHNOLOGY_OPTIONS: Array<{ value: TimingTechnology; label: string; hint: string }> = [
+  { value: "active_transponder", label: "RM TrackR transponders", hint: "Check-in asks for RM TrackR numbers only." },
+  { value: "rfid", label: "RFID stickers", hint: "Check-in asks for RFID tag numbers only." },
+  { value: "both", label: "Both", hint: "Check-in shows both; either one times a rider." },
+];
+
+/** A stored value as one of the three (RM TrackR when unknown). */
+export function normalizeTimingTechnology(value: unknown): TimingTechnology {
+  if (value === "rfid" || value === "both") return value;
+  return "active_transponder";
+}
+
+/** The tag kinds a technology uses (same as the API's timingTagsForTechnology). */
+export function timingTagsForTechnology(value: unknown): TimingTags {
+  const tech = normalizeTimingTechnology(value);
+  if (tech === "both") return { transponder: true, rfid: true, fromReaders: false, offered: { transponder: true, rfid: true } };
+  const transponder = tech === "active_transponder";
+  return { transponder, rfid: !transponder, fromReaders: true, offered: { transponder, rfid: !transponder } };
+}
+
 /**
- * An event's tags from the API. The desktop app's offline server doesn't send
- * them (its readers are set up on the laptop), so there either kind may be used.
+ * An event's tags from the API. The desktop app's offline server sends only
+ * the timing technology, so the tags come from it there.
  */
 export function eventTimingTags(event: unknown): TimingTags {
-  const e = (event ?? {}) as { timingTags?: TimingTags | null };
-  return e.timingTags && typeof e.timingTags === "object" ? e.timingTags : ANY_TIMING_TAGS;
+  const e = (event ?? {}) as { timingTags?: TimingTags | null; timingTechnology?: string | null };
+  if (e.timingTags && typeof e.timingTags === "object") return e.timingTags;
+  return e.timingTechnology ? timingTagsForTechnology(e.timingTechnology) : ANY_TIMING_TAGS;
+}
+
+/**
+ * What a rider is missing for "Require transponder (or RFID tag #) for
+ * check-in", or null (also when the setting is off).
+ */
+export function missingCheckinTag(
+  requireTransponder: boolean | null | undefined,
+  tags: TimingTags,
+  held: { transponder: boolean; rfid: boolean },
+): "transponder" | "rfid" | "either" | null {
+  if (!requireTransponder) return null;
+  if (!tags.fromReaders) return held.transponder || held.rfid ? null : "either";
+  if (tags.transponder && !held.transponder) return "transponder";
+  if (tags.rfid && !held.rfid) return "rfid";
+  return null;
 }
 
 /** "RM TrackR", "RFID" or "RM TrackR + RFID". */

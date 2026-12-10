@@ -7,12 +7,13 @@
  */
 
 /**
- * Legacy. Events no longer pick a timing technology; see timingTags.
+ * The event's timing technology, picked by the organizer. active_transponder = RM TrackR transponders, rfid = RFID stickers, both = either. Check-in shows only what it needs.
  */
 export type EventTimingTechnology = typeof EventTimingTechnology[keyof typeof EventTimingTechnology];
 
 
 export const EventTimingTechnology = {
-  rfid: 'rfid',
   active_transponder: 'active_transponder',
+  rfid: 'rfid',
+  both: 'both',
 } as const;

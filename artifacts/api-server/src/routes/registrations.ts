@@ -11,7 +11,7 @@ import { registrationsTable, ridersTable, checkinsTable, eventsTable, clubsTable
 import { eq, and, sql, desc, asc, ne, isNull, isNotNull, inArray, or, count } from "drizzle-orm";
 import { getUncachableStripeClient } from "../lib/payments/stripeClient";
 import { normalizeActiveTransponderIdentifier } from "../lib/riderTimingIdentity";
-import { isRegistrationTransponderRequirementSatisfied } from "../lib/registrationTransponderRequirement";
+import { isRegistrationTransponderRequirementSatisfied, requiresTransponderAtRegistration } from "../lib/registrationTransponderRequirement";
 import { resolvePurchaseOptions } from "../lib/purchaseOptions";
 import { includesRmTrackr, markRmTrackrPurchased } from "../lib/rmTrackr";
 import { eventTimingTags } from "../lib/eventTimingTags";
@@ -1326,8 +1326,12 @@ router.get("/public/events/:eventId/register-info", async (req, res) => {
     currentEntryFee,
     serviceFeeCents,
     entryCount,
-    // Which kinds of tag the event's readers use (RM TrackR, RFID or both).
+    // Which kinds of tag the event's timing technology uses (RM TrackR, RFID or both).
     timingTags: await eventTimingTags(eventId),
+    // Riders are asked for a transponder at registration only on RM TrackR-only
+    // events; with RFID (or both) the requirement is checked at check-in.
+    requireTransponder: requiresTransponderAtRegistration(e),
+    requireTimingNumberAtCheckin: !!e.requireTransponder,
     entryFee: e.entryFee ? Number(e.entryFee) : null,
     earlyBirdFee: e.earlyBirdFee ? Number(e.earlyBirdFee) : null,
     earlyBirdEndsAt: e.earlyBirdEndsAt ?? null,

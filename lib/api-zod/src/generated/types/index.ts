@@ -111,6 +111,8 @@ export * from './generateMotoLineupInput';
 export * from './generateMotoLineupInputGatePickMethod';
 export * from './generatePracticeSessionsInput';
 export * from './generateRiderDiscountCodeInput';
+export * from './getClubTimingTechnologyDefault200';
+export * from './getClubTimingTechnologyDefault200TimingTechnology';
 export * from './getNotificationAudienceCountAudience';
 export * from './getNotificationAudienceCountParams';
 export * from './healthStatus';

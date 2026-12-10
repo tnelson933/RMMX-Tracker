@@ -671,7 +671,7 @@ export async function runPull(): Promise<{ ok: boolean; rows: Record<string, num
         toSQLiteScalar(ev.entryFee) ?? null, toSQLiteScalar(ev.maxRiders) ?? null,
         toJsonStr(ev.raceClassLimits), toJsonStr(ev.purchaseOptions, "[]"),
         toSQLiteScalar(ev.imageUrl) ?? null,
-        toSQLiteScalar(ev.timingTechnology) ?? "rfid",
+        toSQLiteScalar(ev.timingTechnology) ?? "active_transponder",
         ev.transponderRentalEnabled ? 1 : 0,
         toSQLiteScalar(ev.transponderRentalFee) ?? null,
         ev.noDuplicateBibs ? 1 : 0, ev.requireClubId ? 1 : 0,
