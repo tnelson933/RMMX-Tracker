@@ -127,6 +127,10 @@ router.post("/connector/pair", async (req, res) => {
   if (recent.length >= PAIR_MAX_FAILURES || allPairFailures.length >= PAIR_MAX_FAILURES_ALL) {
     return res.status(429).json({ error: "Too many wrong codes. Get a fresh code from Reader Setup and try again in a few minutes." });
   }
+  // Counted as a wrong code before the lookup, so codes sent at the same moment
+  // can't all slip past the limit; a code that works takes it back.
+  pairFailures.set(address, [...recent, now]);
+  allPairFailures.push(now);
   const code = String(req.body?.code ?? "").replace(/\D/g, "");
   const laptopName = typeof req.body?.laptopName === "string" && req.body.laptopName.trim()
     ? req.body.laptopName.trim().slice(0, 60)
@@ -141,8 +145,6 @@ router.post("/connector/pair", async (req, res) => {
     )).limit(1)
     : [];
   if (!match) {
-    pairFailures.set(address, [...recent, now]);
-    allPairFailures.push(now);
     return res.status(400).json({ error: "That code didn't work. Codes last 10 minutes; get a new one from Reader Setup → Connect a laptop." });
   }
   const key = `rmc_${randomBytes(32).toString("base64url")}`;
@@ -160,6 +162,8 @@ router.post("/connector/pair", async (req, res) => {
   if (!laptop) return res.status(400).json({ error: "That code was just used. Get a new one from Reader Setup → Connect a laptop." });
   const [club] = await db.select({ name: clubsTable.name }).from(clubsTable).where(eq(clubsTable.id, match.clubId));
   pairFailures.delete(address);
+  const reservedAt = allPairFailures.lastIndexOf(now);
+  if (reservedAt >= 0) allPairFailures.splice(reservedAt, 1);
   logger.info({ clubId: match.clubId, laptopId: laptop.id, laptopName }, "RM Connect laptop paired");
   return res.status(201).json({ laptopKey: key, laptopId: laptop.id, clubId: match.clubId, clubName: club?.name ?? null });
 });

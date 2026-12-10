@@ -32,7 +32,10 @@ function accountKey(scope: string, email: unknown): string {
 
 /**
  * Sends 429 and returns true when this sign-in attempt must wait. Call before
- * checking the password.
+ * checking the password. An attempt that may go ahead is counted as a failure
+ * right away, before the (slow) password check, so many attempts sent at the
+ * same moment can't all slip past the limit; a correct password takes it back
+ * (clearFailedLogins).
  */
 export function rejectIfThrottled(req: Request, res: Response, scope: string, email: unknown): boolean {
   const now = Date.now();
@@ -44,7 +47,10 @@ export function rejectIfThrottled(req: Request, res: Response, scope: string, em
     [recent(byAddress.get(address), now), MAX_FAILURES_PER_ADDRESS],
   ];
   const blocked = checks.find(([failures, max]) => failures.length >= max)?.[0];
-  if (!blocked) return false;
+  if (!blocked) {
+    recordAttempt(account, address, now);
+    return false;
+  }
 
   const retryMs = WINDOW_MS - (now - blocked[0]);
   const minutes = Math.max(1, Math.ceil(retryMs / 60_000));
@@ -55,10 +61,7 @@ export function rejectIfThrottled(req: Request, res: Response, scope: string, em
   return true;
 }
 
-export function recordFailedLogin(req: Request, scope: string, email: unknown): void {
-  const now = Date.now();
-  const account = accountKey(scope, email);
-  const address = clientAddress(req);
+function recordAttempt(account: string, address: string, now: number): void {
   for (const [map, key] of [[byAccountAndAddress, `${account}@${address}`], [byAccount, account], [byAddress, address]] as const) {
     const failures = recent(map.get(key), now);
     failures.push(now);
@@ -66,10 +69,24 @@ export function recordFailedLogin(req: Request, scope: string, email: unknown): 
   }
 }
 
-export function clearFailedLogins(scope: string, email: unknown): void {
+/**
+ * A correct password: clears the account's counts and takes back the attempt
+ * this request reserved against its address.
+ */
+export function clearFailedLogins(req: Pick<Request, "ip" | "headers">, scope: string, email: unknown): void {
   const account = accountKey(scope, email);
   byAccount.delete(account);
   for (const key of byAccountAndAddress.keys()) if (key.startsWith(`${account}@`)) byAccountAndAddress.delete(key);
+  const address = clientAddress(req);
+  const bucket = byAddress.get(address);
+  if (bucket?.failures.length) bucket.failures.pop();
+}
+
+/** Test helper: forget every count. */
+export function resetLoginThrottleForTests(): void {
+  byAccount.clear();
+  byAccountAndAddress.clear();
+  byAddress.clear();
 }
 
 // Drop expired entries so the maps don't grow without bound.

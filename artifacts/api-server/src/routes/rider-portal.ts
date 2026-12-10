@@ -22,7 +22,7 @@ type RiderMotoSectors = {
   bestMs: Array<number | null>;
   fieldBestMs: Array<number | null>;
 };
-import { rejectIfThrottled, recordFailedLogin, clearFailedLogins } from "../lib/loginThrottle";
+import { rejectIfThrottled, clearFailedLogins } from "../lib/loginThrottle";
 import { eventDateReached, scheduleShowsEvent } from "../lib/eventStatus";
 import { eventToday } from "@workspace/api-zod";
 import { recordRockyQuestion } from "../lib/rockyUsage";
@@ -420,11 +420,10 @@ router.post("/rider/auth/login", async (req, res) => {
   // to find out who has an account. (A bcrypt compare runs either way for the same timing.)
   const valid = await bcrypt.compare(String(password), account?.passwordHash ?? DUMMY_PASSWORD_HASH);
   if (!account || !valid) {
-    recordFailedLogin(req, "rider", email);
     return res.status(401).json({ error: RIDER_LOGIN_FAILED });
   }
 
-  clearFailedLogins("rider", email);
+  clearFailedLogins(req, "rider", email);
   { // New session id on sign-in (no session fixation); an organizer sign-in in the same browser carries over.
     const organizerUserId = (req.session as any).userId;
     await regenerateSession(req);
@@ -453,6 +452,22 @@ const DUMMY_PASSWORD_HASH = bcrypt.hashSync("not-a-real-password", 12);
 
 // In-memory store for rider password reset tokens (expires in 1 hour)
 const riderResetTokens = new Map<string, { riderAccountId: number; expiresAt: Date }>();
+
+/** Spends a reset link: removed before anything awaits, so it works exactly once. */
+export function takeRiderResetToken(token: string): { riderAccountId: number } | null {
+  const record = riderResetTokens.get(token);
+  riderResetTokens.delete(token);
+  if (!record || record.expiresAt.getTime() <= Date.now()) return null;
+  return record;
+}
+
+/** Ends an account's outstanding reset links (and drops every expired one). */
+export function forgetRiderResetTokens(riderAccountId: number): void {
+  const now = Date.now();
+  for (const [token, r] of riderResetTokens) {
+    if (r.riderAccountId === riderAccountId || r.expiresAt.getTime() <= now) riderResetTokens.delete(token);
+  }
+}
 
 function getRiderAppUrl(): string {
   if (process.env.APP_URL) return process.env.APP_URL;
@@ -486,6 +501,8 @@ router.post("/rider/auth/forgot-password", async (req, res) => {
 
   if (account) {
     const token = randomBytes(32).toString("hex");
+    // Only the newest link works.
+    forgetRiderResetTokens(account.id);
     riderResetTokens.set(token, { riderAccountId: account.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
 
     const resetUrl = `${getRiderAppUrl()}/rider/reset-password?token=${token}`;
@@ -511,9 +528,8 @@ router.post("/rider/auth/reset-password", async (req, res) => {
   if (!token || !password) return res.status(400).json({ error: "This reset link is incomplete. Open the link from your email again." });
   if (String(password).length < 8) return res.status(400).json({ error: "Use a password with at least 8 characters." });
 
-  const record = riderResetTokens.get(String(token));
-  if (!record || record.expiresAt < new Date()) {
-    riderResetTokens.delete(String(token));
+  const record = takeRiderResetToken(String(token));
+  if (!record) {
     return res.status(400).json({ error: "This link has expired or is invalid. Please request a new one." });
   }
 
@@ -522,7 +538,7 @@ router.post("/rider/auth/reset-password", async (req, res) => {
   await db.update(riderAccountsTable)
     .set({ passwordHash: hash, emailVerifiedAt: sql`COALESCE(${riderAccountsTable.emailVerifiedAt}, now())` })
     .where(eq(riderAccountsTable.id, record.riderAccountId));
-  riderResetTokens.delete(String(token));
+  forgetRiderResetTokens(record.riderAccountId);
   // Signed-in phones and browsers may belong to whoever caused the reset: sign them all out.
   await revokeMobileTokens(record.riderAccountId, null);
   await endRiderSessions(record.riderAccountId);
@@ -546,6 +562,8 @@ router.post("/rider/auth/change-password", requireRiderAuth, async (req, res) =>
   const hash = await bcrypt.hash(String(newPassword), 12);
   await db.update(riderAccountsTable).set({ passwordHash: hash }).where(eq(riderAccountsTable.id, riderAccountId));
   // Sign out every other phone; the device making the change (if it's the app) stays signed in.
+  // A reset link sent before the change no longer works.
+  forgetRiderResetTokens(riderAccountId);
   await revokeMobileTokens(riderAccountId, presentedMobileToken(req));
   await endRiderSessions(riderAccountId, req.sessionID);
 
@@ -2735,9 +2753,8 @@ Total session time: ${durationMinutes} minutes.`;
         exerciseRefs.map(ref => generateExerciseImageBuffer(ref.name, ref.equipment))
       );
 
-      const proto = (req.headers["x-forwarded-proto"] as string) || "https";
-      const host = req.headers.host as string;
-      const baseUrl = `${proto}://${host}`;
+      // The site's configured address, never the request's Host header (which a caller controls).
+      const baseUrl = getRiderAppUrl();
 
       await Promise.allSettled(
         exerciseRefs.map(async (ref, i) => {

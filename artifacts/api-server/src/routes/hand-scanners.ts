@@ -171,6 +171,10 @@ router.post("/scanner/pair", async (req, res) => {
   if (recent.length >= PAIR_MAX_FAILURES || allPairFailures.length >= PAIR_MAX_FAILURES_ALL) {
     return res.status(429).json({ error: "Too many wrong codes. Get a fresh code from Reader Setup and try again in a few minutes." });
   }
+  // Counted as a wrong code before the lookup, so codes sent at the same moment
+  // can't all slip past the limit; a code that works takes it back.
+  pairFailures.set(address, [...recent, now]);
+  allPairFailures.push(now);
   const code = String(req.body?.code ?? "").replace(/\D/g, "");
   const [match] = code.length === 6
     ? await db.select().from(connectorPairingCodesTable).where(and(
@@ -180,8 +184,6 @@ router.post("/scanner/pair", async (req, res) => {
     )).limit(1)
     : [];
   if (!match?.readerId) {
-    pairFailures.set(address, [...recent, now]);
-    allPairFailures.push(now);
     return res.status(400).json({ error: "That code didn't work. Codes last 15 minutes; get a new one from Reader Setup → hand scanners." });
   }
   const claimed = await db.update(connectorPairingCodesTable).set({ usedAt: new Date() })
@@ -191,6 +193,8 @@ router.post("/scanner/pair", async (req, res) => {
   const [reader] = await db.select().from(readersTable).where(eq(readersTable.id, match.readerId));
   if (!reader) return res.status(404).json({ error: "This scanner was removed. Add it again on Reader Setup." });
   pairFailures.delete(address);
+  const reservedAt = allPairFailures.lastIndexOf(now);
+  if (reservedAt >= 0) allPairFailures.splice(reservedAt, 1);
   logger.info({ clubId: reader.clubId, readerId: reader.id }, "Hand scanner paired");
   return res.status(201).json({ token: reader.token, name: reader.name });
 });
