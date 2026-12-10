@@ -51,7 +51,7 @@ test("non-numeric standings path is passed to the cloud too", async () => {
 test("a numeric series id is still answered offline", async () => {
   const r = await fetch(`${base}/public/series/7`);
   assert.equal(r.status, 200);
-  const body = await r.json();
+  const body = (await r.json()) as { name: string };
   assert.equal(body.name, "Desert Series");
   const s = await fetch(`${base}/public/series/7/standings`);
   assert.equal(s.status, 200);
