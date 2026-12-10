@@ -3,7 +3,7 @@
  * limits count every attempt, not every finished request, so 40 guesses sent
  * at the same moment can't get past a limit of 10 (or 20 for pairing codes).
  * A correct password still signs in and doesn't use up the address's allowance.
- * Needs DATABASE_URL (local or CI database). Rows use ids 993200-993299.
+ * Needs DATABASE_URL (local or CI database). Rows use ids 997200-997299.
  */
 import test, { after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ const { default: authRouter } = await import("../routes/auth");
 const { default: connectorLaptopsRouter } = await import("../routes/connector-laptops");
 const { default: handScannersRouter } = await import("../routes/hand-scanners");
 
-const ID = 993200;
+const ID = 997200;
 const EMAIL = `burst${ID}@example.test`;
 const PASSWORD = "Burst-correct-pw";
 

@@ -64,6 +64,8 @@ export const eventsTable = pgTable("events", {
   requireLiabilityWaiver: boolean("require_liability_waiver").notNull().default(false),
   /** "Require transponder (or RFID tag #) for check-in": of the kind timingTechnology uses. */
   requireTransponder: boolean("require_transponder").notNull().default(false),
+  /** Enduro "Activate readers": when every reader was turned on for the event; null = off. */
+  readersActiveAt: timestamp("readers_active_at", { withTimezone: true }),
   /** Group race: each registration is a team whose members take turns; every member's laps count toward the team. */
   groupRace: boolean("group_race").notNull().default(false),
   ridersPerGroup: integer("riders_per_group"),

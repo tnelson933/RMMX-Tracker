@@ -2452,6 +2452,43 @@ export interface RecentTag {
   riderName?: string | null;
 }
 
+export type RaceReaderKind = typeof RaceReaderKind[keyof typeof RaceReaderKind];
+
+
+export const RaceReaderKind = {
+  rfid: 'rfid',
+  rm_trackr: 'rm_trackr',
+} as const;
+
+export type RaceReaderState = typeof RaceReaderState[keyof typeof RaceReaderState];
+
+
+export const RaceReaderState = {
+  reading: 'reading',
+  connected: 'connected',
+  offline: 'offline',
+  hand_scanner: 'hand_scanner',
+} as const;
+
+export interface RaceReader {
+  readerId: number;
+  name: string;
+  kind: RaceReaderKind;
+  /** Where the reader sits on the event, e.g. "Test 1 start" or "Time check 2" */
+  places: string[];
+  state: RaceReaderState;
+  detail: string | null;
+  lastReadAt: string | null;
+  readCount: number | null;
+}
+
+export interface RaceReaders {
+  /** True while the organizer has the event's readers on (Activate readers) */
+  active: boolean;
+  activatedAt: string | null;
+  readers: RaceReader[];
+}
+
 /**
  * start/finish with a motoId: an enduro test gate. finish with no motoId: the event finish line that scores laps. split: an event-wide course point that only produces sector times.
  */

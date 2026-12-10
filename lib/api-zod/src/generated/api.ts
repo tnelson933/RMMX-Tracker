@@ -1839,6 +1839,75 @@ export const SetEventReaderAssignmentsResponse = zod.array(SetEventReaderAssignm
 
 
 /**
+ * @summary Enduro Activate readers - whether the event's readers are on, and each reader's place and state
+ */
+export const GetRaceReadersParams = zod.object({
+  "eventId": zod.coerce.number()
+})
+
+export const GetRaceReadersResponse = zod.object({
+  "active": zod.boolean().describe('True while the organizer has the event\'s readers on (Activate readers)'),
+  "activatedAt": zod.coerce.date().nullable(),
+  "readers": zod.array(zod.object({
+  "readerId": zod.number(),
+  "name": zod.string(),
+  "kind": zod.enum(['rfid', 'rm_trackr']),
+  "places": zod.array(zod.string()).describe('Where the reader sits on the event, e.g. \"Test 1 start\" or \"Time check 2\"'),
+  "state": zod.enum(['reading', 'connected', 'offline', 'hand_scanner']),
+  "detail": zod.string().nullable(),
+  "lastReadAt": zod.string().nullable(),
+  "readCount": zod.number().nullable()
+}))
+})
+
+
+/**
+ * @summary Turn every reader on this enduro event on until it is deactivated
+ */
+export const ActivateRaceReadersParams = zod.object({
+  "eventId": zod.coerce.number()
+})
+
+export const ActivateRaceReadersResponse = zod.object({
+  "active": zod.boolean().describe('True while the organizer has the event\'s readers on (Activate readers)'),
+  "activatedAt": zod.coerce.date().nullable(),
+  "readers": zod.array(zod.object({
+  "readerId": zod.number(),
+  "name": zod.string(),
+  "kind": zod.enum(['rfid', 'rm_trackr']),
+  "places": zod.array(zod.string()).describe('Where the reader sits on the event, e.g. \"Test 1 start\" or \"Time check 2\"'),
+  "state": zod.enum(['reading', 'connected', 'offline', 'hand_scanner']),
+  "detail": zod.string().nullable(),
+  "lastReadAt": zod.string().nullable(),
+  "readCount": zod.number().nullable()
+}))
+})
+
+
+/**
+ * @summary Turn this enduro event's readers off
+ */
+export const DeactivateRaceReadersParams = zod.object({
+  "eventId": zod.coerce.number()
+})
+
+export const DeactivateRaceReadersResponse = zod.object({
+  "active": zod.boolean().describe('True while the organizer has the event\'s readers on (Activate readers)'),
+  "activatedAt": zod.coerce.date().nullable(),
+  "readers": zod.array(zod.object({
+  "readerId": zod.number(),
+  "name": zod.string(),
+  "kind": zod.enum(['rfid', 'rm_trackr']),
+  "places": zod.array(zod.string()).describe('Where the reader sits on the event, e.g. \"Test 1 start\" or \"Time check 2\"'),
+  "state": zod.enum(['reading', 'connected', 'offline', 'hand_scanner']),
+  "detail": zod.string().nullable(),
+  "lastReadAt": zod.string().nullable(),
+  "readCount": zod.number().nullable()
+}))
+})
+
+
+/**
  * @summary Link motos as a start group (staggered waves, or a combined start when `combined` is true)
  */
 export const LinkStaggerParams = zod.object({

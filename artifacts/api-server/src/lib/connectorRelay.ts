@@ -238,6 +238,15 @@ export function attachConnectorWebSocket(httpServer: Server): void {
                 return;
               }
 
+              // An enduro whose organizer pressed Activate readers: back on.
+              // (Loaded here: enduroReaders imports this module.)
+              const { armCommandForReader } = await import("./enduroReaders");
+              const armed = await armCommandForReader(reader.clubId, reader.id);
+              if (armed) {
+                ws.send(JSON.stringify(armed));
+                return;
+              }
+
               // No active moto — check for an active practice session
               const activePractice = await db
                 .select({ id: practiceSessionsTable.id, name: practiceSessionsTable.name })

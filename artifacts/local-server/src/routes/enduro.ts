@@ -342,6 +342,47 @@ router.get("/events/:eventId/penalty-summary", (req, res) => {
   return res.json(summary);
 });
 
+// ── Enduro "Activate readers" (the cloud's routes/event-reader-assignments.ts) ──
+// The desktop reads from every reader it's connected to all the time and the
+// enduro test gates take those reads on a Race Day event, so here the button only
+// records that the organizer turned the readers on. The desktop shows its own
+// readers' state (electronAPI.readers), so no reader list comes from here.
+
+function raceReadersReply(eventId: number) {
+  const row = getDb().prepare("SELECT readers_active_at FROM events WHERE id = ?").get(eventId) as { readers_active_at: string | null } | undefined;
+  return { active: !!row?.readers_active_at, activatedAt: row?.readers_active_at ?? null, readers: [] };
+}
+
+router.get("/events/:eventId/race-readers", (req, res) => {
+  const eventId = Number(req.params.eventId);
+  if (!eventId) return res.status(400).json({ error: "This link looks broken. Go back and open it again from the list." });
+  if (!authEvent(req, res, eventId)) return;
+  return res.json(raceReadersReply(eventId));
+});
+
+router.post("/events/:eventId/race-readers/activate", (req, res) => {
+  const eventId = Number(req.params.eventId);
+  if (!eventId) return res.status(400).json({ error: "This link looks broken. Go back and open it again from the list." });
+  if (!authEvent(req, res, eventId)) return;
+  const db = getDb();
+  const ev = db.prepare("SELECT race_style, status FROM events WHERE id = ?").get(eventId) as { race_style: string | null; status: string } | undefined;
+  if (ev?.race_style !== "enduro") return res.status(409).json({ error: "Activate readers is for enduro events. Other races start and stop the readers with each race." });
+  if (ev.status !== "race_day") return res.status(409).json({ error: "Set the event to Race Day first, then activate the readers." });
+  if (!db.prepare("SELECT 1 FROM event_reader_assignments WHERE event_id = ? LIMIT 1").get(eventId)) {
+    return res.status(409).json({ error: "No readers are placed on this event yet. Put them on the tests and time checks on Course Map first." });
+  }
+  db.prepare("UPDATE events SET readers_active_at = ? WHERE id = ? AND readers_active_at IS NULL").run(new Date().toISOString(), eventId);
+  return res.json(raceReadersReply(eventId));
+});
+
+router.post("/events/:eventId/race-readers/deactivate", (req, res) => {
+  const eventId = Number(req.params.eventId);
+  if (!eventId) return res.status(400).json({ error: "This link looks broken. Go back and open it again from the list." });
+  if (!authEvent(req, res, eventId)) return;
+  getDb().prepare("UPDATE events SET readers_active_at = NULL WHERE id = ?").run(eventId);
+  return res.json(raceReadersReply(eventId));
+});
+
 // ── Event reader assignments ─────────────────────────────────────────────────
 
 function serializeAssignment(a: any) {

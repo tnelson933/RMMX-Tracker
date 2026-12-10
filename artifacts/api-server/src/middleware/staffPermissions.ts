@@ -41,6 +41,9 @@ const STAFF_RULES: RouteRule[] = [
   { pattern: /^\/motos(\/|$)/, permissions: ["events"] },
 
   // ── Motos under events: read-only for gate_schedule; writes need events ───
+  // Enduro "Activate readers" on Race Day Management: same rights as the motos.
+  { pattern: /^\/events\/\d+\/race-readers/, permissions: ["events", "gate_schedule"], methods: ["GET", "HEAD"] },
+  { pattern: /^\/events\/\d+\/race-readers/, permissions: ["events"] }, // non-GET
   { pattern: /^\/events\/\d+\/motos/, permissions: ["events", "gate_schedule"], methods: ["GET", "HEAD"] },
   { pattern: /^\/events\/\d+\/motos/, permissions: ["events"] }, // non-GET
 

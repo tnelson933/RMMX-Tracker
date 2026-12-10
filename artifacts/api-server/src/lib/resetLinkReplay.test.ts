@@ -4,7 +4,7 @@
  * is sent many times at the same moment, and a rider link sent before a newer
  * one or before a password change stops working.
  * Needs DATABASE_URL (local or CI database). Organizer rows use ids
- * 993100-993199; rider accounts use emails ending in @reset-replay.test.
+ * 997100-997199; rider accounts use emails ending in @reset-replay.test.
  * Outgoing email is captured in memory; nothing leaves the machine.
  */
 import test, { after } from "node:test";
@@ -31,7 +31,7 @@ const { storedSecret } = await import("./accountSecurity");
 const { default: authRouter } = await import("../routes/auth");
 const { default: riderPortalRouter } = await import("../routes/rider-portal");
 
-const ORG = 993100;
+const ORG = 997100;
 const RIDER_DOMAIN = "@reset-replay.test";
 
 async function cleanup() {
