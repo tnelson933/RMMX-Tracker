@@ -5,6 +5,7 @@ import { db } from "@workspace/db";
 import { ridersTable, riderAccountsTable } from "@workspace/db";
 import { eq, sql, asc } from "drizzle-orm";
 import { canManageRider } from "../../lib/riderAccess";
+import { ridersTiedToClub } from "../../lib/clubRiderAccess";
 import { profileMatchingName } from "../../lib/registrationIdentity";
 import { riderAccountForMobileToken } from "../../lib/riderMobileTokens";
 import { isMasked } from "@workspace/race-day-engine/privacy-mask";
@@ -26,9 +27,20 @@ export async function resolveRegistrationRider(
    * with this name is reused; otherwise a new one is made (profileMatchingName).
    */
   typedName: { firstName: unknown; lastName: unknown } | null = null,
+  /**
+   * Public registration: the event's club. Someone who can't manage the profiles
+   * on this email only reaches profiles already tied to this club (owned by it,
+   * or entered at one of its events); another club's rider gets a new profile,
+   * so this club never sees what the rider gave another club (owner decision
+   * 2026-12-09, as for organizer entries). Signed-in riders still use their own.
+   */
+  onlyClubId: number | null = null,
 ): Promise<RiderResolution> {
   const normalizedEmail = email?.trim().toLowerCase() || null;
 
+  // A picked profile that isn't this club's (and isn't the caller's) falls back
+  // to matching by email and name among this club's own profiles.
+  let pickedOtherClubs = false;
   if (riderId !== undefined && riderId !== null && riderId !== "") {
     const parsedRiderId = Number(riderId);
     if (!Number.isInteger(parsedRiderId) || parsedRiderId <= 0) {
@@ -43,11 +55,16 @@ export async function resolveRegistrationRider(
     }
     // A managed profile (a child or a rider coached) may have no email of its own,
     // or a different one: its owner or manager registers it from their account.
-    if ((selected.email ?? "").trim().toLowerCase() !== normalizedEmail
-      && !(caller && await canManageRider(caller, selected))) {
+    const callerManagesSelected = !!caller && await canManageRider(caller, selected);
+    if ((selected.email ?? "").trim().toLowerCase() !== normalizedEmail && !callerManagesSelected) {
       return { status: 409, error: "The selected rider profile does not match the supplied email" };
     }
-    return { rider: selected };
+    // Picked by someone who doesn't manage it: only this club's own profile is used.
+    if (!callerManagesSelected && onlyClubId != null && !(await ridersTiedToClub([selected.id], onlyClubId)).has(selected.id)) {
+      pickedOtherClubs = true;
+    } else {
+      return { rider: selected };
+    }
   }
 
   if (!normalizedEmail) {
@@ -57,10 +74,14 @@ export async function resolveRegistrationRider(
     .where(sql`lower(${ridersTable.email}) = ${normalizedEmail}`)
     .orderBy(asc(ridersTable.id));
   if (emailMatches.length === 0) return { rider: null };
-  if (typedName) {
+  if (typedName || pickedOtherClubs) {
     let callerManages = false;
     if (caller) for (const m of emailMatches) if (await canManageRider(caller, m)) { callerManages = true; break; }
-    if (!callerManages) return { rider: profileMatchingName(emailMatches, typedName.firstName, typedName.lastName) };
+    if (!callerManages) {
+      const tied = onlyClubId == null ? null : await ridersTiedToClub(emailMatches.map(m => m.id), onlyClubId);
+      const reachable = tied == null ? emailMatches : emailMatches.filter(m => tied.has(m.id));
+      return { rider: typedName ? profileMatchingName(reachable, typedName.firstName, typedName.lastName) : null };
+    }
   }
   if (emailMatches.length === 1) return { rider: emailMatches[0] };
 
