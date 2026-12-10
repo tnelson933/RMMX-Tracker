@@ -193,7 +193,7 @@ export async function resolveRegisteringRider(r: PublicRegistration, req: Reques
   // new profile, so the entry never lands on the profile already on that email.
   const riderResolution: RiderResolution = req.body.newRider === true && !hintedRiderId
     ? { rider: null }
-    : await resolveRegistrationRider(String(email), hintedRiderId, await requestRiderAccount(req), { firstName, lastName });
+    : await resolveRegistrationRider(String(email), hintedRiderId, await requestRiderAccount(req), { firstName, lastName }, r.event.clubId);
   if ("error" in riderResolution) {
     return refuse(riderResolution.status, { error: riderResolution.error });
   }
@@ -440,6 +440,8 @@ export async function saveRiderProfile(r: PublicRegistration, req: Request, reso
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       email: email.trim(),
+      // Owned by this club, so its next entry here finds it (resolveRegistrationRider).
+      clubId: r.event.clubId,
     }).returning();
     rider = created;
   }
