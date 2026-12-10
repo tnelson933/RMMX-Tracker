@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableScale } from "@/components/PressableScale";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
@@ -27,6 +28,7 @@ export default function GoLiveScreen() {
   useFreeRotation();
   const [uri, setUri] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const liveRef = useRef(false);
   // Mirrors liveRef so the leave guard below turns on and off with the stream.
   const [isLive, setIsLive] = useState(false);
@@ -47,7 +49,7 @@ export default function GoLiveScreen() {
       }
     })();
     return () => { cancelled = true; };
-  }, [riderId, riderFetch]);
+  }, [riderId, riderFetch, attempt]);
 
   // Leaving while live ends the stream: ask first.
   usePreventRemove(isLive, ({ repeat }) => {
@@ -70,7 +72,7 @@ export default function GoLiveScreen() {
   return (
     <View style={s.root}>
       <StatusBar barStyle="light-content" />
-      {uri ? (
+      {uri && !error ? (
         <WebView
           source={{ uri }}
           style={{ flex: 1, backgroundColor: "#000" }}
@@ -85,6 +87,12 @@ export default function GoLiveScreen() {
       ) : (
         <View style={s.center}>
           {error ? <Text style={s.message}>{error}</Text> : <ActivityIndicator color="#fff" />}
+          {error ? (
+            <PressableScale onPress={() => { setError(""); setUri(null); setAttempt(a => a + 1); }}
+              style={{ marginTop: 16, backgroundColor: "#B30000", borderRadius: 999, paddingHorizontal: 24, paddingVertical: 12 }}>
+              <Text style={{ color: "#fff", fontSize: 15, fontFamily: "Roboto_700Bold" }}>Try again</Text>
+            </PressableScale>
+          ) : null}
         </View>
       )}
       <Pressable onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}

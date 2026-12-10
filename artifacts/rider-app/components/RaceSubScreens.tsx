@@ -1,4 +1,5 @@
 import { TeamLaps, type TeamBreakdown } from "@/components/TeamLaps";
+import { PressableDim } from "@/components/PressableDim";
 import { useBottomSpace } from "@/hooks/useBottomSpace";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
@@ -291,7 +292,7 @@ export function EventDetailScreen({
             ] as const).map((opt) => {
               const active = gapMode === opt.key;
               return (
-                <Pressable
+                <PressableDim
                   key={opt.key}
                   onPress={() => setGapMode(opt.key)}
                   style={{
@@ -306,7 +307,7 @@ export function EventDetailScreen({
                   }}>
                     {opt.label}
                   </Text>
-                </Pressable>
+                </PressableDim>
               );
             })}
           </View>

@@ -104,7 +104,7 @@ export function RacerPhotos({ riderId, name, initial, riderFetch, onChanged }: {
         method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((data as { error?: string }).error ?? `Error ${res.status}`);
+      if (!res.ok) throw new Error((data as { error?: string }).error ?? `Couldn't upload the photo (error ${res.status}).`);
       setPhotos({ avatarUrl: data.avatarUrl ?? null, coverUrl: data.coverUrl ?? null });
       onChanged?.();
     } catch (e) {
@@ -120,7 +120,7 @@ export function RacerPhotos({ riderId, name, initial, riderFetch, onChanged }: {
     try {
       const res = await riderFetch(`/api/rider/profiles/${riderId}/photo?kind=${kind}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((data as { error?: string }).error ?? `Error ${res.status}`);
+      if (!res.ok) throw new Error((data as { error?: string }).error ?? `Couldn't remove the photo (error ${res.status}).`);
       setPhotos({ avatarUrl: data.avatarUrl ?? null, coverUrl: data.coverUrl ?? null });
       onChanged?.();
     } catch (e) {

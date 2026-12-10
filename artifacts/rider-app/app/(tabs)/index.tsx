@@ -1,4 +1,6 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { PressableDim } from "@/components/PressableDim";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { QuickCheckinCard } from "@/components/QuickCheckinCard";
 import { LiveNowBanner } from "@/components/LiveNowBanner";
 import { GoLiveButton } from "@/components/GoLiveButton";
@@ -48,7 +50,7 @@ import { haptics } from "@/lib/haptics";
 function greeting(firstName: string): string {
   const h = new Date().getHours();
   const time = h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
-  return `Good ${time}, ${firstName}!`;
+  return `Good ${time}, ${firstName}`;
 }
 
 function fmtDate(iso: string | null | undefined): string {
@@ -120,7 +122,7 @@ function SectionHeader({ icon, title, colors }: { icon: string; title: string; c
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 16, marginBottom: 10, marginTop: 4 }}>
       <Feather name={icon as any} size={12} color={colors.primaryText} />
-      <Text style={{ fontSize: 13, fontWeight: "700", color: colors.primaryText, fontFamily: "Barlow_700Bold", textTransform: "uppercase", letterSpacing: 1 }}>{title}</Text>
+      <Text accessibilityRole="header" style={{ fontSize: 13, fontWeight: "700", color: colors.primaryText, fontFamily: "Barlow_700Bold", textTransform: "uppercase", letterSpacing: 1 }}>{title}</Text>
     </View>
   );
 }
@@ -140,7 +142,8 @@ export default function HomeScreen() {
   const [upcoming, setUpcoming] = useState<UpcomingEvent[]>([]);
   const [recentResults, setRecentResults] = useState<EventHistory[]>([]);
   const [allHistory, setAllHistory] = useState<EventHistory[]>([]);
-  const [loading, setLoading] = useState(false);
+  // A rider to load for: the first frame is the skeleton, never the empty state.
+  const [loading, setLoading] = useState(() => activeProfiles.length > 0);
   const [refreshing, setRefreshing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   // Only the newest request may fill the screen (switching riders, polling).
@@ -151,6 +154,7 @@ export default function HomeScreen() {
   const currentView = viewStack.length > 0 ? viewStack[viewStack.length - 1] : null;
   const pushView = useCallback((v: ViewState) => setViewStack(prev => [...prev, v]), []);
   const popView  = useCallback(() => setViewStack(prev => prev.slice(0, -1)), []);
+  useAndroidBack(viewStack.length > 0, popView);
 
   // Aggregated stats
   const combinedEventsRaced = activeProfiles.reduce((n, p) => n + p.eventsRaced, 0);
@@ -346,7 +350,7 @@ export default function HomeScreen() {
           {/* Greeting */}
           <View style={{ marginTop: 14 }}>
             <Text style={{ fontSize: 24, fontWeight: "800", color: colors.foreground, fontFamily: "Barlow_800ExtraBold", letterSpacing: 0.8, textTransform: "uppercase" }} numberOfLines={1} adjustsFontSizeToFit>
-              {primaryProfile ? greeting(primaryProfile.firstName) : "Welcome Back!"}
+              {primaryProfile ? greeting(primaryProfile.firstName) : "Welcome back"}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 }}>
               <Text style={{ fontSize: 13, color: colors.mutedForeground, fontFamily: "Roboto_400Regular" }}>
@@ -379,8 +383,11 @@ export default function HomeScreen() {
           <View accessibilityRole="alert" style={{ marginHorizontal: 16, marginBottom: 12, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Feather name="wifi-off" size={16} color={colors.mutedForeground} />
             <Text style={{ flex: 1, fontSize: 13, color: colors.foreground, fontFamily: "Roboto_400Regular", lineHeight: 18 }}>
-              Couldn't load your races. Check your signal, then pull down to try again.
+              Couldn't load your races. Check your signal.
             </Text>
+            <PressableDim onPress={() => void loadData()} hitSlop={10} accessibilityLabel="Try loading your races again">
+              <Text style={{ fontSize: 13, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>Try again</Text>
+            </PressableDim>
           </View>
         )}
 

@@ -1,9 +1,11 @@
 import { QuickCheckinFix } from "@/components/QuickCheckinFix";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ActivityIndicator, AppState, Linking, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, Text, View } from "react-native";
 import { haptics } from "@/lib/haptics";
 import { useRiderAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -302,9 +304,9 @@ export function QuickCheckinCard() {
 
             {!allDone && !atTrack && (
               locationAllowed === false ? (
-                <Pressable onPress={turnOnAlerts} style={button(true)}>
+                <PressableScale onPress={turnOnAlerts} style={button(true)}>
                   <Text style={{ color: "#fff", fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Allow location to check in</Text>
-                </Pressable>
+                </PressableScale>
               ) : (
                 <View style={{ gap: 8 }}>
                   <Text style={{ fontSize: 13, color: colors.foreground, fontFamily: "Roboto_400Regular" }}>
@@ -315,9 +317,9 @@ export function QuickCheckinCard() {
                         : "Finding your location…"}
                   </Text>
                   {miles == null && locationFailed && (
-                    <Pressable onPress={() => void refresh()} style={button(false)}>
+                    <PressableScale onPress={() => void refresh()} style={button(false)}>
                       <Text style={{ color: "#fff", fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Try again</Text>
-                    </Pressable>
+                    </PressableScale>
                   )}
                 </View>
               )
@@ -338,11 +340,11 @@ export function QuickCheckinCard() {
                     <Text style={{ color: colors.success, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Checked in</Text>
                   </View>
                 ) : r.eligible && atTrack ? (
-                  <Pressable disabled={busy !== null || confirming !== null} onPress={() => startCheckIn([r], r.registrationId)} style={button(true)}>
+                  <PressableScale disabled={busy !== null || confirming !== null} onPress={() => startCheckIn([r], r.registrationId)} style={button(true)}>
                     {busy === r.registrationId
                       ? <ActivityIndicator color="#fff" size="small" />
                       : <Text style={{ color: "#fff", fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Check In</Text>}
-                  </Pressable>
+                  </PressableScale>
                 ) : null}
               </View>
               {!r.checkedIn && !r.eligible && r.ineligibleReason && (
@@ -369,30 +371,30 @@ export function QuickCheckinCard() {
                   </View>
                 ))}
                 <View style={{ flexDirection: "row", gap: 10 }}>
-                  <Pressable disabled={busy !== null} onPress={() => checkIn(confirming.targets, confirming.key, true)} style={[button(true), { flex: 1 }]}
+                  <PressableScale disabled={busy !== null} onPress={() => checkIn(confirming.targets, confirming.key, true)} style={[button(true), { flex: 1 }]}
                     accessibilityRole="button" accessibilityLabel="Yes, these are correct. Check in.">
                     {busy === confirming.key
                       ? <ActivityIndicator color="#fff" size="small" />
                       : <Text style={{ color: "#fff", fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Yes, check in</Text>}
-                  </Pressable>
-                  <Pressable disabled={busy !== null} onPress={() => reportWrongNumbers(confirming.targets, confirming.key)}
+                  </PressableScale>
+                  <PressableScale disabled={busy !== null} onPress={() => reportWrongNumbers(confirming.targets, confirming.key)}
                     style={[button(false), { flex: 1, backgroundColor: "transparent", borderWidth: 1, borderColor: colors.border }]}
                     accessibilityRole="button" accessibilityLabel="No, a number is wrong">
                     <Text style={{ color: colors.foreground, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>No, they're wrong</Text>
-                  </Pressable>
+                  </PressableScale>
                 </View>
-                <Pressable disabled={busy !== null} onPress={() => setConfirming(null)} accessibilityRole="button">
+                <PressableDim disabled={busy !== null} onPress={() => setConfirming(null)} accessibilityRole="button" hitSlop={12} style={{ paddingVertical: 6 }}>
                   <Text style={{ textAlign: "center", fontSize: 13, color: colors.mutedForeground, fontFamily: "Roboto_400Regular" }}>Cancel</Text>
-                </Pressable>
+                </PressableDim>
               </View>
             )}
 
             {atTrack && pending.length > 1 && !confirming && (
-              <Pressable disabled={busy !== null} onPress={() => startCheckIn(pending, "all")} style={[button(true), { backgroundColor: colors.success }]}>
+              <PressableScale disabled={busy !== null} onPress={() => startCheckIn(pending, "all")} style={[button(true), { backgroundColor: colors.success }]}>
                 {busy === "all"
                   ? <ActivityIndicator color="#fff" size="small" />
                   : <Text style={{ color: "#fff", fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Check In for All ({pending.length})</Text>}
-              </Pressable>
+              </PressableScale>
             )}
 
             {message?.eventId === info.eventId && (
@@ -415,9 +417,9 @@ export function QuickCheckinCard() {
               <Text style={{ fontSize: 13, color: colors.mutedForeground, fontFamily: "Roboto_400Regular" }}>
                 {upcoming[0].eventName} has Quick Check-In. Allow notifications and location while using RM Roost and we'll alert you within {QUICK_CHECKIN_RADIUS_MILES} mile of {upcoming[0].trackName ?? "the track"} on race day, even with your phone locked, while the app is open in the background.
               </Text>
-              <Pressable onPress={turnOnAlerts} style={button(true)}>
+              <PressableScale onPress={turnOnAlerts} style={button(true)}>
                 <Text style={{ color: "#fff", fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Turn on arrival alerts</Text>
-              </Pressable>
+              </PressableScale>
             </>
           ) : (
             <>
@@ -425,12 +427,12 @@ export function QuickCheckinCard() {
                 Keep RM Roost open on race day (the background is fine, phone locked) and we'll alert you when you arrive. To get the alert even after closing the app, allow location all the time.
               </Text>
               <View style={{ flexDirection: "row", gap: 10 }}>
-                <Pressable onPress={allowAlways} style={[button(true), { flex: 1 }]}>
+                <PressableScale onPress={allowAlways} style={[button(true), { flex: 1 }]}>
                   <Text style={{ color: "#fff", fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Allow all the time</Text>
-                </Pressable>
-                <Pressable onPress={dismissAlways} style={[button(false), { flex: 1, backgroundColor: "transparent", borderWidth: 1, borderColor: colors.border }]}>
+                </PressableScale>
+                <PressableScale onPress={dismissAlways} style={[button(false), { flex: 1, backgroundColor: "transparent", borderWidth: 1, borderColor: colors.border }]}>
                   <Text style={{ color: colors.foreground, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>Not now</Text>
-                </Pressable>
+                </PressableScale>
               </View>
             </>
           )}

@@ -8,9 +8,10 @@
  * (/api/rider/profiles/:id/transponders): never on public profiles.
  */
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { PressableScale } from "@/components/PressableScale";
 import Svg, { Circle, Polyline } from "react-native-svg";
 
@@ -172,9 +173,9 @@ export function RiderCard({ profile, selected, isOnlyOne, onToggle }: {
           {data?.className ? <Text numberOfLines={1} style={{ fontSize: 12, color: colors.primaryText, fontFamily: fonts.semibold }}>{data.className}</Text> : null}
           <Text numberOfLines={1} style={{ fontSize: 12, color: colors.mutedForeground, fontFamily: fonts.regular, marginTop: 1 }}>{summary}</Text>
         </View>
-        <Pressable onPress={onToggle} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: true, disabled: isOnlyOne }} accessibilityLabel={checkLabel}>
+        <PressableDim onPress={onToggle} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: true, disabled: isOnlyOne }} accessibilityLabel={checkLabel}>
           <Check on colors={colors} />
-        </Pressable>
+        </PressableDim>
       </View>
 
       <View style={{ flexDirection: "row", gap: 8 }}>
@@ -212,12 +213,12 @@ export function RiderCard({ profile, selected, isOnlyOne, onToggle }: {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Feather name="radio" size={13} color={colors.mutedForeground} />
           <Text style={{ flex: 1, fontSize: 11, fontFamily: fonts.display, letterSpacing: 1, textTransform: "uppercase", color: colors.mutedForeground }}>Transponders</Text>
-          <Pressable
+          <PressableDim
             onPress={() => { if (editingTransponders) void loadTransponders(); setEditingTransponders(v => !v); }}
             hitSlop={10} accessibilityRole="button"
             accessibilityLabel={editingTransponders ? `Done editing ${name}'s transponders` : `Edit ${name}'s transponders`}>
             <Text style={{ fontSize: 13, color: colors.primaryText, fontFamily: fonts.semibold }}>{editingTransponders ? "Done" : "Edit"}</Text>
-          </Pressable>
+          </PressableDim>
         </View>
         {editingTransponders ? (
           <RiderTransponders riderId={profile.id} riderFetch={riderFetch} fallback={{ trackr: null, rfid: profile.rfidNumber }} />

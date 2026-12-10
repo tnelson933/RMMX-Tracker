@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
@@ -80,7 +81,7 @@ export function GoLiveButton() {
       </Pressable>
 
       <Modal visible={picking} transparent animationType="fade" onRequestClose={() => setPicking(false)}>
-        <Pressable onPress={() => setPicking(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
+        <PressableDim onPress={() => setPicking(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
           <Pressable onPress={() => {}} style={{ backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 36, gap: 10 }}>
             <Text style={{ fontFamily: fonts.display, fontSize: 18, color: colors.foreground, textTransform: "uppercase" }}>Who's racing?</Text>
             <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: colors.mutedForeground, marginBottom: 6 }}>
@@ -100,11 +101,11 @@ export function GoLiveButton() {
                 <Feather name="video" size={18} color={colors.primaryText} />
               </Pressable>
             ))}
-            <Pressable onPress={() => setPicking(false)} accessibilityRole="button" style={{ alignItems: "center", paddingTop: 8 }}>
+            <PressableDim onPress={() => setPicking(false)} accessibilityRole="button" hitSlop={12} style={{ alignItems: "center", paddingVertical: 8 }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: colors.mutedForeground }}>Cancel</Text>
-            </Pressable>
+            </PressableDim>
           </Pressable>
-        </Pressable>
+        </PressableDim>
       </Modal>
     </>
   );

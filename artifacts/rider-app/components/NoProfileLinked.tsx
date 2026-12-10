@@ -1,7 +1,9 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import { useRiderAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -63,7 +65,7 @@ export function NoProfileLinked({ variant = "screen" }: { variant?: "screen" | "
         <Text style={{ fontSize: card ? 13 : 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", textAlign: "center", lineHeight: card ? 18 : 20 }}>
           RM Roost couldn't be reached. Check that you have signal or Wi-Fi, then try again.
         </Text>
-        <Pressable
+        <PressableScale
           onPress={checkAgain}
           disabled={checking}
           accessibilityRole="button"
@@ -71,7 +73,7 @@ export function NoProfileLinked({ variant = "screen" }: { variant?: "screen" | "
         >
           {checking && <ActivityIndicator size="small" color="#fff" />}
           <Text style={{ color: "#fff", fontSize: 14, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>{checking ? "Trying…" : "Try again"}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     );
   }
@@ -90,7 +92,7 @@ export function NoProfileLinked({ variant = "screen" }: { variant?: "screen" | "
       <Text style={{ fontSize: card ? 13 : 14, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", textAlign: "center", lineHeight: card ? 18 : 20 }}>
         Profiles link by email. If you've raced before, you probably registered with a different email: sign in with that one instead. New rider? Register for an event with this email.
       </Text>
-      <Pressable
+      <PressableScale
         onPress={switchAccount}
         disabled={switching}
         accessibilityRole="button"
@@ -98,13 +100,13 @@ export function NoProfileLinked({ variant = "screen" }: { variant?: "screen" | "
       >
         {switching && <ActivityIndicator size="small" color="#fff" />}
         <Text style={{ color: "#fff", fontSize: 14, fontWeight: "700", fontFamily: "Roboto_700Bold" }}>{switching ? "Signing out…" : "Sign in with a different email"}</Text>
-      </Pressable>
-      <Pressable onPress={checkAgain} disabled={checking} style={{ paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 }}>
+      </PressableScale>
+      <PressableDim onPress={checkAgain} disabled={checking} style={{ paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 }}>
         {checking && <ActivityIndicator size="small" color={colors.mutedForeground} />}
         <Text style={{ color: colors.foreground, fontSize: 13, fontFamily: "Roboto_600SemiBold", textDecorationLine: "underline" }}>
           {checking ? "Checking…" : "Just registered? Check again"}
         </Text>
-      </Pressable>
+      </PressableDim>
     </View>
   );
 }

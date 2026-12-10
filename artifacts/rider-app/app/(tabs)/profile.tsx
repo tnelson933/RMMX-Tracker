@@ -1,4 +1,6 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import { API_BASE_URL } from "@/lib/apiBase";
 import { StatusBarBackdrop } from "@/components/StatusBarBackdrop";
 import { Feather } from "@expo/vector-icons";
@@ -104,7 +106,7 @@ function AuthForm() {
 
         <View style={s.inputWrapper}>
           <Feather name="mail" size={16} color={colors.mutedForeground} style={{ marginRight: 8 }} />
-          <TextInput
+          <TextInput autoComplete="email" textContentType="username"
             style={s.input} placeholder="Email address" placeholderTextColor={colors.mutedForeground}
             value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoCorrect={false}
           />
@@ -112,28 +114,28 @@ function AuthForm() {
 
         <View style={s.inputWrapper}>
           <Feather name="lock" size={16} color={colors.mutedForeground} style={{ marginRight: 8 }} />
-          <TextInput
+          <TextInput autoComplete="current-password" textContentType="password"
             style={s.input} placeholder="Password" placeholderTextColor={colors.mutedForeground}
             value={password} onChangeText={setPassword} secureTextEntry={!showPassword}
           />
-          <Pressable onPress={() => setShowPassword(v => !v)} hitSlop={10} accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"}>
+          <PressableDim onPress={() => setShowPassword(v => !v)} hitSlop={10} accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"}>
             <Feather name={showPassword ? "eye-off" : "eye"} size={16} color={colors.mutedForeground} />
-          </Pressable>
+          </PressableDim>
         </View>
 
-        <Pressable
+        <PressableScale
           style={[s.btn, (loading || !email.trim() || !password) && s.btnDisabled]}
           onPress={handleSubmit}
           disabled={loading || !email.trim() || !password}
         >
           {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>{mode === "login" ? "Sign In" : "Create Account"}</Text>}
-        </Pressable>
+        </PressableScale>
 
         <View style={s.switchRow}>
           <Text style={s.switchText}>{mode === "login" ? "Don't have an account?" : "Already have an account?"}</Text>
-          <Pressable onPress={() => { setMode(mode === "login" ? "register" : "login"); setError(null); }}>
+          <PressableDim onPress={() => { setMode(mode === "login" ? "register" : "login"); setError(null); }}>
             <Text style={s.switchLink}>{mode === "login" ? "Sign up" : "Sign in"}</Text>
-          </Pressable>
+          </PressableDim>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -213,7 +215,7 @@ function ProfileList() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setTimeout(() => { setPwSuccess(false); setShowSecurity(false); }, 2000);
     } catch (e: any) {
-      setPwError(e.message ?? "Failed to update password");
+      setPwError(e.message ?? "Couldn't update your password");
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setPwSaving(false);
@@ -455,7 +457,7 @@ function ProfileList() {
       flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
       borderWidth: 1, borderColor: colors.border,
     },
-    signOutText: { fontSize: 14, color: "#DC2626", fontFamily: "Roboto_600SemiBold" },
+    signOutText: { fontSize: 14, color: colors.destructive, fontFamily: "Roboto_600SemiBold" },
     emptyBox: {
       backgroundColor: colors.card, borderRadius: 14, padding: 32,
       alignItems: "center", gap: 8,
@@ -544,10 +546,10 @@ function ProfileList() {
         </View>
       )}
 
-      <Pressable style={s.addBtn} onPress={() => router.push("/rider/new" as any)}>
+      <PressableScale style={s.addBtn} onPress={() => router.push("/rider/new" as any)}>
         <Feather name="user-plus" size={16} color={colors.mutedForeground} />
         <Text style={s.addBtnText}>Add Rider Profile</Text>
-      </Pressable>
+      </PressableScale>
 
       {/* ─── My Garage ───────────────────────────────── */}
       {profiles.length > 0 && (
@@ -666,7 +668,7 @@ function ProfileList() {
                               accessibilityRole="button"
                               accessibilityLabel={`Remove ${bs}`}
                             >
-                              <Feather name="trash-2" size={14} color="#DC2626" />
+                              <Feather name="trash-2" size={14} color={colors.destructive} />
                             </Pressable>
                           </Pressable>
                         );
@@ -896,14 +898,14 @@ function ProfileList() {
             {(["light", "dark"] as ThemePreference[]).map(option => {
               const isActive = themePref === option;
               return (
-                <Pressable
+                <PressableScale
                   key={option}
                   onPress={async () => { setThemePref(option); await Haptics.selectionAsync(); }}
                   style={[s.miniSegBtn, isActive && { backgroundColor: colors.primary }]}
                 >
                   <Feather name={option === "light" ? "sun" : "moon"} size={12} color={isActive ? "#fff" : colors.mutedForeground} />
                   <Text style={{ fontSize: 11, fontFamily: "Roboto_700Bold", color: isActive ? "#fff" : colors.mutedForeground }}>{option === "light" ? "Light" : "Dark"}</Text>
-                </Pressable>
+                </PressableScale>
               );
             })}
           </View>
@@ -925,8 +927,11 @@ function ProfileList() {
             }}>
               {/* Biometric toggle */}
               {biometricHardware && (
-                <Pressable
+                <PressableDim
                   onPress={handleToggleBiometric}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: biometricEnabled }}
+                  accessibilityLabel={biometricType === "face" ? "Face ID sign-in" : "Fingerprint sign-in"}
                   style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
                 >
                   <Feather
@@ -953,7 +958,7 @@ function ProfileList() {
                       alignSelf: biometricEnabled ? "flex-end" : "flex-start",
                     }} />
                   </View>
-                </Pressable>
+                </PressableDim>
               )}
   
               {biometricHardware && !biometricEnabled && bioSetupOpen && (
@@ -971,7 +976,7 @@ function ProfileList() {
                     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
                     borderRadius: 10, backgroundColor: colors.muted, paddingHorizontal: 12,
                   }}>
-                    <TextInput
+                    <TextInput autoComplete="current-password" textContentType="password"
                       style={{ paddingVertical: 12, fontSize: 14, color: colors.foreground, fontFamily: "Roboto_400Regular" }}
                       placeholder="Your password"
                       placeholderTextColor={colors.mutedForeground}
@@ -1027,7 +1032,7 @@ function ProfileList() {
                     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
                     borderRadius: 10, backgroundColor: colors.muted, paddingHorizontal: 12,
                   }}>
-                    <TextInput
+                    <TextInput autoComplete="current-password" textContentType="password"
                       style={{ paddingVertical: 12, fontSize: 14, color: colors.foreground, fontFamily: "Roboto_400Regular" }}
                       placeholder="Current password"
                       placeholderTextColor={colors.mutedForeground}
@@ -1041,7 +1046,7 @@ function ProfileList() {
                     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
                     borderRadius: 10, backgroundColor: colors.muted, paddingHorizontal: 12,
                   }}>
-                    <TextInput
+                    <TextInput autoComplete="new-password" textContentType="newPassword"
                       style={{ paddingVertical: 12, fontSize: 14, color: colors.foreground, fontFamily: "Roboto_400Regular" }}
                       placeholder="New password (min 8 characters)"
                       placeholderTextColor={colors.mutedForeground}
@@ -1055,7 +1060,7 @@ function ProfileList() {
                     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
                     borderRadius: 10, backgroundColor: colors.muted, paddingHorizontal: 12,
                   }}>
-                    <TextInput
+                    <TextInput autoComplete="new-password" textContentType="newPassword"
                       style={{ paddingVertical: 12, fontSize: 14, color: colors.foreground, fontFamily: "Roboto_400Regular" }}
                       placeholder="Confirm new password"
                       placeholderTextColor={colors.mutedForeground}

@@ -1,4 +1,5 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { PressableDim } from "@/components/PressableDim";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
@@ -46,7 +47,7 @@ export default function OrganizationsScreen() {
       const res = await riderFetch("/api/rider/my-organizations");
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error((data as any).error ?? `Error ${res.status}`);
+        throw new Error((data as any).error ?? `Couldn't load your clubs (error ${res.status}).`);
       }
       const data: Organization[] = await res.json();
       setOrganizations(data);
@@ -255,13 +256,16 @@ export default function OrganizationsScreen() {
           {error ? (
             <View style={s.emptyBox}>
               <Feather name="alert-circle" size={36} color={colors.mutedForeground + "60"} />
-              <Text style={s.emptyTitle}>Couldn't Load</Text>
+              <Text style={s.emptyTitle}>Couldn't load your clubs</Text>
               <Text style={s.emptyText}>{error}</Text>
+              <PressableDim onPress={() => void handleRefresh()} hitSlop={10} style={{ paddingVertical: 8, paddingHorizontal: 14 }}>
+                <Text style={{ fontSize: 15, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>Try again</Text>
+              </PressableDim>
             </View>
           ) : organizations.length === 0 ? (
             <View style={s.emptyBox}>
               <Feather name="flag" size={36} color={colors.mutedForeground + "50"} />
-              <Text style={s.emptyTitle}>No Organizations Yet</Text>
+              <Text style={s.emptyTitle}>No clubs yet</Text>
               <Text style={s.emptyText}>
                 Once you register for an event, that club will appear here so you can manage their notifications.
               </Text>
@@ -292,6 +296,7 @@ export default function OrganizationsScreen() {
                         <ActivityIndicator size="small" color={colors.primaryText} style={{ marginRight: 4 }} />
                       ) : (
                         <Switch
+                          accessibilityLabel={`Notifications from ${org.clubName}`}
                           value={org.notificationsEnabled}
                           onValueChange={(v) => handleToggle(org.clubId, v)}
                           trackColor={{ false: colors.border, true: colors.primary + "90" }}

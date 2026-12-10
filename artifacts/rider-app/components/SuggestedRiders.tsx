@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
+import { PressableDim } from "@/components/PressableDim";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 
+import { ConfirmPulse } from "@/components/ConfirmPulse";
 import { PressableScale } from "@/components/PressableScale";
 import { haptics } from "@/lib/haptics";
 
@@ -67,9 +69,9 @@ export function SuggestedRiders({ refreshKey, onFollowed }: { refreshKey: number
     <View style={{ marginBottom: 24 }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, marginBottom: 10, gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 14, letterSpacing: 1.2, textTransform: "uppercase", color: colors.mutedForeground, fontFamily: "Barlow_700Bold" }}>Riders to follow</Text>
-        <Pressable onPress={() => router.push("/follow" as any)} hitSlop={8} accessibilityRole="button">
+        <PressableDim onPress={() => router.push("/follow" as any)} hitSlop={8} accessibilityRole="button">
           <Text style={{ fontSize: 13, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>See all</Text>
-        </Pressable>
+        </PressableDim>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
         {riders.map(r => {
@@ -88,6 +90,7 @@ export function SuggestedRiders({ refreshKey, onFollowed }: { refreshKey: number
               <Text numberOfLines={2} style={{ minHeight: 30, color: colors.mutedForeground, fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, textAlign: "center" }}>
                 {r.reason}
               </Text>
+              <ConfirmPulse on={isFollowing} style={{ alignSelf: "stretch" }}>
               <PressableScale onPress={() => { if (!isFollowing) void follow(r.id); }} disabled={isFollowing} accessibilityRole="button"
                 accessibilityLabel={isFollowing ? `Following ${r.name}` : `Follow ${r.name}`} accessibilityState={{ selected: isFollowing }}
                 scaleTo={0.94}
@@ -99,6 +102,7 @@ export function SuggestedRiders({ refreshKey, onFollowed }: { refreshKey: number
                   {isFollowing ? "Following" : "Follow"}
                 </Text>
               </PressableScale>
+              </ConfirmPulse>
             </PressableScale>
           );
         })}

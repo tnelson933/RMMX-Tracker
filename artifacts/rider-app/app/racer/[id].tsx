@@ -5,6 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { PressableScale } from "@/components/PressableScale";
+import { ConfirmPulse } from "@/components/ConfirmPulse";
 import { ProfileHeaderSkeleton } from "@/components/Skeleton";
 import { haptics } from "@/lib/haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -239,10 +240,12 @@ export default function RacerScreen() {
               </PressableScale>
             ) : data.blockedByMe || (data.visibility === "private" && !data.following) ? null : (
               // Private profiles can't be followed; an older follow can still be removed.
-              <PressableScale onPress={toggle} accessibilityRole="button" accessibilityState={{ selected: data.following }}
-                style={[s.pill, data.following ? s.pillOutline : null]}>
-                <Text style={[s.pillText, data.following ? { color: colors.foreground } : null]}>{data.following ? "Following" : "Follow"}</Text>
-              </PressableScale>
+              <ConfirmPulse on={data.following}>
+                <PressableScale onPress={toggle} accessibilityRole="button" accessibilityState={{ selected: data.following }}
+                  style={[s.pill, data.following ? s.pillOutline : null]}>
+                  <Text style={[s.pillText, data.following ? { color: colors.foreground } : null]}>{data.following ? "Following" : "Follow"}</Text>
+                </PressableScale>
+              </ConfirmPulse>
             )}
             {data.sharePath ? (
               <Pressable onPress={() => { void share(); }} accessibilityRole="button" accessibilityLabel="Share this profile" hitSlop={6}
@@ -408,7 +411,7 @@ export default function RacerScreen() {
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={s.winTitle} numberOfLines={1}>{w.eventName}</Text>
                       <Text style={s.muted} numberOfLines={1}>{[w.raceClass, w.eventDate ? shortDate(w.eventDate) : null].filter(Boolean).join("  ·  ")}</Text>
-                      <Text style={s.muted}>Won against {w.fieldSize - 1} riders</Text>
+                      <Text style={s.muted}>Won against {w.fieldSize - 1} {w.fieldSize - 1 === 1 ? "rider" : "riders"}</Text>
                     </View>
                     <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
                   </Pressable>

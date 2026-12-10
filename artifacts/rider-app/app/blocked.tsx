@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -58,14 +59,21 @@ export default function BlockedRidersScreen() {
         <Text style={s.muted}>
           You don't see a blocked rider's photos, bio, live video or feed posts. They aren't told when you block or unblock them.
         </Text>
-        {error ? <Text style={[s.muted, { color: colors.destructive }]}>{error}</Text> : null}
+        {error ? (
+          <View style={{ gap: 6, alignItems: "flex-start" }}>
+            <Text style={[s.muted, { color: colors.destructive }]}>{error}</Text>
+            <PressableDim onPress={() => void load()} hitSlop={10} style={{ paddingVertical: 4 }}>
+              <Text style={{ fontSize: 14, color: colors.primaryText, fontFamily: "Roboto_600SemiBold" }}>Try again</Text>
+            </PressableDim>
+          </View>
+        ) : null}
         {riders === null && !error ? <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} /> : null}
         {riders?.length === 0 ? <Text style={[s.muted, { marginTop: 12 }]}>You haven't blocked anyone.</Text> : null}
         {riders?.map(r => (
           <View key={r.id} style={s.row}>
-            <Pressable style={{ flex: 1 }} onPress={() => router.push(`/racer/${r.id}` as any)} accessibilityRole="button">
+            <PressableDim style={{ flex: 1 }} onPress={() => router.push(`/racer/${r.id}` as any)} accessibilityRole="button">
               <Text style={s.name}>{r.name}</Text>
-            </Pressable>
+            </PressableDim>
             <Pressable onPress={() => { void unblock(r); }} disabled={busyId === r.id} accessibilityRole="button" accessibilityLabel={`Unblock ${r.name}`}
               style={({ pressed }) => [s.pill, { opacity: pressed || busyId === r.id ? 0.6 : 1 }]}>
               {busyId === r.id ? <ActivityIndicator size="small" color={colors.foreground} /> : <Text style={s.pillText}>Unblock</Text>}

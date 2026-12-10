@@ -4,6 +4,7 @@
  * Riders under 18 are private unless a parent or manager makes them public.
  */
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
@@ -49,7 +50,7 @@ export function RacerProfileSettings({
     try {
       const res = await riderFetch(`/api/rider/profiles/${riderId}`, { method: "PATCH", body: JSON.stringify(body) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((data as { error?: string }).error ?? `Error ${res.status}`);
+      if (!res.ok) throw new Error((data as { error?: string }).error ?? `Couldn't save this setting (error ${res.status}).`);
       setFields(f => ({
         ...f,
         bio: data.bio ?? null,
@@ -92,7 +93,7 @@ export function RacerProfileSettings({
           {(["public", "private"] as const).map(v => {
             const on = fields.effectiveVisibility === v;
             return (
-              <Pressable
+              <PressableDim
                 key={v}
                 onPress={() => !on && save("visibility", { profileVisibility: v })}
                 disabled={saving != null}
@@ -103,7 +104,7 @@ export function RacerProfileSettings({
                 <Text style={{ fontSize: 14, fontFamily: fonts.display, textTransform: "uppercase", letterSpacing: 1, color: on ? colors.background : colors.foreground }}>
                   {v === "public" ? "Everyone" : "Only us"}
                 </Text>
-              </Pressable>
+              </PressableDim>
             );
           })}
         </View>
@@ -122,7 +123,7 @@ export function RacerProfileSettings({
           {PLATE_COLOR_NAMES.map(c => {
             const on = (fields.plateColor ?? "white") === c;
             return (
-              <Pressable
+              <PressableDim
                 key={c}
                 onPress={() => !on && save("plate", { plateColor: c })}
                 disabled={saving != null}
@@ -134,7 +135,7 @@ export function RacerProfileSettings({
                 {fields.bibNumber
                   ? <NumberPlate number={fields.bibNumber} color={c} size={26} />
                   : <View style={{ width: 34, height: 24, borderRadius: 5, backgroundColor: PLATE_COLORS[c].bg, borderBottomWidth: 4, borderBottomColor: PLATE_COLORS[c].border }} />}
-              </Pressable>
+              </PressableDim>
             );
           })}
         </View>

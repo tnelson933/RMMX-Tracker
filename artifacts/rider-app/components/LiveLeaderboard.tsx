@@ -6,6 +6,7 @@
  * RiderLapSheet: their lap times plus the RiderLookupCard (racer profile).
  */
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, {
@@ -63,7 +64,7 @@ export function ResultsStatusLabel({ official }: { official: boolean | undefined
   const colors = useColors();
   return (
     <Text style={{ fontVariant: ["tabular-nums"], fontSize: 12, fontFamily: fonts.display, textTransform: "uppercase", letterSpacing: 0.6, marginTop: 4, color: official ? colors.success : colors.warning }}>
-      {official ? "✓ Official results" : "Unofficial results"}
+      {official ? "Official results" : "Unofficial results"}
     </Text>
   );
 }
@@ -112,6 +113,15 @@ const LeaderRow = React.memo(function LeaderRow({
   const flash = useSharedValue(0);
   const gained = useSharedValue(1);
   const prevPos = useRef(entry.position);
+  const prevLaps = useRef(entry.laps);
+  // Your own rider completing a lap (without changing place) gets a soft white flash.
+  useEffect(() => {
+    const before = prevLaps.current;
+    prevLaps.current = entry.laps;
+    if (!isLive || !isOwnRider || entry.laps <= before || prevPos.current !== entry.position) return;
+    gained.set(2);
+    flash.set(withSequence(withTiming(1, POS_FLASH_IN), withDelay(260, withTiming(0, POS_FLASH_OUT))));
+  }, [entry.laps, isLive, isOwnRider]);
   useEffect(() => {
     const before = prevPos.current;
     prevPos.current = entry.position;
@@ -122,7 +132,9 @@ const LeaderRow = React.memo(function LeaderRow({
     if (isOwnRider) haptics.light();
   }, [entry.position, isLive, isOwnRider]);
   const flashStyle = useAnimatedStyle(() => ({
-    backgroundColor: gained.get() === 1
+    backgroundColor: gained.get() === 2
+      ? `rgba(255,255,255,${0.18 * flash.get()})`
+      : gained.get() === 1
       ? `rgba(34,197,94,${0.32 * flash.get()})`
       : `rgba(239,68,68,${0.32 * flash.get()})`,
   }));
@@ -180,7 +192,7 @@ const LeaderRow = React.memo(function LeaderRow({
             <Text numberOfLines={1} style={{ fontVariant: ["tabular-nums"], fontSize: 12, color: colors.mutedForeground, fontFamily: fonts.regular }}>
               {sub}
               {fastest && entry.bestLap ? (
-                <Text style={{ color: colors.chartBest, fontFamily: fonts.bold }}>{sub ? "  ·  " : ""}★ Best {entry.bestLap}</Text>
+                <Text style={{ color: colors.chartBest, fontFamily: fonts.bold }}>{sub ? "  ·  " : ""}Best {entry.bestLap}</Text>
               ) : null}
             </Text>
           ) : null}
@@ -373,9 +385,9 @@ export function RiderLapSheet({
               <RiderLookupCard riderId={riderId} name={riderName} onBeforeOpen={onClose} />
             </View>
           </View>
-          <Pressable onPress={onClose} hitSlop={8} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Close">
+          <PressableDim onPress={onClose} hitSlop={8} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Close">
             <Feather name="x" size={20} color={colors.mutedForeground} />
-          </Pressable>
+          </PressableDim>
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false}>
@@ -431,7 +443,7 @@ export function RiderLapSheet({
                     </Text>
                     <Text style={{ fontVariant: ["tabular-nums"], flex: 1, fontSize: 15, color: isBest ? colors.chartBest : colors.foreground, fontFamily: isBest ? fonts.bold : fonts.medium }}>
                       {fmtLap(lap.lapTimeMs)}
-                      {isBest ? "  ★ Best" : ""}
+                      {isBest ? "  Best" : ""}
                     </Text>
                     <Text style={{ fontVariant: ["tabular-nums"], width: 80, fontSize: 12, color: isP1 ? colors.primaryText : colors.mutedForeground, fontFamily: isP1 ? fonts.bold : fonts.regular, textAlign: "right" }}>
                       {gapDisplay}

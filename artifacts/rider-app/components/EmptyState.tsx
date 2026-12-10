@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { PressableScale } from "@/components/PressableScale";
 import { TopoTexture } from "@/components/StockBackdrop";
 import { useTheme } from "@/context/ThemeContext";
@@ -128,9 +129,9 @@ export function EmptyState({
         </PressableScale>
       )}
       {secondary && (
-        <Pressable onPress={secondary.onPress} hitSlop={8} style={{ marginTop: 12 }}>
+        <PressableDim onPress={secondary.onPress} hitSlop={8} style={{ marginTop: 12 }}>
           <Text style={{ color: colors.foreground, fontSize: 13, fontFamily: "Roboto_600SemiBold", textDecorationLine: "underline" }}>{secondary.label}</Text>
-        </Pressable>
+        </PressableDim>
       )}
     </View>
   );

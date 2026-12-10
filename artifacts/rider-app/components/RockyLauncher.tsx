@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { PressableDim } from "@/components/PressableDim";
 import { Feather } from "@expo/vector-icons";
 import { usePathname, useRouter, useSegments } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -82,7 +83,7 @@ export function RockyLauncher() {
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", right: 16, bottom, alignItems: "flex-end" }}>
       {hint && (
-        <Pressable onPress={() => setHint(false)} style={{
+        <PressableDim onPress={() => setHint(false)} style={{
           marginBottom: 10, width: 236, backgroundColor: colors.foreground, borderRadius: 14,
           paddingVertical: 10, paddingHorizontal: 12, flexDirection: "row", gap: 8, alignItems: "center",
           shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8,
@@ -92,7 +93,7 @@ export function RockyLauncher() {
           </Text>
           <Feather name="x" size={14} color={colors.background} />
           <View style={{ position: "absolute", right: 22, bottom: -6, width: 12, height: 12, backgroundColor: colors.foreground, transform: [{ rotate: "45deg" }] }} />
-        </Pressable>
+        </PressableDim>
       )}
       <Pressable
         onPress={() => { setHint(false); router.push("/mechanic" as any); }}

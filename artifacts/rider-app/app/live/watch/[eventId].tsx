@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
@@ -60,9 +61,9 @@ export default function LivePlayerScreen() {
       ) : failed ? (
         <View style={s.center}>
           <Text style={s.message}>Couldn't load the stream. Check your connection and try again.</Text>
-          <Pressable onPress={() => { setFailed(false); setLoading(true); setReloadKey(k => k + 1); }} style={s.retry}>
+          <PressableDim onPress={() => { setFailed(false); setLoading(true); setReloadKey(k => k + 1); }} style={s.retry}>
             <Text style={s.retryText}>Try again</Text>
-          </Pressable>
+          </PressableDim>
         </View>
       ) : (
         <View style={{ flex: 1 }}>

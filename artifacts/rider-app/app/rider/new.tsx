@@ -1,4 +1,6 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { birthDateProblem } from "@/lib/clock";
+import { PressableScale } from "@/components/PressableScale";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
@@ -7,7 +9,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -64,6 +65,8 @@ export default function NewRiderScreen() {
       setError("First and last name are required");
       return;
     }
+    const dobProblem = birthDateProblem(form.dateOfBirth);
+    if (dobProblem) { setError(dobProblem); return; }
     setSaving(true);
     setError(null);
     try {
@@ -85,7 +88,7 @@ export default function NewRiderScreen() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error((data as any).error ?? `Error ${res.status}`);
+        throw new Error((data as any).error ?? `Couldn't create this rider (error ${res.status}). Try again.`);
       }
       await refreshProfiles();
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -260,17 +263,17 @@ export default function NewRiderScreen() {
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
       <View style={s.header}>
-        <Pressable style={s.backBtn} onPress={() => goBack(router)} disabled={saving} accessibilityRole="button" accessibilityLabel="Back">
+        <PressableScale style={s.backBtn} onPress={() => goBack(router)} disabled={saving} accessibilityRole="button" accessibilityLabel="Back">
           <Feather name="arrow-left" size={18} color={colors.foreground} />
-        </Pressable>
+        </PressableScale>
         <Text style={s.headerTitle}>New Rider Profile</Text>
-        <Pressable style={s.createBtn} onPress={handleCreate} disabled={saving}>
+        <PressableScale style={s.createBtn} onPress={handleCreate} disabled={saving}>
           {saving ? (
             <ActivityIndicator color="#fff" size="small" style={{ width: 50 }} />
           ) : (
             <Text style={s.createBtnText}>Create</Text>
           )}
-        </Pressable>
+        </PressableScale>
       </View>
 
       <KeyboardAvoidingView
@@ -409,7 +412,7 @@ export default function NewRiderScreen() {
                 {BIKE_BRANDS.map((brand) => {
                   const selected = form.bikeManufacturer === brand.name;
                   return (
-                    <Pressable
+                    <PressableScale
                       key={brand.name}
                       style={[
                         s.brandBtn,
@@ -430,7 +433,7 @@ export default function NewRiderScreen() {
                       >
                         {brand.name}
                       </Text>
-                    </Pressable>
+                    </PressableScale>
                   );
                 })}
               </View>

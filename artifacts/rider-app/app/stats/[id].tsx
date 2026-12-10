@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
 import { useBottomSpace } from "@/hooks/useBottomSpace";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
@@ -36,7 +37,7 @@ export default function RiderStatsScreen() {
   const load = useCallback(async () => {
     try {
       const sr = await riderFetch(`/api/rider/profiles/${id}/stats`);
-      if (!sr.ok) throw new Error(((await sr.json().catch(() => ({}))) as { error?: string }).error ?? `Error ${sr.status}`);
+      if (!sr.ok) throw new Error(((await sr.json().catch(() => ({}))) as { error?: string }).error ?? `Couldn't load these stats (error ${sr.status}).`);
       const sj = await sr.json();
       setName(sj.name);
       setStats(sj.stats);
@@ -77,9 +78,9 @@ export default function RiderStatsScreen() {
       ) : error ? (
         <View style={s.center}>
           <Text style={s.muted}>{error}</Text>
-          <Pressable onPress={async () => { setLoading(true); await load(); setLoading(false); }} accessibilityRole="button" hitSlop={8} style={{ marginTop: 12 }}>
+          <PressableDim onPress={async () => { setLoading(true); await load(); setLoading(false); }} accessibilityRole="button" hitSlop={8} style={{ marginTop: 12 }}>
             <Text style={{ fontSize: 14, color: colors.primaryText, fontFamily: fonts.semibold }}>Try again</Text>
-          </Pressable>
+          </PressableDim>
         </View>
       ) : !stats || stats.starts === 0 ? (
         <View style={s.center}><Text style={s.muted}>No races yet. Stats appear after your first timed moto.</Text></View>

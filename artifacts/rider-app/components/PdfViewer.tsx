@@ -1,6 +1,8 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import React, { useState } from "react";
-import { ActivityIndicator, Modal, Platform, Pressable, StatusBar, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Platform, StatusBar, Text, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useColors } from "@/hooks/useColors";
@@ -56,9 +58,9 @@ function ViewerBody({ url, title, onClose }: { url: string; title: string; onClo
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: Math.max(insets.top, Platform.OS === "android" ? StatusBar.currentHeight ?? 24 : 0) }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.card }}>
           <Text style={{ flex: 1, fontSize: 16, color: colors.foreground, fontFamily: "Barlow_800ExtraBold", textTransform: "uppercase" }} numberOfLines={1}>{title}</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.muted, alignItems: "center", justifyContent: "center" }}>
+          <PressableDim onPress={onClose} hitSlop={10} accessibilityLabel="Close" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.muted, alignItems: "center", justifyContent: "center" }}>
             <Feather name="x" size={18} color={colors.foreground} />
-          </Pressable>
+          </PressableDim>
         </View>
         {page && !failed ? (
           <View style={{ flex: 1 }}>
@@ -85,9 +87,9 @@ function ViewerBody({ url, title, onClose }: { url: string; title: string; onClo
             <Text style={{ fontSize: 13, color: colors.mutedForeground, fontFamily: "Roboto_400Regular", textAlign: "center" }}>Check your connection and try again, or ask for a copy at the gate.</Text>
             {url && /^https:\/\//i.test(url) ? (
               // A form stored somewhere other than RM Roost's uploads: show it in the browser sheet.
-              <Pressable onPress={() => { const u = url; onClose(); void openInApp(u); }} style={{ marginTop: 8, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.primary }}>
+              <PressableScale onPress={() => { const u = url; onClose(); void openInApp(u); }} style={{ marginTop: 8, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.primary }}>
                 <Text style={{ color: "#fff", fontFamily: "Roboto_700Bold" }}>Open the document</Text>
-              </Pressable>
+              </PressableScale>
             ) : null}
           </View>
         )}

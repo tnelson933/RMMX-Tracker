@@ -1,4 +1,5 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { PressableScale } from "@/components/PressableScale";
 import { BrandButton, BrandSheet, SheetActions } from "@/components/BrandSheet";
 import { localDateString } from "@/lib/format";
 import { Feather } from "@expo/vector-icons";
@@ -147,7 +148,7 @@ export default function MaintenanceScreen() {
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        Alert.alert("Error", (d as any).error ?? "Could not generate schedule");
+        Alert.alert("Couldn't create schedule", (d as any).error ?? "Try again in a moment.");
         return;
       }
       const data: MaintenanceItem[] = await res.json();
@@ -155,7 +156,7 @@ export default function MaintenanceScreen() {
       await load();
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
-      Alert.alert("Error", NETWORK_ERROR_MESSAGE);
+      Alert.alert("Couldn't create schedule", NETWORK_ERROR_MESSAGE);
     } finally {
       setGenerating(false);
     }
@@ -210,7 +211,7 @@ export default function MaintenanceScreen() {
 
   async function handleDelete(item: MaintenanceItem) {
     Alert.alert(
-      "Remove Item",
+      "Remove item?",
       `Remove "${item.itemName}" from your schedule?`,
       [
         { text: "Cancel", style: "cancel" },
@@ -333,9 +334,9 @@ export default function MaintenanceScreen() {
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
       <View style={s.header}>
-        <Pressable style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
+        <PressableScale style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
           <Feather name="arrow-left" size={18} color={colors.foreground} />
-        </Pressable>
+        </PressableScale>
         <View style={s.headerCenter}>
           <Text style={s.headerTitle}>Maintenance</Text>
           {bikeStr ? (
@@ -345,14 +346,14 @@ export default function MaintenanceScreen() {
           )}
         </View>
         <View style={s.headerActions}>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Service history"
             style={s.historyBtn}
             onPress={() => router.push(`/maintenance/history/${riderId}` as any)}
           >
             <Feather name="clock" size={18} color={colors.foreground} />
-          </Pressable>
+          </PressableScale>
           <Pressable
             style={({ pressed }) => [s.genBtn, { opacity: generating || !bikeStr ? 0.5 : pressed ? 0.85 : 1 }]}
             onPress={handleGenerate}
@@ -378,7 +379,7 @@ export default function MaintenanceScreen() {
           <ActivityIndicator color={colors.primaryText} />
         </View>
       ) : (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           style={s.scroll}
           contentContainerStyle={s.content}
           showsVerticalScrollIndicator={false}
@@ -482,31 +483,31 @@ export default function MaintenanceScreen() {
                   {item.notes && <Text style={s.itemNotes}>{item.notes}</Text>}
 
                   <View style={s.itemActions}>
-                    <Pressable
+                    <PressableScale
                       style={[s.logBtn, loggingKey === item.itemKey && { opacity: 0.6 }]}
                       onPress={() => openLogSheet(item)}
                       disabled={loggingKey !== null}
                     >
                       <Feather name="check" size={13} color="#fff" />
                       <Text style={s.logBtnText}>Log Service Today</Text>
-                    </Pressable>
+                    </PressableScale>
 
-                    <Pressable
+                    <PressableScale
                       style={s.shopBtn}
                       onPress={() => handleShop(item)}
                     >
                       <Feather name="shopping-bag" size={13} color={colors.foreground} />
                       <Text style={s.shopBtnText}>Shop</Text>
-                    </Pressable>
+                    </PressableScale>
 
-                    <Pressable
+                    <PressableScale
                       style={s.deleteBtn}
                       accessibilityRole="button"
                       accessibilityLabel={`Remove ${item.itemName}`}
                       onPress={() => handleDelete(item)}
                     >
-                      <Feather name="trash-2" size={15} color="#DC2626" />
-                    </Pressable>
+                      <Feather name="trash-2" size={15} color={colors.destructive} />
+                    </PressableScale>
                   </View>
                 </View>
               </View>

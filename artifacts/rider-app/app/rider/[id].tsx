@@ -1,4 +1,7 @@
 import { useBottomSpace } from "@/hooks/useBottomSpace";
+import { birthDateProblem } from "@/lib/clock";
+import { PressableScale } from "@/components/PressableScale";
+import { PressableDim } from "@/components/PressableDim";
 import { BrandSheet } from "@/components/BrandSheet";
 import { Feather } from "@expo/vector-icons";
 import { RacerProfileSettings } from "@/components/RacerProfileSettings";
@@ -14,7 +17,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -191,7 +193,7 @@ function StatePickerField({
     <>
       <Text style={s.fieldLabel}>{label}</Text>
       {isEdit ? (
-        <Pressable
+        <PressableDim
           onPress={() => { setQuery(""); setOpen(true); }}
           style={[
             s.fieldInput,
@@ -201,7 +203,7 @@ function StatePickerField({
           <Text style={{ color: selected ? colors.foreground : colors.mutedForeground, fontSize: 14 }}>
             {selected ? `${selected.code} — ${selected.name}` : "Select state…"}
           </Text>
-        </Pressable>
+        </PressableDim>
       ) : value ? (
         <Text style={s.fieldValue}>{value}</Text>
       ) : (
@@ -222,7 +224,7 @@ function StatePickerField({
               keyExtractor={(item) => item.code}
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
-                <Pressable
+                <PressableDim
                   style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}
                   onPress={() => {
                     onChangeText?.(item.code);
@@ -235,7 +237,7 @@ function StatePickerField({
                   {(editValue ?? "").toUpperCase() === item.code && (
                     <Feather name="check" size={16} color={colors.primaryText} />
                   )}
-                </Pressable>
+                </PressableDim>
               )}
             />
       </BrandSheet>
@@ -366,7 +368,7 @@ export default function RiderDetailScreen() {
       const res = await riderFetch(`/api/rider/profiles/${riderId}`);
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error((data as any).error ?? `Error ${res.status}`);
+        throw new Error((data as any).error ?? `Couldn't load this rider (error ${res.status}).`);
       }
       const data: RiderFull = await res.json();
       setRider(data);
@@ -419,6 +421,8 @@ export default function RiderDetailScreen() {
       setSaveError("First and last name are required");
       return;
     }
+    const dobProblem = birthDateProblem(form.dateOfBirth);
+    if (dobProblem) { setSaveError(dobProblem); return; }
     setSaving(true);
     setSaveError(null);
     try {
@@ -445,7 +449,7 @@ export default function RiderDetailScreen() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error((data as any).error ?? `Error ${res.status}`);
+        throw new Error((data as any).error ?? `Couldn't save your changes (error ${res.status}). Try again.`);
       }
       const updated: RiderFull = await res.json();
       // Servers before this release left isMinor out of this reply: keep what we had.
@@ -806,9 +810,9 @@ export default function RiderDetailScreen() {
     return (
       <View style={[s.root, { paddingTop: insets.top }]}>
         <View style={s.header}>
-          <Pressable style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
+          <PressableScale style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
             <Feather name="arrow-left" size={18} color={colors.foreground} />
-          </Pressable>
+          </PressableScale>
           <Text style={s.headerTitle}>Rider Profile</Text>
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
@@ -822,21 +826,21 @@ export default function RiderDetailScreen() {
     return (
       <View style={[s.root, { paddingTop: insets.top }]}>
         <View style={s.header}>
-          <Pressable style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
+          <PressableScale style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
             <Feather name="arrow-left" size={18} color={colors.foreground} />
-          </Pressable>
+          </PressableScale>
           <Text style={s.headerTitle}>Rider Profile</Text>
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
           <Text style={{ color: colors.mutedForeground, textAlign: "center" }}>
             {loadError ?? "Could not load profile."}
           </Text>
-          <Pressable
+          <PressableScale
             style={[s.editBtn, { marginTop: 16 }]}
             onPress={loadRider}
           >
             <Text style={s.editBtnText}>Retry</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
     );
@@ -850,30 +854,30 @@ export default function RiderDetailScreen() {
     <View style={[s.root, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={s.header}>
-        <Pressable style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
+        <PressableScale style={s.backBtn} onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back">
           <Feather name="arrow-left" size={18} color={colors.foreground} />
-        </Pressable>
+        </PressableScale>
         <Text style={s.headerTitle} numberOfLines={1}>
           {rider.firstName} {rider.lastName}
         </Text>
         {editing ? (
           <View style={s.headerBtnRow}>
-            <Pressable style={s.cancelBtn} onPress={cancelEdit} disabled={saving}>
+            <PressableScale style={s.cancelBtn} onPress={cancelEdit} disabled={saving}>
               <Text style={s.cancelBtnText}>Cancel</Text>
-            </Pressable>
-            <Pressable style={s.saveBtn} onPress={saveProfile} disabled={saving}>
+            </PressableScale>
+            <PressableScale style={s.saveBtn} onPress={saveProfile} disabled={saving}>
               {saving ? (
                 <ActivityIndicator color="#fff" size="small" style={{ width: 50 }} />
               ) : (
                 <Text style={s.saveBtnText}>Save</Text>
               )}
-            </Pressable>
+            </PressableScale>
           </View>
         ) : (
-          <Pressable style={s.editBtn} onPress={startEdit}>
+          <PressableScale style={s.editBtn} onPress={startEdit}>
             <Feather name="edit-2" size={13} color={colors.foreground} />
             <Text style={s.editBtnText}>Edit</Text>
-          </Pressable>
+          </PressableScale>
         )}
       </View>
 
@@ -1133,7 +1137,7 @@ export default function RiderDetailScreen() {
                   {BIKE_BRANDS.map((brand) => {
                     const selected = form.bikeManufacturer === brand.name;
                     return (
-                      <Pressable
+                      <PressableScale
                         key={brand.name}
                         style={[
                           s.brandBtn,
@@ -1154,7 +1158,7 @@ export default function RiderDetailScreen() {
                         >
                           {brand.name}
                         </Text>
-                      </Pressable>
+                      </PressableScale>
                     );
                   })}
                 </View>

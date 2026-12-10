@@ -6,6 +6,7 @@
  * Server: artifacts/api-server/src/routes/content-safety.ts.
  */
 import { Feather } from "@expo/vector-icons";
+import { PressableScale } from "@/components/PressableScale";
 import React, { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -154,10 +155,10 @@ export function ReportBlockSheet({ visible, onClose, riderId, riderName, kinds, 
           {REPORT_REASONS.map(r => {
             const on = reason === r;
             return (
-              <Pressable key={r} onPress={() => { setReason(r); setError(null); }} accessibilityRole="radio" accessibilityState={{ selected: on }}
+              <PressableScale key={r} onPress={() => { setReason(r); setError(null); }} accessibilityRole="radio" accessibilityState={{ selected: on }}
                 style={[s.chip, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : "transparent" }]}>
                 <Text style={[s.chipText, { color: on ? "#FFFFFF" : colors.foreground }]}>{r}</Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </View>

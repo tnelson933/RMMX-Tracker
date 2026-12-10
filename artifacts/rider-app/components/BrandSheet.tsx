@@ -6,6 +6,8 @@
  * on, it fades instead of sliding.
  */
 import { Feather } from "@expo/vector-icons";
+import { PressableDim } from "@/components/PressableDim";
+import { BlurView } from "expo-blur";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View,
@@ -81,7 +83,10 @@ export function BrandSheet({ visible, onClose, title, subtitle, children, dismis
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={requestClose}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1, justifyContent: "flex-end" }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.55)" }, backdropStyle]}>
+          {/* Stage the focus: dim the screen behind, and on iOS blur it too (Android's blur is
+              costly on older phones, so it keeps the plain dim). */}
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === "ios" ? "rgba(0,0,0,0.4)" : "rgba(0,0,0,0.55)" }, backdropStyle]}>
+            {Platform.OS === "ios" && <BlurView intensity={18} tint="dark" style={StyleSheet.absoluteFill} />}
             <Pressable style={{ flex: 1 }} onPress={requestClose} accessibilityRole="button" accessibilityLabel="Close" />
           </Animated.View>
           <Animated.View
@@ -102,10 +107,10 @@ export function BrandSheet({ visible, onClose, title, subtitle, children, dismis
                     {subtitle ? <Text style={{ fontSize: 14, color: colors.mutedForeground, fontFamily: fonts.regular }}>{subtitle}</Text> : null}
                   </View>
                   {dismissable && (
-                    <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close"
+                    <PressableDim onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close"
                       style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
                       <Feather name="x" size={18} color={colors.foreground} />
-                    </Pressable>
+                    </PressableDim>
                   )}
                 </View>
               </View>

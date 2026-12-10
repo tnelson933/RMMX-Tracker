@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { PressableScale } from "@/components/PressableScale";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
@@ -27,6 +28,8 @@ export default function RiderLiveScreen() {
   const insets = useSafeAreaInsets();
   const [status, setStatus] = useState<RiderLiveStatus | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => { setError(""); setStatus(null); setAttempt(a => a + 1); };
   const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
@@ -43,7 +46,7 @@ export default function RiderLiveScreen() {
       }
     })();
     return () => { cancelled = true; };
-  }, [riderId, riderFetch]);
+  }, [riderId, riderFetch, attempt]);
 
   const message = error
     || (status && !status.canWatch ? "This live video isn't available to you. Private profiles share live video with their own family only." : "")
@@ -61,14 +64,21 @@ export default function RiderLiveScreen() {
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
           allowsFullscreenVideo
+          onError={() => setError("Couldn't play this live video.")}
+          onHttpError={() => setError("Couldn't play this live video.")}
         />
       ) : (
         <View style={s.center}>
           {message ? <Text style={s.message}>{message}</Text> : <ActivityIndicator color="#fff" />}
+          {error ? (
+            <PressableScale onPress={retry} style={s.button}>
+              <Text style={s.buttonText}>Try again</Text>
+            </PressableScale>
+          ) : null}
           {status && !status.live && !error ? (
-            <Pressable onPress={() => router.replace(`/racer/${riderId}` as any)} style={s.button}>
+            <PressableScale onPress={() => router.replace(`/racer/${riderId}` as any)} style={s.button}>
               <Text style={s.buttonText}>See {status.name.split(" ")[0] || "their"} profile</Text>
-            </Pressable>
+            </PressableScale>
           ) : null}
         </View>
       )}

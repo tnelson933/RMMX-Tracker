@@ -1,3 +1,4 @@
+import { PressableScale } from "@/components/PressableScale";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -35,19 +36,24 @@ export default function LiveNowScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         {loading && events.length === 0 ? (
-          <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
+          <ActivityIndicator style={{ marginTop: 40 }} color={colors.primaryText} />
         ) : events.length === 0 ? (
           <View style={s.empty}>
             <Feather name="video-off" size={36} color={colors.mutedForeground} />
-            <Text style={s.emptyTitle}>Nothing streaming right now</Text>
+            <Text style={s.emptyTitle}>{error ? "Couldn't load live video" : "Nothing streaming right now"}</Text>
             <Text style={s.muted}>
               {error ?? "When a track goes live, it shows up here. This list checks again every 30 seconds."}
             </Text>
+            {error ? (
+              <PressableScale onPress={onRefresh} style={{ marginTop: 6, backgroundColor: colors.primary, borderRadius: 999, paddingHorizontal: 22, paddingVertical: 11 }}>
+                <Text style={{ color: "#fff", fontSize: 15, fontFamily: "Roboto_700Bold" }}>Try again</Text>
+              </PressableScale>
+            ) : null}
           </View>
         ) : (
           events.map(e => <LiveCard key={e.eventId} event={e} colors={colors} onPress={() => router.push(`/live/${e.eventId}` as any)} />)
         )}
-        {!!error && events.length > 0 && <Text style={[s.muted, { color: "#DC2626" }]}>{error}</Text>}
+        {!!error && events.length > 0 && <Text style={[s.muted, { color: colors.destructive }]}>{error}</Text>}
       </ScrollView>
     </View>
   );
