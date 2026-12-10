@@ -1,4 +1,4 @@
-import { rejectIfThrottled, recordFailedLogin, clearFailedLogins } from "../lib/loginThrottle";
+import { rejectIfThrottled, clearFailedLogins } from "../lib/loginThrottle";
 import { clientAddress } from "../lib/clientAddress";
 import { endUserSessions, regenerateSession, secretForms, storedSecret } from "../lib/accountSecurity";
 import { mirrorInfo } from "./admin-mirror";
@@ -7,12 +7,15 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { usersTable, passwordSetupTokensTable, clubsTable } from "@workspace/db";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { sendSetupEmail } from "../lib/email";
 import { resetEmailSendsByAddress, resetEmailSendsByEmail, waitText } from "../lib/emailVerification";
 import { getAppUrl } from "../lib/appUrl";
 
 const router = Router();
+
+// Compared when the email has no account, so that answer takes as long as a wrong password.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync("not-a-real-password", 12);
 
 const ORGANIZER_LOGIN_FAILED =
   "That email and password don't match an organizer account. Check the spelling and that Caps Lock is off, or use \"Forgot your password?\" below. Riders sign in with Rider Login.";
@@ -29,9 +32,10 @@ router.post("/auth/login", async (req, res) => {
   const user = users[0];
 
   if (!user) {
-    recordFailedLogin(req, "organizer", email);
-    // Same answer as a wrong password, so the login can't be used to find out
-    // who has an organizer or rider account (audit S-17).
+    // Same answer as a wrong password, and as slow (the password is still
+    // checked), so the login can't be used to find out who has an organizer or
+    // rider account (audit S-17).
+    await bcrypt.compare(String(password), DUMMY_PASSWORD_HASH);
     return res.status(401).json({ error: ORGANIZER_LOGIN_FAILED });
   }
 
@@ -43,7 +47,6 @@ router.post("/auth/login", async (req, res) => {
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) {
-    recordFailedLogin(req, "organizer", email);
     return res.status(401).json({
       error: ORGANIZER_LOGIN_FAILED,
     });
@@ -60,7 +63,7 @@ router.post("/auth/login", async (req, res) => {
     }
   }
 
-  clearFailedLogins("organizer", email);
+  clearFailedLogins(req, "organizer", email);
   // New session id on sign-in (no session fixation); a rider sign-in in the same
   // browser carries over.
   const riderAccountId = (req.session as any).riderAccountId;
@@ -193,7 +196,19 @@ router.post("/auth/complete-setup", async (req, res) => {
   const hash = await bcrypt.hash(String(password), 12);
   const now = new Date();
 
-  await db.transaction(async (tx) => {
+  // Claim the link first, in the same statement that checks it is unused, so a
+  // link sent twice at once (or replayed) sets the password only once.
+  const claimed = await db.transaction(async (tx) => {
+    const [spent] = await tx
+      .update(passwordSetupTokensTable)
+      .set({ usedAt: now })
+      .where(and(
+        eq(passwordSetupTokensTable.id, record.id),
+        isNull(passwordSetupTokensTable.usedAt),
+        gt(passwordSetupTokensTable.expiresAt, now),
+      ))
+      .returning({ id: passwordSetupTokensTable.id });
+    if (!spent) return false;
     await tx
       .update(usersTable)
       .set({ passwordHash: hash })
@@ -205,7 +220,11 @@ router.post("/auth/complete-setup", async (req, res) => {
       .where(and(eq(passwordSetupTokensTable.userId, record.userId), isNull(passwordSetupTokensTable.usedAt)));
     // A new password ends the offline sync code too; Offline Mode issues a new one.
     await tx.update(usersTable).set({ offlineSyncToken: null }).where(eq(usersTable.id, record.userId));
+    return true;
   });
+  if (!claimed) {
+    return res.status(400).json({ error: "This link is invalid or has already been used." });
+  }
   // Whoever knew the old password is signed out everywhere (audit S-11).
   await endUserSessions(record.userId);
 
