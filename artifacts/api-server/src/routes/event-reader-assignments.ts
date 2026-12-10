@@ -1,8 +1,9 @@
 import { Router, type Response } from "express";
 import { db } from "@workspace/db";
 import { eventReaderAssignmentsTable, eventsTable, readersTable, usersTable, motosTable, enduroTimeChecksTable } from "@workspace/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, isNull } from "drizzle-orm";
 import { copyTrackCourseToEvent } from "../lib/trackCourse";
+import { armEventReaders, disarmEventReaders, eventReaderStatuses } from "../lib/enduroReaders";
 
 const router = Router();
 
@@ -132,6 +133,55 @@ router.post("/events/:eventId/course/reset", async (req, res) => {
   await copyTrackCourseToEvent(eventId, { force: true });
   const rows = await db.select().from(eventReaderAssignmentsTable).where(eq(eventReaderAssignmentsTable.eventId, eventId));
   return res.json(rows);
+});
+
+// ── Enduro "Activate readers" (lib/enduroReaders.ts) ─────────────────────────
+// Every reader on the event turns on at once and stays on until Deactivate.
+
+async function raceReadersReply(eventId: number) {
+  const [ev] = await db
+    .select({ clubId: eventsTable.clubId, readersActiveAt: eventsTable.readersActiveAt })
+    .from(eventsTable)
+    .where(eq(eventsTable.id, eventId));
+  const active = !!ev?.readersActiveAt;
+  return {
+    active,
+    activatedAt: ev?.readersActiveAt?.toISOString() ?? null,
+    readers: ev ? await eventReaderStatuses(eventId, ev.clubId, active) : [],
+  };
+}
+
+// GET /events/:eventId/race-readers — on/off, and each reader's place and state
+router.get("/events/:eventId/race-readers", async (req, res) => {
+  const eventId = Number(req.params.eventId);
+  if (!eventId) return res.status(400).json({ error: "This link looks broken. Go back and open it again from the list." });
+  if (!(await authEvent(req, res, eventId))) return;
+  return res.json(await raceReadersReply(eventId));
+});
+
+// POST /events/:eventId/race-readers/activate
+router.post("/events/:eventId/race-readers/activate", async (req, res) => {
+  const eventId = Number(req.params.eventId);
+  if (!eventId) return res.status(400).json({ error: "This link looks broken. Go back and open it again from the list." });
+  if (!(await authEvent(req, res, eventId))) return;
+  const [ev] = await db.select({ raceStyle: eventsTable.raceStyle, status: eventsTable.status }).from(eventsTable).where(eq(eventsTable.id, eventId));
+  if (ev?.raceStyle !== "enduro") return res.status(409).json({ error: "Activate readers is for enduro events. Other races start and stop the readers with each race." });
+  if (ev.status !== "race_day") return res.status(409).json({ error: "Set the event to Race Day first, then activate the readers." });
+  const assigned = await db.select({ id: eventReaderAssignmentsTable.id }).from(eventReaderAssignmentsTable).where(eq(eventReaderAssignmentsTable.eventId, eventId)).limit(1);
+  if (assigned.length === 0) return res.status(409).json({ error: "No readers are placed on this event yet. Put them on the tests and time checks on Course Map first." });
+  await db.update(eventsTable).set({ readersActiveAt: new Date() }).where(and(eq(eventsTable.id, eventId), isNull(eventsTable.readersActiveAt)));
+  await armEventReaders(eventId);
+  return res.json(await raceReadersReply(eventId));
+});
+
+// POST /events/:eventId/race-readers/deactivate
+router.post("/events/:eventId/race-readers/deactivate", async (req, res) => {
+  const eventId = Number(req.params.eventId);
+  if (!eventId) return res.status(400).json({ error: "This link looks broken. Go back and open it again from the list." });
+  if (!(await authEvent(req, res, eventId))) return;
+  await db.update(eventsTable).set({ readersActiveAt: null }).where(eq(eventsTable.id, eventId));
+  await disarmEventReaders(eventId);
+  return res.json(await raceReadersReply(eventId));
 });
 
 export default router;

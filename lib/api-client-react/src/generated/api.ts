@@ -104,6 +104,7 @@ import type {
   QuickCheckinEvent,
   QuickCheckinInput,
   RaceDaySummary,
+  RaceReaders,
   RaceResult,
   Reader,
   ReaderActiveCrossing200,
@@ -5348,6 +5349,223 @@ export const useSetEventReaderAssignments = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getSetEventReaderAssignmentsMutationOptions(options));
+    }
+
+export const getGetRaceReadersUrl = (eventId: number,) => {
+
+
+
+
+  return `/api/events/${eventId}/race-readers`
+}
+
+/**
+ * @summary Enduro Activate readers - whether the event's readers are on, and each reader's place and state
+ */
+export const getRaceReaders = async (eventId: number, options?: RequestInit): Promise<RaceReaders> => {
+
+  return customFetch<RaceReaders>(getGetRaceReadersUrl(eventId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRaceReadersQueryKey = (eventId: number,) => {
+    return [
+    `/api/events/${eventId}/race-readers`
+    ] as const;
+    }
+
+
+export const getGetRaceReadersQueryOptions = <TData = Awaited<ReturnType<typeof getRaceReaders>>, TError = ErrorType<unknown>>(eventId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRaceReaders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRaceReadersQueryKey(eventId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRaceReaders>>> = ({ signal }) => getRaceReaders(eventId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRaceReaders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRaceReadersQueryResult = NonNullable<Awaited<ReturnType<typeof getRaceReaders>>>
+export type GetRaceReadersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Enduro Activate readers - whether the event's readers are on, and each reader's place and state
+ */
+
+export function useGetRaceReaders<TData = Awaited<ReturnType<typeof getRaceReaders>>, TError = ErrorType<unknown>>(
+ eventId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRaceReaders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRaceReadersQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getActivateRaceReadersUrl = (eventId: number,) => {
+
+
+
+
+  return `/api/events/${eventId}/race-readers/activate`
+}
+
+/**
+ * @summary Turn every reader on this enduro event on until it is deactivated
+ */
+export const activateRaceReaders = async (eventId: number, options?: RequestInit): Promise<RaceReaders> => {
+
+  return customFetch<RaceReaders>(getActivateRaceReadersUrl(eventId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getActivateRaceReadersMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateRaceReaders>>, TError,{eventId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activateRaceReaders>>, TError,{eventId: number}, TContext> => {
+
+const mutationKey = ['activateRaceReaders'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activateRaceReaders>>, {eventId: number}> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  activateRaceReaders(eventId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivateRaceReadersMutationResult = NonNullable<Awaited<ReturnType<typeof activateRaceReaders>>>
+
+    export type ActivateRaceReadersMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Turn every reader on this enduro event on until it is deactivated
+ */
+export const useActivateRaceReaders = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateRaceReaders>>, TError,{eventId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof activateRaceReaders>>,
+        TError,
+        {eventId: number},
+        TContext
+      > => {
+      return useMutation(getActivateRaceReadersMutationOptions(options));
+    }
+
+export const getDeactivateRaceReadersUrl = (eventId: number,) => {
+
+
+
+
+  return `/api/events/${eventId}/race-readers/deactivate`
+}
+
+/**
+ * @summary Turn this enduro event's readers off
+ */
+export const deactivateRaceReaders = async (eventId: number, options?: RequestInit): Promise<RaceReaders> => {
+
+  return customFetch<RaceReaders>(getDeactivateRaceReadersUrl(eventId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getDeactivateRaceReadersMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateRaceReaders>>, TError,{eventId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deactivateRaceReaders>>, TError,{eventId: number}, TContext> => {
+
+const mutationKey = ['deactivateRaceReaders'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deactivateRaceReaders>>, {eventId: number}> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  deactivateRaceReaders(eventId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeactivateRaceReadersMutationResult = NonNullable<Awaited<ReturnType<typeof deactivateRaceReaders>>>
+
+    export type DeactivateRaceReadersMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Turn this enduro event's readers off
+ */
+export const useDeactivateRaceReaders = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateRaceReaders>>, TError,{eventId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deactivateRaceReaders>>,
+        TError,
+        {eventId: number},
+        TContext
+      > => {
+      return useMutation(getDeactivateRaceReadersMutationOptions(options));
     }
 
 export const getLinkStaggerUrl = (eventId: number,) => {

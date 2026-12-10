@@ -864,6 +864,8 @@ export function initDb() {
     ["events", "quick_checkin_notified_at  TEXT"],
     ["events", "stats_emails_sent_at       TEXT"],
     ["events", "finalize_reminder_sent_at  TEXT"],
+    // Enduro "Activate readers" (cloud migration 0057): when it was pressed, null = off.
+    ["events", "readers_active_at          TEXT"],
     // Outcome of the last rental return reminder (sent by the cloud).
     ["registrations", "rental_reminder_status TEXT"],
     ["registrations", "rental_reminder_at     TEXT"],

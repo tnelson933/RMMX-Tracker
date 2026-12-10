@@ -509,6 +509,13 @@ router.patch("/events/:eventId", async (req, res) => {
     await db.update(eventsTable).set({ status: nextStatus }).where(eq(eventsTable.id, id));
     event.status = nextStatus;
   }
+  // Off Race Day: an enduro's activated readers go off with it.
+  if (event.status !== "race_day" && event.readersActiveAt) {
+    await db.update(eventsTable).set({ readersActiveAt: null }).where(eq(eventsTable.id, id));
+    event.readersActiveAt = null;
+    const { disarmEventReaders } = await import("../lib/enduroReaders");
+    await disarmEventReaders(id);
+  }
 
   // A different Scoring Format: the races already finished are scored again
   // with it (in the background), so stored points match the table now shown.

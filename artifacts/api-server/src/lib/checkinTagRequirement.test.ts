@@ -1,7 +1,7 @@
 /**
  * "Require transponder (or RFID tag #) for check-in" and the event timing
  * technology default. Pure rules first, then the real check-in and events
- * routers against a real Postgres (needs DATABASE_URL; only ids 993000-993999
+ * routers against a real Postgres (needs DATABASE_URL; only ids 998000-998999
  * are used and cleaned up).
  */
 import test, { after } from "node:test";
@@ -65,8 +65,8 @@ test("registration asks for a transponder only on RM TrackR-only events", () => 
 });
 
 // ── Routes against the local database ──────────────────────────────────────────
-const BASE = 993000;
-const TOP = 993999;
+const BASE = 998000;
+const TOP = 998999;
 const CLUB = BASE + 1;
 const OTHER_CLUB = BASE + 2;
 const EMPTY_CLUB = BASE + 3;
@@ -150,7 +150,7 @@ test("RFID event: a sticker number sent with the check-in counts; a transponder 
   const refused = await call("POST", `/events/${eventId}/checkins`, { riderId });
   assert.equal(refused.status, 409);
   assert.equal(refused.json.missing, "rfid");
-  const ok = await call("POST", `/events/${eventId}/checkins`, { riderId, rfidNumber: "E200-993011" });
+  const ok = await call("POST", `/events/${eventId}/checkins`, { riderId, rfidNumber: "E200-998011" });
   assert.equal(ok.status, 200);
 });
 
@@ -158,7 +158,7 @@ test("both technologies: a number on the rider's account is enough; setting off 
   const eventId = BASE + 12;
   const riderId = await eventWithRider("both", true, eventId);
   assert.equal((await call("POST", `/events/${eventId}/checkins`, { riderId })).json.missing, "either");
-  await pool.query("INSERT INTO rider_transponders (rider_id, transponder_number, kind) VALUES ($1, 'e200-993012', 'rfid')", [riderId]);
+  await pool.query("INSERT INTO rider_transponders (rider_id, transponder_number, kind) VALUES ($1, 'e200-998012', 'rfid')", [riderId]);
   assert.equal((await call("POST", `/events/${eventId}/checkins`, { riderId })).status, 200);
 
   const offId = BASE + 13;

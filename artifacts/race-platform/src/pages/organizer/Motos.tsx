@@ -38,6 +38,7 @@ import { useToast } from "@/hooks/use-toast";
 import { LiveBroadcast } from "./LiveBroadcast";
 import { MotoResultsReview } from "@/components/organizer/MotoResults";
 import { ActiveTransponderConnectionStatus } from "@/components/organizer/ActiveTransponderConnectionStatus";
+import { EnduroReaders } from "@/components/organizer/EnduroReaders";
 import { format } from "date-fns";
 import {
   consumeSnapshotFallback,
@@ -2863,6 +2864,9 @@ export default function Motos() {
           </Dialog>
         </div>
       </div>
+
+      {/* Enduro: every reader on at once for the whole event (no start/stop per test). */}
+      {isEnduro && <EnduroReaders eventId={eventId} eventStatus={(event as any)?.status} />}
 
       {/* Per-moto regenerate lineup dialog */}
       <Dialog open={perMotoDialog.open} onOpenChange={(open) => {

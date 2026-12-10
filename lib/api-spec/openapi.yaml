@@ -1655,6 +1655,69 @@ paths:
                 items:
                   $ref: "#/components/schemas/EventReaderAssignment"
 
+  /events/{eventId}/race-readers:
+    get:
+      operationId: getRaceReaders
+      tags: [reader-assignments]
+      summary: Enduro Activate readers - whether the event's readers are on, and each reader's place and state
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Readers on this event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RaceReaders"
+
+  /events/{eventId}/race-readers/activate:
+    post:
+      operationId: activateRaceReaders
+      tags: [reader-assignments]
+      summary: Turn every reader on this enduro event on until it is deactivated
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Readers on this event, now active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RaceReaders"
+        "409":
+          description: Not an enduro on Race Day, or no readers placed on the event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /events/{eventId}/race-readers/deactivate:
+    post:
+      operationId: deactivateRaceReaders
+      tags: [reader-assignments]
+      summary: Turn this enduro event's readers off
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Readers on this event, now off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RaceReaders"
+
   /events/{eventId}/stagger:
     post:
       operationId: linkStagger
@@ -6414,6 +6477,49 @@ components:
         riderName:
           type: ["string", "null"]
 
+    RaceReaders:
+      type: object
+      required: [active, activatedAt, readers]
+      properties:
+        active:
+          type: boolean
+          description: True while the organizer has the event's readers on (Activate readers)
+        activatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        readers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RaceReader"
+    RaceReader:
+      type: object
+      required: [readerId, name, kind, places, state, detail, lastReadAt, readCount]
+      properties:
+        readerId:
+          type: integer
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [rfid, rm_trackr]
+        places:
+          type: array
+          description: Where the reader sits on the event, e.g. "Test 1 start" or "Time check 2"
+          items:
+            type: string
+        state:
+          type: string
+          enum: [reading, connected, offline, hand_scanner]
+        detail:
+          type: string
+          nullable: true
+        lastReadAt:
+          type: string
+          nullable: true
+        readCount:
+          type: integer
+          nullable: true
     EventReaderAssignment:
       type: object
       required: [id, eventId, readerId, role]

@@ -15,6 +15,7 @@ import {
 } from "@workspace/race-day-engine/lineups";
 import { sendPushNotifications } from "../../lib/push";
 import { sendConnectorCommand } from "../../lib/connectorRelay";
+import { armEventReaders } from "../../lib/enduroReaders";
 import { accountIdsForRiders } from "../../lib/riderAccess";
 import { alertFollowersUpNext } from "../../lib/raceStartAlerts";
 import { queueRaceGasCredits } from "../../lib/raceGasCredits";
@@ -28,10 +29,16 @@ export async function notifyConnectors(
   action: "start_moto" | "stop_moto",
 ): Promise<void> {
   const [event] = await db
-    .select({ clubId: eventsTable.clubId })
+    .select({ clubId: eventsTable.clubId, readersActiveAt: eventsTable.readersActiveAt })
     .from(eventsTable)
     .where(eq(eventsTable.id, moto.eventId));
   if (!event) return;
+  // An enduro with Activate readers on: finishing a test must not turn the
+  // readers off. Send them back on instead (the stop would reach every reader).
+  if (action === "stop_moto" && event.readersActiveAt) {
+    await armEventReaders(moto.eventId);
+    return;
+  }
   sendConnectorCommand(event.clubId, {
     type: action,
     motoId: moto.id,
