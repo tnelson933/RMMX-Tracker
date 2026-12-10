@@ -42,6 +42,14 @@ async function cleanup() {
   await pool.query("DELETE FROM rider_accounts WHERE email LIKE $1", [`%${RIDER_DOMAIN}`]);
 }
 await cleanup();
+// The running app's session store (connect-pg-simple, createTableIfMissing) makes
+// this table at startup; password changes end other sessions in it. A fresh CI
+// database has never run the app, so make it the same way here.
+await pool.query(`CREATE TABLE IF NOT EXISTS "session" (
+  "sid" varchar NOT NULL COLLATE "default" PRIMARY KEY,
+  "sess" json NOT NULL,
+  "expire" timestamp(6) NOT NULL
+)`);
 
 const app = express();
 app.use(express.json());
