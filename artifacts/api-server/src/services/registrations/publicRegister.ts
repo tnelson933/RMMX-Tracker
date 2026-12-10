@@ -11,7 +11,7 @@ import { registrationsTable, ridersTable, checkinsTable, eventsTable, clubsTable
 import { eq, and, sql, ne, isNull, inArray, lt } from "drizzle-orm";
 import { getUncachableStripeClient } from "../../lib/payments/stripeClient";
 import { normalizeActiveTransponderIdentifier } from "../../lib/riderTimingIdentity";
-import { isRegistrationTransponderRequirementSatisfied } from "../../lib/registrationTransponderRequirement";
+import { isRegistrationTransponderRequirementSatisfied, requiresTransponderAtRegistration } from "../../lib/registrationTransponderRequirement";
 import { resolvePurchaseOptions } from "../../lib/purchaseOptions";
 import { includesRmTrackr } from "../../lib/rmTrackr";
 import { riderCardError } from "../../lib/stripeErrors";
@@ -171,7 +171,7 @@ export async function validatePublicRegistration(req: Request) {
       if (registryProblem) return refuse(422, { error: registryProblem });
     }
   }
-  if (teamGear && event.requireTransponder && teamGear.some(g => !g.trackrChoice)) {
+  if (teamGear && requiresTransponderAtRegistration(event) && teamGear.some(g => !g.trackrChoice)) {
     const missing = teamGear.findIndex(g => !g.trackrChoice);
     return refuse(400, { error: `Every rider needs a transponder for this event. Enter rider ${missing + 1}'s RM TrackR number, or choose to rent or buy one.` });
   }

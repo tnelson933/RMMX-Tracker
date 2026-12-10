@@ -1,4 +1,5 @@
 import { listTeamMembers, saveTeamTags, teamRegistrationId } from "../lib/group-teams";
+import { normalizeTimingTechnology } from "../lib/checkin-tag-requirement";
 import { trackrFieldProblem } from "../lib/trackr-registry";
 import { Router } from "express";
 import { normalizeActiveTransponderIdentifier, parseCashTendered } from "@workspace/api-zod";
@@ -530,7 +531,7 @@ router.get("/public/events/:eventId/register-info", (req, res) => {
     clubName: e.club_name ?? null,
     clubLogoUrl: e.club_logo_url ?? null,
     imageUrl: e.image_url ?? null,
-    timingTechnology: e.timing_technology ?? "rfid",
+    timingTechnology: normalizeTimingTechnology(e.timing_technology),
     transponderRentalEnabled: e.transponder_rental_enabled === 1,
     transponderRentalFee: money(e.transponder_rental_fee),
     purchaseOptions: parseJsonArr(e.purchase_options),
@@ -538,7 +539,9 @@ router.get("/public/events/:eventId/register-info", (req, res) => {
     requireClubId: e.require_club_id === 1,
     requireWaiver,
     requireLiabilityWaiver,
-    requireTransponder: e.require_transponder === 1,
+    // Asked at registration only on RM TrackR-only events (as on the cloud).
+    requireTransponder: e.require_transponder === 1 && normalizeTimingTechnology(e.timing_technology) === "active_transponder",
+    requireTimingNumberAtCheckin: e.require_transponder === 1,
     earlyBirdFee: money(e.early_bird_fee),
     earlyBirdEndsAt: e.early_bird_ends_at ?? null,
     classDetails,

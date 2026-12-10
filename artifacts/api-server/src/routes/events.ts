@@ -8,22 +8,27 @@ import { eventToday } from "@workspace/api-zod";
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { eventsTable, clubsTable, registrationsTable, raceResultsTable, motosTable, eventPublicationTable, discountCategoriesTable, checkinsTable, rfidAssignmentsTable, lapCrossingsTable, splitCrossingsTable, compCodesTable, enduroTimeChecksTable, enduroCheckpointArrivalsTable, eventReaderAssignmentsTable, liabilityWaiverSignaturesTable } from "@workspace/db";
-import { eq, and, sql, inArray, isNull, ne } from "drizzle-orm";
+import { eq, and, sql, inArray, isNull, ne, desc } from "drizzle-orm";
 import { normalizeEventPurchaseOptions } from "../lib/rmTrackr";
 import { clubBuiltInPrice, eventTrackrPrice } from "../lib/sellItems";
 import { normalizeState } from "../lib/normalizeState";
 import { quickCheckinRequirements } from "../lib/quickCheckinRequirements";
 import { missingWaiverSetup } from "../lib/waiverSettings";
 import { callerOwnsClub } from "../middleware/accessControl";
-import { eventTimingTags, eventsTimingTags } from "../lib/eventTimingTags";
+import { defaultTimingTechnology, eventTimingTags, eventsTimingTags, normalizeTimingTechnology } from "../lib/eventTimingTags";
 import { cardPaymentsBlocked } from "../lib/stripePayments";
 import { scoringFormatChanged } from "@workspace/race-day-engine/points";
 import { SCORING_STYLE_MISMATCH, eventMismatchesSeries, seriesIdsInMap, seriesOfEvent } from "../lib/seriesScoringMatch";
 import { getStaffClubId } from "../middleware/staffClub";
 
 const router = Router();
-const normalizeTimingTechnology = (value: unknown) =>
-  value === "mylaps" || value === "active_transponder" ? "active_transponder" : "rfid";
+/** A new event's timing technology: the club's most recent event's, else RM TrackR. */
+async function clubDefaultTimingTechnology(clubId: number) {
+  const [last] = await db.select({ timingTechnology: eventsTable.timingTechnology })
+    .from(eventsTable).where(eq(eventsTable.clubId, clubId))
+    .orderBy(desc(eventsTable.createdAt), desc(eventsTable.id)).limit(1);
+  return defaultTimingTechnology(last?.timingTechnology);
+}
 
 type EventRow = { id: number; date: string; endDate?: string | null; status: string; registrationOpen: string | null; registrationClose: string | null; state?: string | null; trackLat?: number | null; trackLng?: number | null };
 
@@ -220,7 +225,8 @@ router.post("/events", async (req, res) => {
     earlyBirdFee: earlyBirdFee ? String(earlyBirdFee) : null,
     earlyBirdEndsAt: earlyBirdEndsAt ? String(earlyBirdEndsAt).substring(0, 10) : null,
     maxRiders,
-    timingTechnology: normalizeTimingTechnology(timingTechnology),
+    // Not sent: what the club used last time (RM TrackR for its first event).
+    timingTechnology: timingTechnology == null || timingTechnology === "" ? await clubDefaultTimingTechnology(clubId) : normalizeTimingTechnology(timingTechnology),
     raceStyle: raceStyle || "motocross",
     transponderRentalEnabled: transponderRentalEnabled || false,
     transponderRentalFee: transponderRentalFee ? String(transponderRentalFee) : null,
@@ -556,6 +562,18 @@ router.delete("/events/:eventId", async (req, res) => {
     await tx.delete(eventsTable).where(eq(eventsTable.id, id));
   });
   return res.status(204).send();
+});
+
+// ── The timing technology a new event starts with ───────────────────────────────
+// The club's most recent event's choice, else RM TrackR (its first event).
+router.get("/clubs/:clubId/timing-technology-default", async (req, res) => {
+  const clubId = Number(req.params.clubId);
+  if (!Number.isInteger(clubId) || clubId <= 0) return res.status(400).json({ error: "Pick a club first." });
+  const staffCId = getStaffClubId(res);
+  if (staffCId !== null && clubId !== staffCId) {
+    return res.status(403).json({ error: "Your account doesn't have access to this. If it should, ask your club's owner to check your role on the Team page." });
+  }
+  return res.json({ timingTechnology: await clubDefaultTimingTechnology(clubId) });
 });
 
 // ── Completed events with unpublished results (>24h after race day) ────────────

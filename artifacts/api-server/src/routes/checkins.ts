@@ -8,6 +8,7 @@ import { paidAddonsByRegistration } from "../lib/addonPayments";
 import { addRiderTransponderIfFree, listTranspondersForRiders } from "../lib/riderTransponders";
 import { riderTiedToClub, RIDER_NOT_IN_CLUB_ERROR } from "../lib/clubRiderAccess";
 import { getStaffClubId } from "../middleware/staffClub";
+import { heldTagsForCheckin, missingCheckinTag, missingCheckinTagMessage } from "../lib/checkinTagRequirement";
 
 const router = Router();
 
@@ -221,6 +222,24 @@ router.post("/events/:eventId/checkins", async (req, res) => {
       rfidNumber: unchecked.rfidNumber,
       rfidLinked: unchecked.rfidLinked,
     });
+  }
+
+  // "Require transponder (or RFID tag #) for check-in": refuse until the rider
+  // has a number of the kind the event's timing technology uses. Already
+  // checked-in riders (a bib or tag edit) aren't held back.
+  if (!existing[0]?.checkedIn) {
+    const [evt] = await db.select({
+      requireTransponder: eventsTable.requireTransponder, timingTechnology: eventsTable.timingTechnology, groupRace: eventsTable.groupRace,
+    }).from(eventsTable).where(eq(eventsTable.id, eventId));
+    if (evt?.requireTransponder) {
+      const held = await heldTagsForCheckin(eventId, Number(riderId), { groupRace: evt.groupRace, extraNumber: rfidNumber ? String(rfidNumber) : null });
+      const missing = missingCheckinTag(evt, held);
+      if (missing) {
+        const [r] = await db.select({ firstName: ridersTable.firstName, lastName: ridersTable.lastName }).from(ridersTable).where(eq(ridersTable.id, Number(riderId)));
+        const name = evt.groupRace ? (regs[0]?.teamName ?? "") : `${r?.firstName ?? ""} ${r?.lastName ?? ""}`;
+        return res.status(409).json({ error: missingCheckinTagMessage(missing, name, !!evt.groupRace), code: "timing_number_required", missing });
+      }
+    }
   }
 
   let checkin;

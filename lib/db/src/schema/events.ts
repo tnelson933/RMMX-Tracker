@@ -50,7 +50,11 @@ export const eventsTable = pgTable("events", {
   contingencyBrands: jsonb("contingency_brands").$type<string[] | null>(),
   purchaseOptions: jsonb("purchase_options").$type<PurchaseOption[]>().notNull().default([]),
   imageUrl: text("image_url"),
-  timingTechnology: text("timing_technology").notNull().default("rfid"),
+  /**
+   * "active_transponder" (RM TrackR), "rfid" (RFID stickers) or "both": what
+   * check-in shows and asks for (deploy/migrations/0056-event-timing-technology.sql).
+   */
+  timingTechnology: text("timing_technology").notNull().default("active_transponder"),
   transponderRentalEnabled: boolean("transponder_rental_enabled").notNull().default(false),
   transponderRentalFee: numeric("transponder_rental_fee", { precision: 10, scale: 2 }),
   rfidStickerFee: numeric("rfid_sticker_fee", { precision: 10, scale: 2 }),
@@ -58,6 +62,7 @@ export const eventsTable = pgTable("events", {
   requireClubId: boolean("require_club_id").notNull().default(false),
   requireWaiver: boolean("require_waiver").notNull().default(false),
   requireLiabilityWaiver: boolean("require_liability_waiver").notNull().default(false),
+  /** "Require transponder (or RFID tag #) for check-in": of the kind timingTechnology uses. */
   requireTransponder: boolean("require_transponder").notNull().default(false),
   /** Group race: each registration is a team whose members take turns; every member's laps count toward the team. */
   groupRace: boolean("group_race").notNull().default(false),

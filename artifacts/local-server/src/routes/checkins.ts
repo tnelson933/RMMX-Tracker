@@ -6,6 +6,7 @@ import { markRiderFieldsDirty } from "../rider-profile-dirty";
 import { fulfillRmTrackr } from "../lib/rm-trackr";
 import { signedWaiverEmails } from "./waivers";
 import { addRiderTransponderIfFree, listTranspondersForRiders } from "../lib/rider-transponders";
+import { heldTagsForCheckin, missingCheckinTag, missingCheckinTagMessage } from "../lib/checkin-tag-requirement";
 
 const router = Router();
 
@@ -160,6 +161,28 @@ router.post("/events/:eventId/checkins", (req, res) => {
       "SELECT * FROM checkins WHERE event_id = ? AND rider_id = ? ORDER BY id ASC LIMIT 1",
     )
     .get(eventId, Number(riderId)) as Record<string, unknown> | undefined;
+
+  // "Require transponder (or RFID tag #) for check-in", as on the cloud: refuse
+  // until the rider has a number of the kind the event's technology uses.
+  if (!uncheck && !(existing && Number(existing.checked_in) === 1)) {
+    const evt = db.prepare("SELECT require_transponder, timing_technology, group_race FROM events WHERE id = ?")
+      .get(eventId) as { require_transponder: number; timing_technology: string | null; group_race: number } | undefined;
+    if (evt?.require_transponder === 1) {
+      const groupRace = evt.group_race === 1;
+      const held = heldTagsForCheckin(db, eventId, Number(riderId), { groupRace, extraNumber: rfidNumber ? String(rfidNumber) : null });
+      const missing = missingCheckinTag(true, evt.timing_technology, held);
+      if (missing) {
+        let name = "";
+        if (groupRace) {
+          name = (db.prepare("SELECT team_name FROM registrations WHERE event_id = ? AND rider_id = ? LIMIT 1").get(eventId, Number(riderId)) as { team_name: string | null } | undefined)?.team_name ?? "";
+        } else {
+          const r = db.prepare("SELECT first_name, last_name FROM riders WHERE id = ?").get(Number(riderId)) as { first_name: string; last_name: string } | undefined;
+          name = `${r?.first_name ?? ""} ${r?.last_name ?? ""}`;
+        }
+        return res.status(409).json({ error: missingCheckinTagMessage(missing, name, groupRace), code: "timing_number_required", missing });
+      }
+    }
+  }
 
   const now = new Date().toISOString();
   const finalBib =

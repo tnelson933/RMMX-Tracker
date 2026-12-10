@@ -26,7 +26,8 @@ import { zodResolver } from "@/lib/zodResolver";
 import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
 import { TransponderRequirementTip } from "@/components/organizer/TransponderRequirementTip";
-import { eventTimingTags, timingTagsLabel } from "@/components/organizer/timingTags";
+import { eventTimingTags, normalizeTimingTechnology, timingTagsLabel, TIMING_TECHNOLOGY_OPTIONS } from "@/components/organizer/timingTags";
+import { RequireTimingNumberCheckbox, TimingTechnologyPicker } from "@/components/organizer/TimingTechnologyFields";
 import { DEFAULT_QUICK_CHECKIN_REQUIREMENTS, QuickCheckinRequirementsDialog, quickCheckinRequirementsSummary, toQuickCheckinRequirements } from "@/components/organizer/QuickCheckinRequirements";
 import { responseErrorMessage } from "@/lib/friendlyErrors";
 
@@ -98,6 +99,7 @@ const createEventSchema = z.object({
   trackName: z.string().refine(s => s.trim().length > 0, "Track name is required"),
   trackAddress: z.string().refine(s => s.trim().length > 0, "Street address is required"),
   trackZip: z.string().refine(s => /^\d{5}(-\d{4})?$/.test(s.trim()), "Enter a 5-digit ZIP code"),
+  timingTechnology: z.enum(["active_transponder", "rfid", "both"]).default("active_transponder"),
   requireTransponder: z.boolean().default(false),
   groupRace: z.boolean().default(false),
   ridersPerGroup: z.coerce.number().int().min(2, "At least 2 riders per group").max(20, "At most 20 riders per group").optional().or(z.literal("")),
@@ -161,7 +163,7 @@ const CREATE_STEP_FIELDS: Record<CreateStepId, (keyof CreateEventValues)[]> = {
   registration: ["registrationOpen", "registrationClose", "requireAma", "requireClubId", "noDuplicateBibs", "requireWaiver", "requireLiabilityWaiver", "scoringTableId", "amaEventId"],
   classes: ["raceClasses"],
   fees: ["paymentEnabled", "entryFee", "earlyBirdEnabled", "earlyBirdFee", "earlyBirdEndsAt", "rfidStickerFee", "transponderRentalEnabled", "transponderRentalFee", "purchaseOptions"],
-  timing: ["requireTransponder", "quickCheckinEnabled", "quickCheckinRequirements"],
+  timing: ["timingTechnology", "requireTransponder", "quickCheckinEnabled", "quickCheckinRequirements"],
   review: [],
 };
 
@@ -432,6 +434,8 @@ export default function EventsList() {
       trackAddress: "",
       trackZip: "",
       raceClasses: [],
+      // RM TrackR first; replaced by the club's last choice once it loads.
+      timingTechnology: "active_transponder",
       clubId: sessionClubId ?? undefined,
       registrationOpen: "",
       registrationClose: "",
@@ -476,6 +480,24 @@ export default function EventsList() {
   const watchEarlyBirdEnabled = form.watch("earlyBirdEnabled");
   const watchTransponderRentalEnabled = form.watch("transponderRentalEnabled");
   const watchRequireTransponder = form.watch("requireTransponder");
+  const watchTimingTechnology = form.watch("timingTechnology");
+  // A new event starts with the technology of the club's most recent event (RM TrackR for its first).
+  const watchCreateClubId = form.watch("clubId");
+  const defaultTechClubId = isSuperAdmin ? watchCreateClubId : sessionClubId;
+  const { data: techDefault } = useQuery<{ timingTechnology: string }>({
+    queryKey: ["/api/clubs", defaultTechClubId, "timing-technology-default"],
+    enabled: isCreateOpen && !!defaultTechClubId,
+    queryFn: async () => {
+      const res = await fetch(`/api/clubs/${defaultTechClubId}/timing-technology-default`, { credentials: "include" });
+      if (!res.ok) throw new Error("Couldn't load the default timing technology");
+      return res.json();
+    },
+    staleTime: 0,
+  });
+  useEffect(() => {
+    if (!techDefault || form.getFieldState("timingTechnology").isDirty) return;
+    form.setValue("timingTechnology", normalizeTimingTechnology(techDefault.timingTechnology));
+  }, [techDefault, form, isCreateOpen]);
   const watchScoringTableId = form.watch("scoringTableId");
   const filteredSeriesList = clubSeriesList.filter(s =>
     !s.scoringTableId || !watchScoringTableId || s.scoringTableId === watchScoringTableId
@@ -631,6 +653,7 @@ export default function EventsList() {
       noDuplicateBibs: data.noDuplicateBibs,
       requireWaiver: data.requireWaiver,
       requireLiabilityWaiver: data.requireLiabilityWaiver,
+      timingTechnology: data.timingTechnology,
       requireTransponder: !!data.requireTransponder,
       groupRace: !!data.groupRace,
       ridersPerGroup: data.groupRace && data.ridersPerGroup ? Number(data.ridersPerGroup) : null,
@@ -907,7 +930,8 @@ export default function EventsList() {
       )],
     ];
     const timing: [string, ReactNode][] = [
-      ["Transponder number", v.requireTransponder ? "Required to register" : "Optional"],
+      ["Timing technology", TIMING_TECHNOLOGY_OPTIONS.find(o => o.value === v.timingTechnology)?.label ?? "RM TrackR transponders"],
+      ["Transponder (or RFID tag #) for check-in", v.requireTransponder ? "Required" : "Optional"],
       ["Group race", v.groupRace ? `Yes, ${v.ridersPerGroup || "?"} riders per team. Each team member's transponder counts toward the team` : "No"],
       ["Quick Check-In", v.quickCheckinEnabled ? `On. ${quickCheckinRequirementsSummary(v.quickCheckinRequirements)}` : "Off (staff check riders in at the gate)"],
     ];
@@ -2122,55 +2146,38 @@ export default function EventsList() {
 
                 {createStep === "timing" && (
                   <div className="space-y-4">
-                    {/* Timing: no technology to pick. Whatever readers time the event (RM TrackR loops,
-                        RFID readers or both) decide which tags riders need. */}
-                    <div className="rounded-md border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-                      <span className="font-semibold text-foreground">Timing:</span> use RM TrackR loops, RFID readers, or both. Set up your readers in Reader Setup and place them on the event's Course Map; riders need a tag for each kind of reader you use.
-                    </div>
+                    {/* Timing technology: what check-in shows and asks for. */}
+                    <FormField
+                      control={form.control}
+                      name="timingTechnology"
+                      render={({ field }) => (
+                        <FormItem>
+                          <TimingTechnologyPicker value={field.value} onChange={v => field.onChange(v)} />
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                    {/* Require transponder (for RM TrackR loops). Riders can rent or buy one instead. */}
-                    {(
-                      <FormField
-                        control={form.control}
-                        name="requireTransponder"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Require transponder number?</FormLabel>
-                            <p className="text-xs text-muted-foreground -mt-1 mb-2">
-                              Must riders give a transponder number to register? Renting or buying one at registration also counts.
-                            </p>
-                            <div className="grid grid-cols-2 gap-2">
-                              {[
-                                { value: true, label: "Yes – Required" },
-                                { value: false, label: "No – Optional" },
-                              ].map(opt => (
-                                <button
-                                  key={String(opt.value)}
-                                  type="button"
-                                  onClick={() => field.onChange(opt.value)}
-                                  className={`flex flex-col items-start px-4 py-3 rounded-md border text-left transition-all ${
-                                    field.value === opt.value
-                                      ? "border-primary bg-primary/5 text-foreground"
-                                      : "border-input bg-transparent text-muted-foreground hover:border-primary/50"
-                                  }`}
-                                >
-                                  <span className={`text-sm font-semibold ${field.value === opt.value ? "text-primary" : ""}`}>{opt.label}</span>
-                                </button>
-                              ))}
-                            </div>
-                            {field.value && (
-                              <TransponderRequirementTip
-                                rentalsOffered={!!watchTransponderRentalEnabled}
-                                trackrOffered={form.watch("purchaseOptions").some(o => o.optionId === RM_TRACKR_OPTION_ID)}
-                                onOfferRentals={() => form.setValue("transponderRentalEnabled", true, { shouldDirty: true })}
-                                onOfferTrackr={() => appendPurchaseOption(trackrOption)}
-                              />
-                            )}
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    )}
+                    {/* Require a transponder (or RFID tag #) for check-in, for every race type. */}
+                    <FormField
+                      control={form.control}
+                      name="requireTransponder"
+                      render={({ field }) => (
+                        <FormItem>
+                          <RequireTimingNumberCheckbox checked={!!field.value} onChange={field.onChange} tech={watchTimingTechnology} />
+                          {/* RM TrackR-only events also ask riders at registration: offer rentals or sales. */}
+                          {field.value && watchTimingTechnology === "active_transponder" && (
+                            <TransponderRequirementTip
+                              rentalsOffered={!!watchTransponderRentalEnabled}
+                              trackrOffered={form.watch("purchaseOptions").some(o => o.optionId === RM_TRACKR_OPTION_ID)}
+                              onOfferRentals={() => form.setValue("transponderRentalEnabled", true, { shouldDirty: true })}
+                              onOfferTrackr={() => appendPurchaseOption(trackrOption)}
+                            />
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
                     {/* Quick Check-In */}
                     <FormField

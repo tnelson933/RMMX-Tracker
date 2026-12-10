@@ -551,6 +551,35 @@ paths:
         "204":
           description: Club deleted
 
+  /clubs/{clubId}/timing-technology-default:
+    get:
+      operationId: getClubTimingTechnologyDefault
+      tags: [clubs]
+      summary: The timing technology a new event starts with (the club's most recent event's, else RM TrackR)
+      parameters:
+        - name: clubId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The default technology
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timingTechnology:
+                    type: string
+                    enum: [active_transponder, rfid, both]
+                required: [timingTechnology]
+        "403":
+          description: Another club
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /clubs/{clubId}/settings:
     get:
       operationId: getClubSettings
@@ -1306,6 +1335,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Checkin"
+        "409":
+          description: The event requires a transponder (or RFID tag #) for check-in and the rider has none of the kind it uses (code timing_number_required, missing transponder / rfid / either)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   # RFID
   /rfid:
@@ -3704,12 +3739,11 @@ components:
           type: ["string", "null"]
         timingTechnology:
           type: string
-          enum: [rfid, active_transponder]
-          default: rfid
-          description: Legacy. Events no longer pick a timing technology; see timingTags.
+          enum: [active_transponder, rfid, both]
+          description: The event's timing technology, picked by the organizer. active_transponder = RM TrackR transponders, rfid = RFID stickers, both = either. Check-in shows only what it needs.
         timingTags:
           type: object
-          description: Which kinds of tag the event's readers use (its course map, else its track's, else the club's readers). fromReaders is false when no readers are set up, so either kind may be used.
+          description: Which kinds of tag the event's timing technology uses. fromReaders is false when either kind will do (technology "both").
           properties:
             transponder: { type: boolean, description: RM TrackR active transponder }
             rfid: { type: boolean, description: Passive RFID sticker }
@@ -3732,7 +3766,7 @@ components:
           type: boolean
         requireTransponder:
           type: boolean
-          description: When true, active-timing registrations require a personal transponder or an available rental
+          description: Require transponder (or RFID tag #) for check-in. Check-in is refused until the rider has a number of the kind timingTechnology uses (either kind for both). On RM TrackR-only events riders are also asked at registration for their number, a rental or a purchase.
         groupRace:
           type: boolean
           description: When true, each registration is a team whose members take turns; every member's transponder reads count toward the team
@@ -3878,8 +3912,8 @@ components:
           type: string
         timingTechnology:
           type: string
-          enum: [rfid, active_transponder]
-          default: rfid
+          enum: [active_transponder, rfid, both]
+          description: RM TrackR transponders, RFID stickers or both. Omitted on create = the club's most recent event's choice, else active_transponder.
         transponderRentalEnabled:
           type: boolean
         transponderRentalFee:
@@ -3890,7 +3924,7 @@ components:
           type: boolean
         requireTransponder:
           type: boolean
-          description: When true, active-timing registrations require a personal transponder or an available rental
+          description: Require transponder (or RFID tag #) for check-in. Check-in is refused until the rider has a number of the kind timingTechnology uses (either kind for both). On RM TrackR-only events riders are also asked at registration for their number, a rental or a purchase.
         groupRace:
           type: boolean
           description: When true, each registration is a team whose members take turns; every member's transponder reads count toward the team
@@ -4023,8 +4057,8 @@ components:
           type: string
         timingTechnology:
           type: string
-          enum: [rfid, active_transponder]
-          default: rfid
+          enum: [active_transponder, rfid, both]
+          description: RM TrackR transponders, RFID stickers or both. Omitted on create = the club's most recent event's choice, else active_transponder.
         transponderRentalEnabled:
           type: boolean
         transponderRentalFee:
@@ -4035,7 +4069,7 @@ components:
           type: boolean
         requireTransponder:
           type: boolean
-          description: When true, active-timing registrations require a personal transponder or an available rental
+          description: Require transponder (or RFID tag #) for check-in. Check-in is refused until the rider has a number of the kind timingTechnology uses (either kind for both). On RM TrackR-only events riders are also asked at registration for their number, a rental or a purchase.
         groupRace:
           type: boolean
           description: When true, each registration is a team whose members take turns; every member's transponder reads count toward the team

@@ -34,12 +34,13 @@ export interface EventUpdate {
   earlyBirdEndsAt?: Date;
   maxRiders?: number;
   imageUrl?: string;
+  /** RM TrackR transponders, RFID stickers or both. Omitted on create = the club's most recent event's choice, else active_transponder. */
   timingTechnology?: EventUpdateTimingTechnology;
   transponderRentalEnabled?: boolean;
   transponderRentalFee?: number;
   noDuplicateBibs?: boolean;
   requireClubId?: boolean;
-  /** When true, active-timing registrations require a personal transponder or an available rental */
+  /** Require transponder (or RFID tag */
   requireTransponder?: boolean;
   /** When true, each registration is a team whose members take turns; every member's transponder reads count toward the team */
   groupRace?: boolean;

@@ -8,7 +8,7 @@
 import type { EventTimingTagsOffered } from './eventTimingTagsOffered';
 
 /**
- * Which kinds of tag the event's readers use (its course map, else its track's, else the club's readers). fromReaders is false when no readers are set up, so either kind may be used.
+ * Which kinds of tag the event's timing technology uses. fromReaders is false when either kind will do (technology "both").
  */
 export type EventTimingTags = {
   /** RM TrackR active transponder */

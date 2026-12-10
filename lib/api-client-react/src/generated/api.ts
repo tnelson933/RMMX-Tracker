@@ -74,6 +74,7 @@ import type {
   GenerateMotoLineupInput,
   GeneratePracticeSessionsInput,
   GenerateRiderDiscountCodeInput,
+  GetClubTimingTechnologyDefault200,
   GetNotificationAudienceCountParams,
   HealthStatus,
   LineupGenerateInput,
@@ -1839,6 +1840,83 @@ export const useDeleteClub = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getDeleteClubMutationOptions(options));
     }
+
+export const getGetClubTimingTechnologyDefaultUrl = (clubId: number,) => {
+
+
+
+
+  return `/api/clubs/${clubId}/timing-technology-default`
+}
+
+/**
+ * @summary The timing technology a new event starts with (the club's most recent event's, else RM TrackR)
+ */
+export const getClubTimingTechnologyDefault = async (clubId: number, options?: RequestInit): Promise<GetClubTimingTechnologyDefault200> => {
+
+  return customFetch<GetClubTimingTechnologyDefault200>(getGetClubTimingTechnologyDefaultUrl(clubId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetClubTimingTechnologyDefaultQueryKey = (clubId: number,) => {
+    return [
+    `/api/clubs/${clubId}/timing-technology-default`
+    ] as const;
+    }
+
+
+export const getGetClubTimingTechnologyDefaultQueryOptions = <TData = Awaited<ReturnType<typeof getClubTimingTechnologyDefault>>, TError = ErrorType<ErrorEnvelope>>(clubId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getClubTimingTechnologyDefault>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetClubTimingTechnologyDefaultQueryKey(clubId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getClubTimingTechnologyDefault>>> = ({ signal }) => getClubTimingTechnologyDefault(clubId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(clubId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getClubTimingTechnologyDefault>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetClubTimingTechnologyDefaultQueryResult = NonNullable<Awaited<ReturnType<typeof getClubTimingTechnologyDefault>>>
+export type GetClubTimingTechnologyDefaultQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * @summary The timing technology a new event starts with (the club's most recent event's, else RM TrackR)
+ */
+
+export function useGetClubTimingTechnologyDefault<TData = Awaited<ReturnType<typeof getClubTimingTechnologyDefault>>, TError = ErrorType<ErrorEnvelope>>(
+ clubId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getClubTimingTechnologyDefault>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetClubTimingTechnologyDefaultQueryOptions(clubId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGetClubSettingsUrl = (clubId: number,) => {
 
@@ -4248,7 +4326,7 @@ export const checkinRider = async (eventId: number,
 
 
 
-export const getCheckinRiderMutationOptions = <TError = ErrorType<unknown>,
+export const getCheckinRiderMutationOptions = <TError = ErrorType<ErrorEnvelope>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkinRider>>, TError,{eventId: number;data: BodyType<CheckinInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkinRider>>, TError,{eventId: number;data: BodyType<CheckinInput>}, TContext> => {
 
@@ -4277,12 +4355,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CheckinRiderMutationResult = NonNullable<Awaited<ReturnType<typeof checkinRider>>>
     export type CheckinRiderMutationBody = BodyType<CheckinInput>
-    export type CheckinRiderMutationError = ErrorType<unknown>
+    export type CheckinRiderMutationError = ErrorType<ErrorEnvelope>
 
     /**
  * @summary Check in a rider
  */
-export const useCheckinRider = <TError = ErrorType<unknown>,
+export const useCheckinRider = <TError = ErrorType<ErrorEnvelope>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkinRider>>, TError,{eventId: number;data: BodyType<CheckinInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof checkinRider>>,

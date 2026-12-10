@@ -1,11 +1,11 @@
-import { db, eventsTable, eventReaderAssignmentsTable, readersTable, trackCoursePointsTable } from "@workspace/db";
-import { eq, inArray } from "drizzle-orm";
+import { db, eventsTable } from "@workspace/db";
+import { inArray } from "drizzle-orm";
 import { isValidActiveTransponderIdentifier } from "./riderTimingIdentity";
 
 /**
- * Which kinds of timing tag an event's riders need. Events don't pick a timing
- * technology: the readers do. An RM TrackR loop at the finish and RFID readers
- * at course sections can time the same event, so a rider may need both.
+ * Which kinds of timing tag an event's riders need. The organizer picks the
+ * event's timing technology (RM TrackR transponders, RFID stickers or both);
+ * check-in shows and asks for only those kinds.
  */
 export interface TimingTags {
   /** RM TrackR (active) transponder. */
@@ -13,8 +13,8 @@ export interface TimingTags {
   /** Passive RFID sticker. */
   rfid: boolean;
   /**
-   * False when no readers are set up yet: then a rider with either kind of
-   * tag counts as having one, instead of needing both.
+   * False when either kind will do (an event using both technologies, or
+   * readers not set up): then a rider with either kind counts as having one.
    */
   fromReaders: boolean;
   /**
@@ -33,7 +33,8 @@ export function hasRequiredTags(tags: TimingTags, held: { transponder: boolean; 
 }
 
 /**
- * Tag kinds from the readers that time the event, most specific first: the
+ * Legacy (before organizers picked a technology again): tag kinds from the
+ * readers that time the event, most specific first: the
  * event's own course map, else its track's course map, else every reader the
  * club has. With no readers set up yet, either kind may be used.
  */
@@ -54,39 +55,47 @@ export function timingTagsFromReaders(sources: Array<Array<string | null | undef
   return { transponder: true, rfid: true, fromReaders: false, offered };
 }
 
-export async function eventTimingTags(eventId: number): Promise<TimingTags> {
-  return (await eventsTimingTags([eventId])).get(eventId) ?? { transponder: true, rfid: true, fromReaders: false, offered: { transponder: true, rfid: true } };
+/** An event's timing technology: RM TrackR transponders, RFID stickers or both. */
+export type TimingTechnology = "active_transponder" | "rfid" | "both";
+
+/** RM TrackR first: a club's first event, and anything unrecognised. */
+export const DEFAULT_TIMING_TECHNOLOGY: TimingTechnology = "active_transponder";
+
+/** A stored or submitted value as one of the three ("mylaps" is the old name for RM TrackR). */
+export function normalizeTimingTechnology(value: unknown): TimingTechnology {
+  if (value === "rfid" || value === "both") return value;
+  if (value === "active_transponder" || value === "mylaps") return "active_transponder";
+  return DEFAULT_TIMING_TECHNOLOGY;
 }
 
-/** eventTimingTags for several events with a fixed number of queries. */
+/**
+ * A new event's technology: what the club picked on its most recent event,
+ * else RM TrackR.
+ */
+export function defaultTimingTechnology(lastEventTechnology: unknown): TimingTechnology {
+  return lastEventTechnology == null ? DEFAULT_TIMING_TECHNOLOGY : normalizeTimingTechnology(lastEventTechnology);
+}
+
+/** The tag kinds an event's technology uses. "both": either kind times a rider. */
+export function timingTagsForTechnology(value: unknown): TimingTags {
+  const tech = normalizeTimingTechnology(value);
+  if (tech === "both") return { transponder: true, rfid: true, fromReaders: false, offered: { transponder: true, rfid: true } };
+  const transponder = tech === "active_transponder";
+  return { transponder, rfid: !transponder, fromReaders: true, offered: { transponder, rfid: !transponder } };
+}
+
+export async function eventTimingTags(eventId: number): Promise<TimingTags> {
+  return (await eventsTimingTags([eventId])).get(eventId) ?? timingTagsForTechnology("both");
+}
+
+/** eventTimingTags for several events: from each event's timing technology. */
 export async function eventsTimingTags(eventIds: number[]): Promise<Map<number, TimingTags>> {
   const out = new Map<number, TimingTags>();
   const ids = [...new Set(eventIds)];
   if (ids.length === 0) return out;
-  const events = await db.select({
-    id: eventsTable.id, clubId: eventsTable.clubId, trackId: eventsTable.trackId,
-  }).from(eventsTable).where(inArray(eventsTable.id, ids));
-
-  const assigned = await db.select({ eventId: eventReaderAssignmentsTable.eventId, type: readersTable.type })
-    .from(eventReaderAssignmentsTable)
-    .innerJoin(readersTable, eq(eventReaderAssignmentsTable.readerId, readersTable.id))
-    .where(inArray(eventReaderAssignmentsTable.eventId, ids));
-  const trackIds = [...new Set(events.map(e => e.trackId).filter((id): id is number => id != null))];
-  const course = trackIds.length === 0 ? [] : await db.select({ trackId: trackCoursePointsTable.trackId, type: readersTable.type })
-    .from(trackCoursePointsTable)
-    .innerJoin(readersTable, eq(trackCoursePointsTable.readerId, readersTable.id))
-    .where(inArray(trackCoursePointsTable.trackId, trackIds));
-  const clubIds = [...new Set(events.map(e => e.clubId).filter((id): id is number => id != null))];
-  const club = clubIds.length === 0 ? [] : await db.select({ clubId: readersTable.clubId, type: readersTable.type })
-    .from(readersTable).where(inArray(readersTable.clubId, clubIds));
-
-  for (const e of events) {
-    out.set(e.id, timingTagsFromReaders([
-      assigned.filter(a => a.eventId === e.id).map(a => a.type),
-      course.filter(c => c.trackId === e.trackId).map(c => c.type),
-      club.filter(c => c.clubId === e.clubId).map(c => c.type),
-    ]));
-  }
+  const events = await db.select({ id: eventsTable.id, timingTechnology: eventsTable.timingTechnology })
+    .from(eventsTable).where(inArray(eventsTable.id, ids));
+  for (const e of events) out.set(e.id, timingTagsForTechnology(e.timingTechnology));
   return out;
 }
 
