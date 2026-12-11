@@ -256,7 +256,10 @@ router.get("/series/:seriesId/points", (req, res) => {
 // Mirrors the cloud API's GET /public/series/:seriesId.
 // On the local server we show ALL series events (no publication gate) so the
 // organizer can preview the widget even before publishing to cloud.
-router.get("/public/series/:seriesId", (req, res) => {
+// Only numeric ids: other paths (like /public/series/states, which lists every
+// club's series states) fall through to the cloud pass-through, as /public/series does.
+router.get("/public/series/:seriesId", (req, res, next) => {
+  if (!/^\d+$/.test(req.params.seriesId)) return next();
   const db = getDb();
   const id = Number(req.params.seriesId);
 
@@ -288,7 +291,8 @@ router.get("/public/series/:seriesId", (req, res) => {
 // ── Public: series standings (no auth required) ───────────────────────────────
 // Mirrors the cloud API's GET /public/series/:seriesId/standings.
 // Computes live from race_results + adds amaNumber/bikeBrand from registrations.
-router.get("/public/series/:seriesId/standings", (req, res) => {
+router.get("/public/series/:seriesId/standings", (req, res, next) => {
+  if (!/^\d+$/.test(req.params.seriesId)) return next();
   const db = getDb();
   const id = Number(req.params.seriesId);
 
