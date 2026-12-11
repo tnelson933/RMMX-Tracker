@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Power, Radio } from "lucide-react";
+import { AlertTriangle, Power, Radio } from "lucide-react";
 import {
   useGetRaceReaders,
+  useListMotos,
+  useListEventReaderAssignments,
   useActivateRaceReaders,
   useDeactivateRaceReaders,
   getGetRaceReadersQueryKey,
@@ -13,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { errorText } from "@/lib/friendlyErrors";
+import { sectionsMissingGates } from "@/lib/enduroGates";
 
 /** A reader the desktop app is connected to (electronAPI.readers). */
 interface DesktopReader {
@@ -61,6 +64,9 @@ export function EnduroReaders({ eventId, eventStatus }: { eventId: number; event
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data } = useGetRaceReaders(eventId, { query: { refetchInterval: 5000, enabled: !!eventId } as any });
+  const { data: motos } = useListMotos(eventId, { query: { enabled: !!eventId } as any });
+  const { data: assignments } = useListEventReaderAssignments(eventId, { query: { enabled: !!eventId, refetchInterval: 15000 } as any });
+  const missingGates = motos && assignments ? sectionsMissingGates(motos as any[], assignments as any[]) : [];
   const activate = useActivateRaceReaders();
   const deactivate = useDeactivateRaceReaders();
   const [now, setNow] = useState(() => Date.now());
@@ -140,12 +146,29 @@ export function EnduroReaders({ eventId, eventStatus }: { eventId: number; event
         </Button>
       </div>
 
-      {rows.length === 0 ? (
+      {missingGates.length > 0 && (
+        <div role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
+          <p className="flex gap-2 font-medium">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
+            {missingGates.length === 1 ? "A section isn't timed yet" : `${missingGates.length} sections aren't timed yet`}
+          </p>
+          <ul className="mt-1 pl-6 list-disc">
+            {missingGates.map(line => <li key={line}>{line}.</li>)}
+          </ul>
+          <p className="mt-1 pl-6">
+            Riders' times there won't be recorded. Go to{" "}
+            <Link href={`/events/${eventId}/course`} className="font-medium underline underline-offset-2">Course Map</Link>
+            {" "}and drag a reader into the section's Start and End boxes, then click Save.
+          </p>
+        </div>
+      )}
+
+      {rows.length === 0 ? (missingGates.length > 0 ? null : (
         <p className="text-sm text-muted-foreground">
           No readers are placed on this event yet.{" "}
           <Link href={`/events/${eventId}/course`} className="underline underline-offset-2">Put them on the tests and time checks on Course Map.</Link>
         </p>
-      ) : (
+      )) : (
         <>
           {active && offline > 0 && (
             <p role="alert" className="text-sm font-medium text-red-600">
